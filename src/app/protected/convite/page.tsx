@@ -90,7 +90,7 @@ export function ConvitePage() {
       </h1>
 
       {successMessage ? (
-        <div className="mt-8 flex flex-col gap-3 rounded-2xl bg-white p-4">
+        <div className="mt-8 flex flex-col gap-3 rounded-lg bg-white p-4">
           <p className="text-marinho text-sm">{successMessage}</p>
 
           <Button type="button" className="min-h-11 w-full" onClick={irParaInicio}>
@@ -104,7 +104,7 @@ export function ConvitePage() {
             noValidate
             className={cn('mt-14 flex flex-col gap-3', classesEntrada(entrou, reducedMotion, 850))}
           >
-            <div className="flex flex-col gap-0.5 rounded-2xl bg-white px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-divisoria)]">
+            <div className="flex flex-col gap-0.5 rounded-lg bg-white px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-divisoria)]">
               <label htmlFor="invite-email" className="text-texto-secundario text-xs">
                 E-mail do Google da pessoa
               </label>
@@ -126,7 +126,7 @@ export function ConvitePage() {
               </p>
             )}
 
-            <Button type="submit" className="min-h-11 w-full" disabled={isSubmitting}>
+            <Button type="submit" className="min-h-11 w-full text-base" disabled={isSubmitting}>
               Enviar convite
             </Button>
 
@@ -138,15 +138,15 @@ export function ConvitePage() {
           </form>
 
           <div className={classesEntrada(entrou, reducedMotion, 1000)}>
-            <h2 className="text-marinho mb-3 text-sm font-semibold">O que acontece depois</h2>
+            <h2 className="text-marinho mb-3 text-[15px] font-semibold">O que acontece depois</h2>
 
             <ol className="flex flex-col gap-3">
               {PASSOS.map((passo, indice) => (
                 <li
                   key={passo}
-                  className="flex items-start gap-3 text-sm leading-snug text-[#4A5370]"
+                  className="text-texto-secundario flex items-start gap-3 text-sm leading-snug"
                 >
-                  <span className="text-coral-1 bg-coral-4 flex size-6 flex-none items-center justify-center rounded-full text-xs font-semibold">
+                  <span className="text-coral-1 bg-coral-4 flex size-6 flex-none items-center justify-center rounded-full text-[13px] font-semibold">
                     {indice + 1}
                   </span>
                   <span>{passo}</span>
