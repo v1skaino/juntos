@@ -1,0 +1,63 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+ .rs-wrap { display:flex; flex-direction:column; gap:40px }
+ .rs-phone { width:380px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .rs-screen { position:relative; overflow:hidden; border-radius:30px; height:820px; background:#FBF7F5; font-family:'Figtree',sans-serif; color:#2E3A59; font-variant-numeric:tabular-nums }
+ .rs-scroll { position:absolute; inset:0; overflow-y:auto; padding-bottom:90px }
+ .rs-svg { position:absolute; left:0; top:0; width:100%; z-index:0 }
+ .rs-fg { position:relative; z-index:1; padding:18px 22px 0 }
+ section { padding:18px 0; border-top:1px solid #F0E6E1 }
+ section:first-of-type { border-top:none }
+ h4 { margin:0 0 6px; font-size:15px; font-weight:600 }
+ .lbl { font-size:12px; color:#6B7287 }
+ .row { display:flex; align-items:center; gap:10px; padding:8px 0; font-size:15px }
+ .dot { width:8px; height:8px; border-radius:50%; flex:none }
+ .bar { height:6px; border-radius:4px; background:#F0E6E1; overflow:hidden } .bar i { display:block; height:100%; background:#E5604D }
+ .bar.thin { height:4px; margin-top:5px }
+ .cc { padding:8px 0 10px }
+ .bars { display:flex; gap:12px; align-items:flex-end; height:80px; margin-top:8px }
+ .bars div { flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center }
+ .bars i { display:block; width:100%; border-radius:6px } .bars span { font-size:10px; color:#6B7287; margin-top:4px }
+ .split { display:flex; height:10px; border-radius:6px; overflow:hidden; margin-top:6px } .split i { display:block }
+ .lgd { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; margin-top:8px } .lgd b { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px }
+ .nav { position:absolute; left:0; right:0; bottom:0; height:90px; z-index:4 }
+ .navbg { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 -2px 6px rgba(46,58,89,.05)) }
+ .plus { position:absolute; left:50%; top:-8px; width:60px; height:60px; margin-left:-30px; border-radius:50%; background:#E5604D; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 14px rgba(229,96,77,.35) }
+ .items { position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:space-around; font-size:11px; color:#8A90A2 }
+ .items div { text-align:center; width:60px } .items b { display:block; width:22px; height:22px; border-radius:7px; background:#EAE4E1; margin:0 auto 4px }
+ .items .on { color:#2E3A59; font-weight:500 } .items .on b { background:#2E3A59 }
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="w-rs" viewBox="0 0 340 300" preserveAspectRatio="none">
+    <path d="M0 0H340V262C272 300 198 228 130 266C80 294 36 284 0 268Z" fill="#FCE3DA"/>
+    <path d="M0 0H340V222C278 262 204 194 136 228C86 252 40 240 0 226Z" fill="#F6B394"/>
+    <path d="M0 0H340V180C284 214 214 160 146 186C94 206 46 194 0 182Z" fill="#EE8463"/>
+    <path d="M0 0H340V136C290 164 226 122 158 144C102 162 50 152 0 142Z" fill="#E5604D"/>
+  </symbol>
+</defs></svg>
+<style>
+ .seg { display:inline-flex; margin-top:14px; background:#fff; box-shadow:0 2px 8px rgba(46,58,89,.12); border-radius:999px; padding:3px; gap:2px }
+ .seg span { color:#2E3A59; font-size:13px; padding:6px 12px; border-radius:999px; cursor:pointer }
+ .seg span.on { background:#2E3A59; color:#fff; font-weight:500 }
+</style>
+<script>
+ var V={casal:['Saldo do mês','+ R$ 1.840,00','Entrou R$ 12.300','Saiu R$ 10.460'],
+        lucas:['Do que entrou para o Lucas, sobrou','+ R$ 3.480,00','Entrou R$ 6.600','Gastou R$ 3.120'],
+        yasmin:['Do que entrou para a Yasmin, sobrou','+ R$ 2.810,00','Entrou R$ 5.700','Gastou R$ 2.890'],
+        junto:['Gastos do casal (junto$)','R$ 4.450,00','','Contas fixas, mercado, carro']};
+ function ver(k,el){ var v=V[k]; document.getElementById('vL').textContent=v[0]; document.getElementById('vV').textContent=v[1];
+   document.getElementById('vE').textContent=v[2]; document.getElementById('vS').textContent=v[3];
+   document.querySelectorAll('#seg span').forEach(function(x){x.classList.remove('on')}); el.classList.add('on'); }
+</script><h2>Resumo: ver por pessoa</h2>
+<p class="subtitle">Toque em Casal, Lucas, Yasmin ou junto$ logo abaixo dos valores. O saldo continua sendo um só (do casal); as visões por pessoa mostram o que entrou para ela e o que ela gastou. Toda a tela abaixo (atenção, categorias, juros, cartões) segue o filtro.</p>
+<div style="background:#F3EEEB;padding:24px;border-radius:16px"><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll">
+<svg class="rs-svg" height="250"><use href="#w-rs"/></svg>
+<div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-weight:600;font-size:20px">junto$</span><span style="background:rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px">Dezembro ▾</span></div>
+<div style="color:#fff;margin-top:16px;font-size:13px;opacity:.95" id="vL">Saldo do mês</div>
+<div style="color:#fff;font-weight:600;font-size:34px;letter-spacing:-.5px"><span id="vV">+ R$ 1.840,00</span></div>
+<div style="display:flex;gap:18px;color:#fff;font-size:13px;margin-top:6px"><span id="vE">Entrou R$ 12.300</span><span id="vS">Saiu R$ 10.460</span></div><div class="seg" id="seg"><span class="on" onclick="ver('casal',this)">Casal</span><span onclick="ver('lucas',this)">Lucas</span><span onclick="ver('yasmin',this)">Yasmin</span><span onclick="ver('junto',this)">junto$</span></div><div style="height:86px"></div><section><h4>Precisa de atenção</h4><div class="row"><span class="dot" style="background:#A63446"></span><div style="flex:1;min-width:0"><div>Fatura Inter da Yasmin</div><div class="lbl">venceu dia 10</div></div><div style="color:#A63446">R$ 1.231</div></div><div class="row"><span class="dot" style="background:#A63446"></span><div style="flex:1;min-width:0"><div>Studio Lume</div><div class="lbl">a receber desde dia 5</div></div><div style="color:#A63446">R$ 1.500</div></div><div class="row"><span class="dot" style="background:#E5604D"></span><div style="flex:1;min-width:0"><div>Luz</div><div class="lbl">34% acima da média</div></div><div style="color:#2E3A59">R$ 241</div></div></section><section><h4>Saldo acumulado <span style="float:right;font-weight:600">R$ 18.420</span></h4><div class="bars"><div><i style="height:30%;background:#3B8C6E"></i><span>jul</span></div><div><i style="height:18%;background:#A63446"></i><span>ago</span></div><div><i style="height:50%;background:#3B8C6E"></i><span>set</span></div><div><i style="height:22%;background:#3B8C6E"></i><span>out</span></div><div><i style="height:12%;background:#A63446"></i><span>nov</span></div><div><i style="height:60%;background:#3B8C6E"></i><span>dez</span></div></div></section><section><h4>Cartões</h4><div class="cc"><div style="display:flex;justify-content:space-between"><span>Nubank do Lucas</span><span class="lbl" style="color:#6B7287">aberta, fecha dia 3</span></div><div style="display:flex;justify-content:space-between;margin:4px 0" class="lbl"><span>Fatura R$ 2.480</span><span>R$ 4.200 livres de 8.000</span></div><div class="bar"><i style="width:47%"></i></div></div><div class="cc"><div style="display:flex;justify-content:space-between"><span>Inter da Yasmin</span><span class="lbl" style="color:#A63446">vencida</span></div><div style="display:flex;justify-content:space-between;margin:4px 0" class="lbl"><span>Fatura R$ 1.231</span><span>R$ 1.900 livres de 5.000</span></div><div class="bar"><i style="width:62%"></i></div></div></section><section><h4>Quem gastou</h4><div class="split"><i style="width:30%;background:#2E3A59"></i><i style="width:28%;background:#E5604D"></i><i style="width:42%;background:#F6B394"></i></div><div class="lgd"><span><b style="background:#2E3A59"></b>Lucas R$ 3.120</span><span><b style="background:#E5604D"></b>Yasmin R$ 2.890</span><span><b style="background:#F6B394"></b>junto$ R$ 4.450</span></div></section><section><h4>Juros</h4><div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:24px;font-weight:600;color:#A63446">R$ 112</span><span class="lbl">no mês</span></div><div class="lbl">R$ 412 em 2026. Era o que dava para economizar.</div></section><section><h4>Por categoria</h4><div style="display:flex;justify-content:space-between;font-size:14px;margin-top:8px"><span>Moradia</span><span>R$ 2.900</span></div><div class="bar thin"><i style="width:80%;background:#2E3A59"></i></div><div style="display:flex;justify-content:space-between;font-size:14px;margin-top:8px"><span>Mercado</span><span>R$ 1.640</span></div><div class="bar thin"><i style="width:45%;background:#2E3A59"></i></div><div style="display:flex;justify-content:space-between;font-size:14px;margin-top:8px"><span>Lazer</span><span>R$ 820</span></div><div class="bar thin"><i style="width:22%;background:#2E3A59"></i></div></section><div style="height:40px"></div></div></div><div class="nav">
+  <svg viewBox="0 0 380 90" preserveAspectRatio="none" class="navbg"><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26 V90 H0Z" fill="#fff"/><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26" fill="none" stroke="#F0E6E1"/></svg>
+  <div class="plus">+</div>
+  <div class="items"><div class="on"><b></b>Resumo</div><div><b></b>Contas</div><div style="width:64px"></div><div><b></b>Cartões</div><div><b></b>Ajustes</div></div>
+</div></div></div></div><div class="card-body"><h3>Cabeçalho A: saldo do mês em destaque</h3><p>Setas para trocar o mês, o saldo grande, entrou e saiu embaixo.</p></div>

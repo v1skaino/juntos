@@ -145,6 +145,20 @@ Protótipo: `docs/prototipos/ajustes.html` (versão B, o casal em destaque).
   entram em sequência (~0,85 s a 1,2 s).
 - `prefers-reduced-motion`: troca direta.
 
+### Resumo — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/resumo.html`.
+
+- Topo de ondas: logo `junto$` à esquerda e seletor de mês ("Dezembro ▾") à direita;
+  "Saldo do mês" com o valor grande, "Entrou" e "Saiu" embaixo; seletor de visão
+  **Casal | Lucas | Yasmin | junto$** em faixa branca com o ativo preenchido em marinho.
+- **Sem cards**: seções direto no fundo, separadas por linhas finas (divisória), e só
+  depois das ondas (nada sobre as curvas). Ordem: Precisa de atenção, Saldo acumulado
+  (barras dos últimos meses, verde/vinho), Cartões (fatura, situação, limite em barra),
+  Quem gastou (barra única + legenda), Juros (mês e ano), Por categoria, Dívidas.
+- **Barra de navegação curva**: recorte no centro com o botão "+" redondo em Coral 1;
+  abas Resumo e Contas à esquerda, Cartões e Ajustes à direita.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).
