@@ -128,6 +128,23 @@ enviado" e "e-mail não é Google" no protótipo de opções do convite.
   botão ~0,85 s, passo a passo ~1 s, "Convidar depois" ~1,15 s).
 - `prefers-reduced-motion`: troca direta.
 
+### Ajustes — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/ajustes.html` (versão B, o casal em destaque).
+
+- Topo de ondas mais alto. "Ajustes" em branco; no centro, as iniciais das duas pessoas
+  em círculos (marinho e coral, borda branca, sobrepostos 16 px), "Lucas e Yasmin" e
+  "dividindo a planilha Junto$". Botões "Convidar" (marinho) e "Abrir no Drive" (branco).
+  Lista de quem tem acesso (Você/Dono, Yasmin/Editora em verde), lista com "Trocar
+  planilha", "Instalar na tela de início" e "Versão x.y.z" (com "Atualizar" quando houver
+  versão nova), e "Sair da conta" em vinho.
+- Com uma pessoa só (sem convite aceito), mostra uma inicial e o convite fica em destaque.
+- **Animação ao abrir** (pela aba Ajustes): as ondas descem do topo compacto para o alto
+  (0,9 s, escalonadas ~60 ms); as iniciais chegam uma de cada lado e se encontram (0,7 s,
+  leve ultrapassagem, a partir de ~0,45 s); nome aos ~0,75 s; botões, listas e "Sair"
+  entram em sequência (~0,85 s a 1,2 s).
+- `prefers-reduced-motion`: troca direta.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).

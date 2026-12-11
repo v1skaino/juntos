@@ -1,0 +1,91 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+ .tr-phone { width:370px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .tr-screen { position:relative; overflow:hidden; border-radius:30px; height:760px; font-family:'Figtree',sans-serif; color:#2E3A59 }
+ .waves { position:absolute; inset:0; width:100%; height:100% }
+ .ctrl { font-family:'Figtree',sans-serif; font-size:13px; font-weight:500; color:#2E3A59; background:#fff; border-radius:999px; padding:8px 16px; cursor:pointer; display:inline-block; margin:0 4px }
+ .grp { background:#fff; border-radius:20px; overflow:hidden }
+ .it { display:flex; align-items:center; gap:12px; padding:14px 16px; min-height:52px } .it + .it { border-top:1px solid #F0E6E1 }
+ .sub { font-size:12px; color:#6B7287 } .chev { color:#B9BDC9; font-size:20px }
+ .pill { font-size:12px; font-weight:500; padding:4px 10px; border-radius:999px }
+ .av { width:72px; height:72px; border-radius:50%; border:4px solid #fff; color:#fff; font-weight:600; font-size:28px; display:flex; align-items:center; justify-content:center }
+ .btn { flex:1; border-radius:16px; padding:13px; text-align:center; font-weight:500; font-size:14px }
+ .tab { position:absolute; left:0; right:0; bottom:0; height:66px; background:#fff; border-top:1px solid #F0E6E1; display:flex; justify-content:space-around; align-items:center; font-size:11px; color:#8A90A2; z-index:5 }
+ .tab div { cursor:pointer; text-align:center } .tab b { display:block; width:22px; height:22px; border-radius:7px; background:#EAE4E1; margin:0 auto 4px; transition:background .3s }
+ .tab .on { color:#2E3A59; font-weight:500 } .tab .on b { background:#E5604D }
+
+ @keyframes drift { from { transform:translateX(0) } to { transform:translateX(-340px) } }
+ @keyframes drift2 { from { transform:translateX(-340px) } to { transform:translateX(0) } }
+ .l1 .drift { animation:drift 16s linear infinite } .l2 .drift { animation:drift2 20s linear infinite }
+ .l3 .drift { animation:drift 22s linear infinite } .l4 .drift { animation:drift2 24s linear infinite }
+
+ /* topo compacto (resto do app) -> topo alto (ajustes) */
+ .lay { transition:transform .9s cubic-bezier(.65,0,.25,1) }
+ .l1 { transform:translateY(-195px) } .l2 { transform:translateY(-280px) } .l3 { transform:translateY(-360px) } .l4 { transform:translateY(-420px) }
+ .aj .l1 { transform:translateY(-160px); transition-delay:0s } .aj .l2 { transform:translateY(-245px); transition-delay:.06s }
+ .aj .l3 { transform:translateY(-312px); transition-delay:.12s } .aj .l4 { transform:translateY(-355px); transition-delay:.18s }
+
+ .cena { position:absolute; inset:0; z-index:1; padding:18px 18px 90px; transition:opacity .3s ease, transform .3s ease }
+ .cena-ajustes { opacity:0; pointer-events:none }
+ .aj .cena-contas { opacity:0; transform:translateY(-10px); pointer-events:none }
+ .aj .cena-ajustes { opacity:1; pointer-events:auto }
+
+ /* entrada dos elementos dos ajustes */
+ .e { opacity:0; transform:translateY(14px); transition:opacity .45s ease, transform .45s ease }
+ .aj .e { opacity:1; transform:none }
+ .aj .e1 { transition-delay:.2s } .aj .e3 { transition-delay:.85s } .aj .e4 { transition-delay:1s } .aj .e5 { transition-delay:1.1s } .aj .e6 { transition-delay:1.2s }
+ /* as iniciais chegam uma de cada lado e se encontram */
+ .avL, .avY { opacity:0; transition:transform .7s cubic-bezier(.2,.9,.25,1.15), opacity .4s ease }
+ .avL { transform:translateX(-90px) } .avY { transform:translateX(90px) }
+ .aj .avL, .aj .avY { opacity:1; transform:none; transition-delay:.45s }
+ .nome { opacity:0; transition:opacity .4s ease .75s } .aj .nome { opacity:1 }
+
+ @media (prefers-reduced-motion: reduce) { .tr-screen *, .tr-screen { animation:none !important; transition:none !important } }
+</style>
+<script>
+ function abrir() { document.getElementById('aj').classList.add('aj'); document.getElementById('tabAj').classList.add('on'); document.getElementById('tabCo').classList.remove('on'); }
+ function fechar() { document.getElementById('aj').classList.remove('aj'); document.getElementById('tabAj').classList.remove('on'); document.getElementById('tabCo').classList.add('on'); }
+</script>
+
+<h2>Abrindo os Ajustes (versão B)</h2>
+<p class="subtitle">Comece numa tela qualquer do app e toque em "Ajustes" na barra de baixo. As ondas descem para dar espaço, as iniciais de vocês chegam uma de cada lado até se encontrarem, e o resto entra em sequência.</p>
+
+<div class="tr-phone"><div class="tr-screen" id="aj">
+  <svg class="waves" viewBox="0 0 340 760" preserveAspectRatio="xMidYMid slice"><rect width="340" height="760" fill="#E5604D"/><g class="lay l1"><path class="drift" d="M0 300 Q85 274 170 300 T340 300 T510 300 T680 300 L680 1500 L0 1500 Z" fill="#EE8463"/></g><g class="lay l2"><path class="drift" d="M0 420 Q85 398 170 420 T340 420 T510 420 T680 420 L680 1500 L0 1500 Z" fill="#F6B394"/></g><g class="lay l3"><path class="drift" d="M0 530 Q85 512 170 530 T340 530 T510 530 T680 530 L680 1500 L0 1500 Z" fill="#FCE3DA"/></g><g class="lay l4"><path class="drift" d="M0 620 Q85 606 170 620 T340 620 T510 620 T680 620 L680 1500 L0 1500 Z" fill="#FBF7F5"/></g></svg>
+
+  <div class="cena cena-contas">
+    <div style="color:#fff;font-size:14px;opacity:.95;margin-top:6px">Dezembro</div>
+    <div style="color:#fff;font-weight:600;font-size:30px">R$ 3.420,00</div>
+    <div style="margin-top:110px;color:#6B7287;font-size:14px;text-align:center">(tela de contas, a definir)</div>
+  </div>
+
+  <div class="cena cena-ajustes">
+    <div class="e e1" style="color:#fff;font-weight:600;font-size:20px;margin-top:4px">Ajustes</div>
+    <div style="display:flex;justify-content:center;margin-top:24px">
+      <div class="av avL" style="background:#2E3A59">L</div>
+      <div class="av avY" style="background:#E5604D;margin-left:-16px">Y</div>
+    </div>
+    <div class="nome" style="text-align:center;margin-top:10px">
+      <div style="font-weight:600;font-size:20px">Lucas e Yasmin</div>
+      <div style="font-size:13px;color:#6B7287">dividindo a planilha Junto$</div>
+    </div>
+    <div class="e e3" style="display:flex;gap:10px;margin-top:18px">
+      <div class="btn" style="background:#2E3A59;color:#fff">Convidar</div>
+      <div class="btn" style="background:#fff;color:#2E3A59">Abrir no Drive</div>
+    </div>
+    <div class="grp e e4" style="margin-top:20px">
+      <div class="it"><div style="flex:1"><div style="font-weight:500">Você</div><div class="sub">custodio.viscaino@gmail.com</div></div><span class="pill" style="background:#EEF0F5;color:#2E3A59">Dono</span></div>
+      <div class="it"><div style="flex:1"><div style="font-weight:500">Yasmin</div><div class="sub">yasminlegnani@gmail.com</div></div><span class="pill" style="background:#E7F3EE;color:#3B8C6E">Editora</span></div>
+    </div>
+    <div class="grp e e5" style="margin-top:12px">
+      <div class="it"><div style="flex:1;font-weight:500">Trocar planilha</div><span class="chev">›</span></div>
+      <div class="it"><div style="flex:1;font-weight:500">Instalar na tela de início</div><span class="chev">›</span></div>
+      <div class="it"><div style="flex:1"><div style="font-weight:500">Versão 1.0.0</div><div class="sub">Tudo atualizado</div></div></div>
+    </div>
+    <div class="e e6" style="text-align:center;color:#A63446;font-weight:500;margin-top:16px">Sair da conta</div>
+  </div>
+
+  <div class="tab"><div id="tabCo" class="on" onclick="fechar()"><b></b>Contas</div><div><b></b>Parcelas</div><div id="tabAj" onclick="abrir()"><b></b>Ajustes</div></div>
+</div></div>
+<div style="text-align:center;margin-top:14px"><span class="ctrl" onclick="fechar()">Voltar</span><span class="ctrl" onclick="fechar();setTimeout(abrir,500)">Ver de novo</span></div>
