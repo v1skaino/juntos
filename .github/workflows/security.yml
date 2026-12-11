@@ -1,9 +1,9 @@
 name: Security
 
+# Workflow reutilizável: chamado pelo job `security` em ci.yml (pull_request e
+# push na main) e também roda sozinho, semanalmente, via `schedule`.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
   schedule:
     - cron: '0 6 * * 1' # toda segunda-feira às 06:00 UTC
 
@@ -36,7 +36,7 @@ jobs:
     name: semgrep
     runs-on: ubuntu-latest
     container:
-      image: semgrep/semgrep
+      image: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

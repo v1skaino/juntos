@@ -52,16 +52,25 @@ jobs:
       - name: Build
         run: npm run build
 
-  # O deploy depende de `check` (`needs`) e, na prática, também dos checks de
-  # segurança (`codeql`, `semgrep`, `gitleaks`, de .github/workflows/security.yml):
-  # o GitHub Actions não permite `needs` entre workflows diferentes, então essa
-  # segunda dependência é garantida pela proteção de branch da `main` (Step 11),
-  # que exige todos os checks obrigatórios passando antes de qualquer merge/push.
+  # security.yml é um workflow reutilizável (on: workflow_call) justamente para
+  # que os jobs de segurança (codeql, semgrep, gitleaks, npm-audit) corram aqui
+  # dentro do ci.yml e o `deploy` possa depender deles via `needs` (o GitHub
+  # Actions não permite `needs` entre arquivos de workflow distintos). As
+  # permissions abaixo são as que o CodeQL precisa para rodar como job chamado.
+  security:
+    name: security
+    uses: ./.github/workflows/security.yml
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+
   deploy:
     name: deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
       - check
+      - security
     runs-on: ubuntu-latest
     permissions:
       pages: write
