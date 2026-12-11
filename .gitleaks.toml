@@ -1,0 +1,13 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = '''
+Chave de API publica do Google Cloud (navegador), usada pelo app e pela pagina
+de teste em public/spike/index.html. Nao e um segredo: ela ja vai parar no
+bundle do cliente de qualquer jeito, e e restrita por HTTP referrer
+(v1skaino.github.io/* e localhost:5173/*) e as APIs do Drive/Sheets/Picker.
+Decisao do controller: aceitar explicitamente so este valor exato; qualquer
+outra chave do GCP continua sendo pega normalmente pelo gitleaks.
+'''
+regexes = ['''AIzaSyCSpKOJiLSxrweVyUMAMvzgeJHdQD-c3tw''']

@@ -42,7 +42,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run Semgrep
-        run: semgrep scan --config auto --error
+        # O gitleaks (job abaixo) é o scanner dedicado de segredos, com
+        # allowlist explícita em .gitleaks.toml. Esta regra do semgrep só
+        # acusa a mesma chave de API pública do navegador (Google Cloud,
+        # restrita por referrer) e não acrescenta nenhum risco real; por
+        # isso ela é a única excluída aqui.
+        run: semgrep scan --config auto --error --exclude-rule generic.secrets.security.detected-generic-api-key.detected-generic-api-key
 
   gitleaks:
     name: gitleaks
