@@ -183,6 +183,22 @@ como nos protótipos de login, primeiro acesso, convite e ajustes. Telas que man
 mesma pose (ex.: lista de cartões → fatura) trocam só o conteúdo: o de saída some
 (~0,2 s) e o de entrada sobe em sequência. Sempre respeitando "reduzir movimento".
 
+### Cadastro — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/cadastro.html` (menu do "+", nova conta, novo cartão).
+
+- **"+"**: escurece a tela e sobe uma folha com topo curvo "O que você quer lançar?":
+  Conta ou compra, Entrada, Recebimento fixo, Dívida sem data, Cartão. O "+" gira 45° e
+  vira fechar.
+- **Nova conta**: valor grande nas ondas; À vista / Parcelada / Assinatura; descrição;
+  parcelas ("10x de R$ 300") e "Já paguei N de M"; de quem é, categoria, pagamento (sem
+  cartão / cartões) e **Emprestado para** em pílulas (pessoas já cadastradas + "+ Nova
+  pessoa", com sugestão ao digitar para evitar duplicadas); data editável (calendário do
+  sistema) com explicação ao vivo da fatura e das parcelas; sem cartão o campo vira
+  "Vencimento" (padrão dia 10 do mês seguinte).
+- **Novo cartão**: prévia do cartão no topo que acompanha o preenchimento; apelido, cor,
+  dono, fecha dia, vence dia, limite, 4 últimos números (opcional, com aviso).
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).

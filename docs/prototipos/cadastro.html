@@ -1,0 +1,79 @@
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+ .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:28px }
+ .rs-phone { width:380px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .rs-screen { position:relative; overflow:hidden; border-radius:30px; height:800px; background:#FBF7F5; font-family:'Figtree',sans-serif; color:#2E3A59; font-variant-numeric:tabular-nums }
+ .rs-scroll { position:absolute; inset:0; overflow-y:auto; padding-bottom:90px }
+ .rs-svg { position:absolute; left:0; top:0; width:100%; z-index:0 }
+ .rs-fg { position:relative; z-index:1; padding:18px 22px 0 }
+ section { padding:14px 0; border-top:1px solid #F0E6E1 } h4 { margin:0 0 6px; font-size:15px; font-weight:600 }
+ .lbl { font-size:12px; color:#6B7287 } .chev { color:#B9BDC9; font-size:20px }
+ .cc { padding:12px 0 14px } .cc + .cc { border-top:1px solid #F0E6E1 }
+ .chip { width:22px; height:16px; border-radius:4px; flex:none }
+ .bar { height:6px; border-radius:4px; background:#F0E6E1; overflow:hidden } .bar i { display:block; height:100%; background:#E5604D }
+ .row { display:flex; align-items:center; gap:10px; padding:9px 0; font-size:15px } .row + .row { border-top:1px solid #F0E6E1 }
+ .tag { font-size:11px; padding:2px 8px; border-radius:999px; background:#F3EEEB; color:#2E3A59 }
+ .btn { display:flex; align-items:center; justify-content:center; min-height:50px; border-radius:16px; font-weight:500; font-size:15px }
+ .field { background:#fff; border-radius:16px; padding:12px 16px; box-shadow:inset 0 0 0 1px #F0E6E1 } .field small { display:block; font-size:12px; color:#6B7287 } .field div { font-size:17px; margin-top:2px }
+ .opt { flex:1; text-align:center; padding:10px; border-radius:14px; background:#fff; box-shadow:inset 0 0 0 1px #F0E6E1; font-size:14px } .opt.on { background:#2E3A59; color:#fff; box-shadow:none }
+ .nav { position:absolute; left:0; right:0; bottom:0; height:90px; z-index:4 } .navbg { position:absolute; inset:0; width:100%; height:100% }
+ .plus { position:absolute; left:50%; top:-8px; width:60px; height:60px; margin-left:-30px; border-radius:50%; background:#E5604D; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 14px rgba(229,96,77,.35) }
+ .items { position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:space-around; font-size:11px; color:#8A90A2 } .items div { text-align:center; width:60px } .items b { display:block; width:22px; height:22px; border-radius:7px; background:#EAE4E1; margin:0 auto 4px } .items .on { color:#2E3A59; font-weight:500 } .items .on b { background:#2E3A59 }
+</style>
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="w-rs" viewBox="0 0 340 300" preserveAspectRatio="none">
+<path d="M0 0H340V262C272 300 198 228 130 266C80 294 36 284 0 268Z" fill="#FCE3DA"/><path d="M0 0H340V222C278 262 204 194 136 228C86 252 40 240 0 226Z" fill="#F6B394"/>
+<path d="M0 0H340V180C284 214 214 160 146 186C94 206 46 194 0 182Z" fill="#EE8463"/><path d="M0 0H340V136C290 164 226 122 158 144C102 162 50 152 0 142Z" fill="#E5604D"/></symbol></defs></svg>
+<style>
+ .segw { display:flex; background:#fff; border-radius:999px; padding:3px; box-shadow:inset 0 0 0 1px #F0E6E1 }
+ .segw span { flex:1; text-align:center; padding:8px 6px; border-radius:999px; font-size:14px }
+ .segw span.on { background:#2E3A59; color:#fff; font-weight:500 }
+ .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+ .chips span { padding:7px 12px; border-radius:999px; background:#fff; box-shadow:inset 0 0 0 1px #F0E6E1; font-size:13px }
+ .chips span.on { background:#2E3A59; color:#fff; box-shadow:none }
+ .glbl { font-size:13px; color:#6B7287; margin:16px 2px 6px }
+ .menu-it { display:flex; align-items:center; gap:14px; padding:14px 4px; border-top:1px solid #F0E6E1; font-size:16px }
+ .menu-it:first-child { border-top:none }
+ .ico { width:40px; height:40px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none }
+ .lbl { font-size:12px; color:#6B7287 }
+</style><h2>Cadastro</h2>
+<p class="subtitle">1) O "+" do centro abre uma folha curva com o que dá para lançar. 2) Nova conta (o formulário mais completo). 3) Novo cartão, com a prévia do cartão no topo. Tudo na mesma linguagem: sem blocos, campos brancos, escolhas em pílulas.</p>
+<div class="grid4">
+<div><h3 style="text-align:center">1. Ao tocar no +</h3><div class="rs-phone"><div class="rs-screen" style="background:#FBF7F5">
+<div style="position:absolute;inset:0;background:rgba(46,58,89,.35)"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;z-index:2">
+<svg viewBox="0 0 380 460" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><path d="M0 40 C90 0 290 0 380 40 V460 H0Z" fill="#FBF7F5"/></svg>
+<div style="position:relative;padding:44px 24px 110px">
+<div style="font-weight:600;font-size:20px;margin-bottom:8px">O que você quer lançar?</div>
+<div class="menu-it"><span class="ico" style="background:#FCE3DA;color:#E5604D">↓</span><div><div>Conta ou compra</div><div class="lbl">à vista, parcelada ou assinatura</div></div></div>
+<div class="menu-it"><span class="ico" style="background:#E7F3EE;color:#3B8C6E">↑</span><div><div>Entrada</div><div class="lbl">salário, freela, reembolso</div></div></div>
+<div class="menu-it"><span class="ico" style="background:#E7F3EE;color:#3B8C6E">↻</span><div><div>Recebimento fixo</div><div class="lbl">cliente que paga todo mês</div></div></div>
+<div class="menu-it"><span class="ico" style="background:#F3EEEB;color:#2E3A59">≈</span><div><div>Dívida sem data</div><div class="lbl">vai abatendo quando puder</div></div></div>
+<div class="menu-it"><span class="ico" style="background:#F3EEEB;color:#2E3A59">▭</span><div><div>Cartão</div><div class="lbl">novo cartão de crédito</div></div></div>
+</div>
+<div style="position:absolute;left:50%;bottom:22px;width:60px;height:60px;margin-left:-30px;border-radius:50%;background:#2E3A59;color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;transform:rotate(45deg)">+</div>
+</div></div></div></div>
+<div><h3 style="text-align:center">2. Nova conta</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="200"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-size:22px">‹</span><span style="font-weight:500">Nova conta</span><span></span></div>
+<div style="color:#fff;margin-top:18px;font-size:13px">Valor</div>
+<div style="color:#fff;font-weight:600;font-size:38px">R$ 3.000,00</div>
+<div style="height:60px"></div>
+<div class="segw"><span class="">À vista</span><span class="on">Parcelada</span><span class="">Assinatura</span></div>
+<div class="field" style="margin-top:10px"><small>Descrição</small><div>Notebook</div></div>
+<div style="display:flex;gap:10px"><div style="flex:1"><div class="field" style="margin-top:10px"><small>Parcelas</small><div>10x de R$ 300</div></div></div><div style="flex:1"><div class="field" style="margin-top:10px"><small>Já paguei</small><div>0 de 10</div></div></div></div>
+<div class="glbl">De quem é</div><div class="chips"><span class="on">Lucas</span><span class="">Yasmin</span><span class="">junto$</span></div>
+<div class="glbl">Categoria</div><div class="chips"><span class="">Mercado</span><span class="">Moradia</span><span class="">Mobilidade</span><span class="">Lazer</span><span class="on">Compras</span><span class="">Saúde</span><span class="">+ mais</span></div>
+<div class="glbl">Pagamento</div><div class="chips"><span class="">Sem cartão</span><span class="on">Nubank do Lucas</span><span class="">Inter da Yasmin</span></div>
+<div class="field" style="margin-top:10px"><small>Data da compra</small><div>11/12/2026</div><div class=lbl style=margin-top:4px>Cai na fatura de janeiro (vence 10/jan). 1ª parcela em jan, última em out.</div></div>
+<div class="glbl">Emprestado para (opcional)</div><div class="chips"><span class="on">Ninguém</span><span>Mãe da Yasmin</span><span>Yasmin</span><span>+ Nova pessoa</span></div>
+<div class="btn" style="background:#2E3A59;color:#fff;margin-top:18px">Salvar conta</div><div style="height:40px"></div></div></div></div></div></div>
+<div><h3 style="text-align:center">3. Novo cartão</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="180"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-size:22px">‹</span><span style="font-weight:500">Novo cartão</span><span></span></div>
+<div style="margin-top:26px;height:120px;border-radius:18px;background:linear-gradient(135deg,#8A3FFC,#5B2BB0);color:#fff;padding:16px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 10px 24px rgba(46,58,89,.2)">
+<div style="font-weight:500">Nubank do Lucas</div><div style="display:flex;justify-content:space-between;font-size:13px"><span>Lucas</span><span>•••• 4821</span></div></div>
+<div style="height:24px"></div>
+<div class="field" style="margin-top:10px"><small>Apelido</small><div>Nubank do Lucas</div></div>
+<div class="glbl">Cor</div><div class="chips"><span style="width:30px;height:30px;padding:0;background:#8A3FFC;box-shadow:0 0 0 3px #FBF7F5,0 0 0 5px #2E3A59"></span><span style="width:30px;height:30px;padding:0;background:#F28C28;box-shadow:none"></span><span style="width:30px;height:30px;padding:0;background:#2E3A59;box-shadow:none"></span><span style="width:30px;height:30px;padding:0;background:#3B8C6E;box-shadow:none"></span><span style="width:30px;height:30px;padding:0;background:#E5604D;box-shadow:none"></span><span style="width:30px;height:30px;padding:0;background:#6B7287;box-shadow:none"></span></div>
+<div class="glbl">Dono</div><div class="chips"><span class="on">Lucas</span><span class="">Yasmin</span></div>
+<div style="display:flex;gap:10px"><div style="flex:1"><div class="field" style="margin-top:10px"><small>Fecha dia</small><div>3</div></div></div><div style="flex:1"><div class="field" style="margin-top:10px"><small>Vence dia</small><div>10</div></div></div></div>
+<div class="field" style="margin-top:10px"><small>Limite</small><div>R$ 8.000,00</div></div>
+<div class="field" style="margin-top:10px"><small>4 últimos números (opcional)</small><div>4821</div><div class=lbl style=margin-top:4px>Só para reconhecer o cartão. Nunca peça o número inteiro.</div></div>
+<div class="btn" style="background:#2E3A59;color:#fff;margin-top:18px">Salvar cartão</div><div style="height:40px"></div></div></div></div></div></div>
+</div>
