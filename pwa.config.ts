@@ -1,4 +1,5 @@
 import type { VitePWAOptions } from 'vite-plugin-pwa'
+import { BRAND_COLORS } from './src/shared/config/brand/colors.ts'
 
 /**
  * Domínios do Google que o service worker nunca deve interceptar ou colocar
@@ -30,8 +31,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     start_url: '/juntos/',
     scope: '/juntos/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#111827',
+    background_color: BRAND_COLORS.fundo,
+    theme_color: BRAND_COLORS.coral1,
     icons: [
       {
         src: 'icons/icon-192.png',

@@ -1,0 +1,30 @@
+<svg
+  width="1024"
+  height="1024"
+  viewBox="0 0 1024 1024"
+  xmlns="http://www.w3.org/2000/svg"
+  role="img"
+  aria-label="Marca junto$: quatro ondas em camadas, do coral mais forte ao fundo claro"
+>
+  <!-- Ícone "só ondas" do junto$: quadrado full-bleed (o arredondamento de canto
+       é feito pelo sistema operacional). Quatro camadas de onda, a mais forte
+       (Coral 1) no topo até a mais clara (Coral 4), com o fundo da marca
+       aparecendo na faixa final, na base. Fonte única dos ícones do PWA. -->
+  <rect width="1024" height="1024" fill="#FBF7F5" />
+  <path
+    fill="#FCE3DA"
+    d="M0,0 L0,786 C174,854 338,819 512,820 C686,857 850,786 1024,834 L1024,0 Z"
+  />
+  <path
+    fill="#F6B394"
+    d="M0,0 L0,585 C174,645 338,579 512,615 C686,648 850,585 1024,627 L1024,0 Z"
+  />
+  <path
+    fill="#EE8463"
+    d="M0,0 L0,384 C174,436 338,379 512,410 C686,439 850,384 1024,420 L1024,0 Z"
+  />
+  <path
+    fill="#E5604D"
+    d="M0,0 L0,183 C174,227 338,178 512,205 C686,229 850,183 1024,214 L1024,0 Z"
+  />
+</svg>

@@ -1,0 +1,24 @@
+<svg
+  width="300"
+  height="100"
+  viewBox="0 0 300 100"
+  xmlns="http://www.w3.org/2000/svg"
+  role="img"
+  aria-label="Logo junto$"
+>
+  <!-- Wordmark do junto$: tudo minúsculo, peso 600 (semibold), marinho sobre o
+       fundo da marca. No app isto é renderizado com a fonte Figtree
+       (@fontsource-variable/figtree); como o GitHub não carrega fontes
+       externas ao exibir o README, este SVG usa a pilha de fontes do sistema
+       como alternativa visual — a letra exata muda, o peso e as cores não. -->
+  <rect width="300" height="100" rx="16" fill="#FBF7F5" />
+  <text
+    x="24"
+    y="66"
+    font-family="-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+    font-weight="600"
+    font-size="46"
+    letter-spacing="-0.5"
+    fill="#2E3A59"
+  >junto$</text>
+</svg>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BRAND_COLORS } from '@/shared/config/brand/colors'
 import { pwaOptions } from '../../pwa.config'
 
 describe('pwaOptions', () => {
@@ -13,6 +14,15 @@ describe('pwaOptions', () => {
     expect(manifest.start_url).toBe('/juntos/')
     expect(manifest.scope).toBe('/juntos/')
     expect(manifest.lang).toBe('pt-BR')
+  })
+
+  it('manifest usa as cores da marca', () => {
+    const manifest = pwaOptions.manifest
+
+    if (!manifest) throw new Error('manifest ausente em pwaOptions')
+
+    expect(manifest.theme_color).toBe(BRAND_COLORS.coral1)
+    expect(manifest.background_color).toBe(BRAND_COLORS.fundo)
   })
 
   it('service worker não guarda nada do Google', () => {

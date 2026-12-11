@@ -7,6 +7,99 @@ usuário como banco de dados (via login do Google e a conta dele no Drive).
 - Stack: Vite + React + TypeScript, Tailwind, shadcn/ui.
 - Node: versão fixada em `.nvmrc` (Node 22).
 
+## Manual de marca
+
+Identidade visual do junto$: paleta, tipografia, logo, ícone, ondas, cores de
+situação e tom de voz. Vale para toda a base do app.
+
+### Paleta
+
+| Amostra                                                                                              | Nome             | Hex       | Uso                                  |
+| ---------------------------------------------------------------------------------------------------- | ---------------- | --------- | ------------------------------------ |
+| <img src="public/brand/swatches/coral-1.svg" width="90" height="30" alt="Coral 1">                   | Coral 1          | `#E5604D` | Onda de cima, cor principal da marca |
+| <img src="public/brand/swatches/coral-2.svg" width="90" height="30" alt="Coral 2">                   | Coral 2          | `#EE8463` | Segunda onda                         |
+| <img src="public/brand/swatches/coral-3.svg" width="90" height="30" alt="Coral 3">                   | Coral 3          | `#F6B394` | Terceira onda                        |
+| <img src="public/brand/swatches/coral-4.svg" width="90" height="30" alt="Coral 4">                   | Coral 4          | `#FCE3DA` | Onda de baixo, fundos suaves         |
+| <img src="public/brand/swatches/marinho.svg" width="90" height="30" alt="Marinho">                   | Marinho          | `#2E3A59` | Texto e botões principais            |
+| <img src="public/brand/swatches/fundo.svg" width="90" height="30" alt="Fundo">                       | Fundo            | `#FBF7F5` | Fundo das telas                      |
+| <img src="public/brand/swatches/vencida.svg" width="90" height="30" alt="Vencida">                   | Vencida          | `#A63446` | Cor de situação: conta vencida       |
+| <img src="public/brand/swatches/paga.svg" width="90" height="30" alt="Paga">                         | Paga             | `#3B8C6E` | Cor de situação: conta paga          |
+| <img src="public/brand/swatches/texto-secundario.svg" width="90" height="30" alt="Texto secundário"> | Texto secundário | `#6B7287` | Legendas, datas, texto de apoio      |
+| <img src="public/brand/swatches/divisoria.svg" width="90" height="30" alt="Divisória">               | Divisória        | `#F0E6E1` | Linhas e bordas sutis                |
+
+As cores de situação (Vencida e Paga) são de propósito diferentes do coral
+da marca, para não confundir "cor da marca" com "estado da conta" — nenhuma
+das duas usa vermelho de alarme.
+
+### Fonte
+
+Família única: **Figtree** (`@fontsource-variable/figtree`), instalada no
+projeto e usada offline, sem chamar o Google Fonts. Números são sempre
+tabulares (alinhados em coluna), em qualquer parte do app.
+
+**Sem negrito forte em lugar nenhum:** peso máximo 600 (semibold), usado só
+em títulos e no logo; texto de botão fica em 500 (medium); texto corrido em 400. Peso 700 ou mais não é usado em lugar nenhum da marca.
+
+### Logo
+
+<img src="public/brand/wordmark.svg" width="220" alt="Logo junto$">
+
+`junto$`, tudo minúsculo, Figtree semibold (600). Marinho sobre fundo claro;
+branco sobre as ondas. (O SVG acima usa a fonte do sistema como alternativa
+visual, já que o GitHub não carrega a Figtree ao exibir este README — no app
+a fonte é sempre a Figtree.)
+
+### Ícone
+
+<img src="public/icons/icon-192.png" width="96" height="96" alt="Ícone do junto$, só as ondas">
+
+Só as ondas, sem letra. Gerado a partir de `public/brand/ondas.svg` (fonte
+única dos ícones do PWA) com `npm run icons`. O PNG é full-bleed — o
+arredondamento de canto fica por conta do sistema operacional.
+
+### Ondas
+
+<img src="public/brand/ondas.svg" width="200" height="200" alt="Quatro ondas em camadas, do coral mais forte ao fundo claro">
+
+Assinatura visual do junto$: quatro camadas sobrepostas, do tom mais forte
+(Coral 1, em cima) ao mais claro (Coral 4), com o fundo aparecendo por
+último, embaixo. É o SVG acima (a mesma fonte usada para gerar o ícone do
+app) e também o componente `Ondas`
+(`src/shared/components/brand/ondas.tsx`), usado como faixa decorativa no
+topo das telas.
+
+### Tom de voz
+
+Direto e tranquilo. Diz o que acontece, sem alarme, sem exclamação e sem
+gracinha — conta vencida é informada com clareza, nunca com susto:
+
+- "Vence em 4 dias"
+- "Paga por Yasmin"
+- "Marcar como paga"
+
+### O que evitar
+
+- Mascote.
+- Fundo creme com título serifado e terracota.
+- Tela feita de cartõezinhos iguais.
+- Botão com borda preta (botões são sempre preenchidos; primário em marinho).
+- Minimalismo seco.
+- Vermelho de alarme para atraso (usar `#A63446`, a cor de situação "Vencida").
+- Negrito forte (peso 700 ou mais) em qualquer lugar.
+
+### Telas aprovadas (protótipos)
+
+Protótipos estáticos em HTML, já com a animação de cada transição. Não fazem
+parte do build do app — abrem direto no navegador (duplo clique no arquivo,
+ou arraste para uma aba):
+
+- [`docs/prototipos/login.html`](docs/prototipos/login.html) — tela de
+  login.
+- [`docs/prototipos/primeiro-acesso.html`](docs/prototipos/primeiro-acesso.html)
+  — primeiro acesso, logo depois do login.
+- [`docs/prototipos/convite.html`](docs/prototipos/convite.html) — convite
+  para dividir as contas.
+
 ## Desenvolvimento
 
 ```bash
