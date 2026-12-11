@@ -57,7 +57,7 @@ export async function googleFetch<T>(
 
   if (response.status === 401) {
     tokenSource.onUnauthorized()
-    throw new GoogleApiError(fallbackMessage, 'UNAUTHORIZED', 401)
+    throw await buildErrorFromResponse(response, fallbackMessage, 'UNAUTHORIZED')
   }
 
   if (response.status === 204) {
@@ -65,7 +65,7 @@ export async function googleFetch<T>(
   }
 
   if (!response.ok) {
-    throw await buildErrorFromResponse(response, fallbackMessage)
+    throw await buildErrorFromResponse(response, fallbackMessage, 'UNKNOWN')
   }
 
   try {
@@ -78,25 +78,26 @@ export async function googleFetch<T>(
 async function buildErrorFromResponse(
   response: Response,
   fallbackMessage: string,
+  defaultCode: string,
 ): Promise<GoogleApiError> {
   let body: unknown
   try {
     body = await response.json()
   } catch {
-    return new GoogleApiError(fallbackMessage, 'UNKNOWN', response.status)
+    return new GoogleApiError(fallbackMessage, defaultCode, response.status)
   }
 
   const errorBody = body as GoogleErrorBody
   if (errorBody?.error?.message) {
     return new GoogleApiError(
       errorBody.error.message,
-      errorBody.error.status ?? 'UNKNOWN',
+      errorBody.error.status ?? defaultCode,
       response.status,
       body,
     )
   }
 
-  return new GoogleApiError(fallbackMessage, 'UNKNOWN', response.status, body)
+  return new GoogleApiError(fallbackMessage, defaultCode, response.status, body)
 }
 
 function buildUrl(url: string, query?: Record<string, string>): string {

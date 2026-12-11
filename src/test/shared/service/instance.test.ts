@@ -78,6 +78,30 @@ describe('googleFetch', () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
   })
 
+  it('em 401 usa a mensagem do Google quando o corpo tem error.message', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      makeResponse({
+        status: 401,
+        ok: false,
+        json: () =>
+          Promise.resolve({
+            error: {
+              code: 401,
+              message: 'Request had invalid authentication credentials',
+              status: 'UNAUTHENTICATED',
+            },
+          }),
+      }),
+    )
+
+    await expect(googleFetch('https://example.com/a', 'erro')).rejects.toMatchObject({
+      message: 'Request had invalid authentication credentials',
+      code: 'UNAUTHENTICATED',
+      statusCode: 401,
+    })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+  })
+
   it('usa a mensagem do Google quando o corpo tem error.message', async () => {
     vi.mocked(fetch).mockResolvedValue(
       makeResponse({
@@ -134,7 +158,14 @@ describe('googleFetch', () => {
   })
 
   it('lança instâncias de GoogleApiError', async () => {
-    getAccessToken.mockReturnValue(null)
+    vi.mocked(fetch).mockResolvedValue(
+      makeResponse({
+        status: 403,
+        ok: false,
+        json: () =>
+          Promise.resolve({ error: { code: 403, message: 'x', status: 'PERMISSION_DENIED' } }),
+      }),
+    )
 
     await expect(googleFetch('https://example.com/a', 'erro')).rejects.toBeInstanceOf(
       GoogleApiError,
