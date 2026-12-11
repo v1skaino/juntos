@@ -21,9 +21,12 @@ describe('poses da cena', () => {
     ])
   })
 
-  it('onda repete a cada 340 e preenche até y=1500', () => {
-    expect(desenharOnda(300, 26)).toBe(
-      'M0 300 Q85 274 170 300 T340 300 T510 300 T680 300 L680 1500 L0 1500 Z',
-    )
+  it('onda repete a cada 340 de x=-1700 a x=2040 e preenche até y=1500', () => {
+    const onda = desenharOnda(300, 26)
+
+    expect(onda.startsWith('M-1700 300 Q-1615 274 -1530 300 T-1360 300 T-1190 300')).toBe(true)
+    expect(onda.endsWith('T1870 300 T2040 300 L2040 1500 L-1700 1500 Z')).toBe(true)
+    // um T a cada meio período, do primeiro Q até x=2040
+    expect(onda.match(/T/g)).toHaveLength((2040 + 1700) / 170 - 1)
   })
 })

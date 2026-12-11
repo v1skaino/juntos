@@ -8,7 +8,8 @@ import Outlet from '@/shared/router/outlet'
 
 // A cena das ondas fica fora do gate de sessão: assim ela não remonta quando o
 // login dá lugar às rotas protegidas, e a troca de pose anima sem corte. O
-// conteúdo fica numa camada acima dela.
+// conteúdo fica numa camada acima dela. O `relative z-10` cria um contexto de
+// empilhamento: overlays (diálogos, menus) precisam de portal para ficar acima.
 export default function App() {
   return (
     <ErrorBoundary>

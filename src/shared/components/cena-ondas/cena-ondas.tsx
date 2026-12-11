@@ -1,8 +1,15 @@
-import { useContext, type CSSProperties } from 'react'
+import { useContext, useEffect, useState, type CSSProperties } from 'react'
 import { BRAND_COLORS } from '@/shared/config/brand/colors'
-import { CenaContext } from '@/shared/contexts/cena/context'
+import { CenaContext, type CenaContextValue } from '@/shared/contexts/cena/context'
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion'
 import { ALTURA_CENA, CAMADAS, desenharOnda, LARGURA_CENA, POSES } from './poses'
+
+// Cena de ondas atrás de todas as telas. Cada página roteada DEVE declarar a
+// sua pose com `useCena(pose)`; sem nenhuma pose declarada a cena não aparece.
+// A cena é `fixed` (o fundo não rola): páginas compridas rolam o conteúdo por
+// cima dela. A composição 340 × 740 do protótipo aparece sempre inteira
+// (`meet`); as sobras da tela são cobertas pelo coral de cima e pelas ondas,
+// que continuam para os lados e para baixo.
 
 // Troca de pose: 1 s, curva suave, camadas escalonadas. Subindo, a mais clara
 // (fundo) sai primeiro; descendo, a mais escura (Coral 2) sai primeiro.
@@ -11,10 +18,19 @@ const TROCA_CURVA = 'cubic-bezier(.65,0,.25,1)'
 const ESCALONAMENTO_SOBE_MS = 80
 const ESCALONAMENTO_DESCE_MS = 60
 
-// Abertura do login: as camadas sobem da base uma atrás da outra.
+// Abertura do login: as camadas sobem da base uma atrás da outra. A última
+// termina em 0,5 + 1,1 = 1,6 s; a abertura é encerrada logo depois.
 const ABERTURA_ATRASOS = ['0.05s', '0.2s', '0.35s', '0.5s']
+const ABERTURA_FIM_MS = 1700
 // A deriva começa depois que a abertura termina.
 const DERIVA_ATRASO_APOS_ABERTURA = '1.6s'
+
+// Coral 1 cobrindo muito além da composição: a sobra de cima (e dos lados)
+// em qualquer proporção de tela fica coral.
+const FUNDO_X = -10 * LARGURA_CENA
+const FUNDO_Y = -1500
+const FUNDO_LARGURA = 11 * LARGURA_CENA - FUNDO_X
+const FUNDO_ALTURA = 3000
 
 function atrasoTroca(indice: number, sentido: 'sobe' | 'desce'): string {
   const ordem = sentido === 'sobe' ? CAMADAS.length - 1 - indice : indice
@@ -23,29 +39,42 @@ function atrasoTroca(indice: number, sentido: 'sobe' | 'desce'): string {
   return `${ordem * passo}ms`
 }
 
-// Cena de ondas atrás de todas as telas. Cada página declara a pose com
-// `useCena`; aqui as camadas se deslocam para ela e deslizam na horizontal sem
-// parar. Com "reduzir movimento", tudo fica parado direto na pose.
-export function CenaOndas() {
-  const cena = useContext(CenaContext)
+type OndasProps = Omit<CenaContextValue, 'pose' | 'setPose'> & {
+  pose: NonNullable<CenaContextValue['pose']>
+}
+
+function Ondas({ pose, abertura, sentido, encerrarAbertura }: OndasProps) {
   const reduzirMovimento = useReducedMotion()
-
-  if (!cena?.pose) {
-    return null
-  }
-
-  const { pose, abertura, sentido } = cena
+  // Fixo durante toda a vida da cena: mudar o atraso da deriva depois faria a
+  // onda dar um salto.
+  const [derivaAtrasada] = useState(abertura)
   const deslocamentos = POSES[pose]
   const animar = !reduzirMovimento
+
+  useEffect(() => {
+    if (!abertura) {
+      return
+    }
+
+    const timer = window.setTimeout(encerrarAbertura, ABERTURA_FIM_MS)
+
+    return () => window.clearTimeout(timer)
+  }, [abertura, encerrarAbertura])
 
   return (
     <svg
       aria-hidden="true"
       viewBox={`0 0 ${LARGURA_CENA} ${ALTURA_CENA}`}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio="xMidYMid meet"
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
     >
-      <rect width={LARGURA_CENA} height={ALTURA_CENA} fill={BRAND_COLORS.coral1} />
+      <rect
+        x={FUNDO_X}
+        y={FUNDO_Y}
+        width={FUNDO_LARGURA}
+        height={FUNDO_ALTURA}
+        fill={BRAND_COLORS.coral1}
+      />
       {CAMADAS.map((camada, indice) => {
         const estiloCamada: CSSProperties = {
           transform: `translateY(${deslocamentos[indice]}px)`,
@@ -74,7 +103,7 @@ export function CenaOndas() {
               animationDuration: `${camada.deriva}s`,
               animationTimingFunction: 'linear',
               animationIterationCount: 'infinite',
-              ...(abertura && { animationDelay: DERIVA_ATRASO_APOS_ABERTURA }),
+              ...(derivaAtrasada && { animationDelay: DERIVA_ATRASO_APOS_ABERTURA }),
             }
           : {}
 
@@ -92,5 +121,22 @@ export function CenaOndas() {
         )
       })}
     </svg>
+  )
+}
+
+export function CenaOndas() {
+  const cena = useContext(CenaContext)
+
+  if (!cena?.pose) {
+    return null
+  }
+
+  return (
+    <Ondas
+      pose={cena.pose}
+      abertura={cena.abertura}
+      sentido={cena.sentido}
+      encerrarAbertura={cena.encerrarAbertura}
+    />
   )
 }

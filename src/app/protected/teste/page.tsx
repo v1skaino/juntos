@@ -1,7 +1,9 @@
 import { Button } from '@/shared/components/ui/button'
+import { useCena } from '@/shared/hooks/use-cena'
 import { useTestePage } from './hook'
 
 export function TestePage() {
+  useCena('topo')
   const { text, setText, rows, error, isSaving, isLoading, handleSave, handleRefresh } =
     useTestePage()
 

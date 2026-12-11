@@ -33,24 +33,28 @@ export const CAMADAS: Camada[] = [
 export const LARGURA_CENA = 340
 export const ALTURA_CENA = 740
 // Preenche bem abaixo da tela para a camada continuar cobrindo a base mesmo
-// quando sobe até a pose mais alta.
+// quando sobe até a pose mais alta (e a sobra de baixo em telas compridas).
 const FIM_PREENCHIMENTO = 1500
+// A onda continua por vários períodos dos dois lados: em tela larga a cena é
+// enquadrada inteira (`meet`) e as laterais mostram as ondas seguindo.
+const INICIO_ONDA = -5 * LARGURA_CENA
+const FIM_ONDA = 6 * LARGURA_CENA
 
-// Onda periódica (período 340) desenhada em duas larguras de tela: a deriva
-// desliza a camada 340 para o lado e o desenho emenda sem corte.
+// Onda periódica (período 340): a deriva desliza a camada 340 para o lado e o
+// desenho emenda sem corte.
 export function desenharOnda(base: number, amplitude: number): string {
   const meio = LARGURA_CENA / 2
   const quarto = LARGURA_CENA / 4
-  const largura = LARGURA_CENA * 2
+  const segmentos = [
+    `M${INICIO_ONDA} ${base}`,
+    `Q${INICIO_ONDA + quarto} ${base - amplitude} ${INICIO_ONDA + meio} ${base}`,
+  ]
 
-  return [
-    `M0 ${base}`,
-    `Q${quarto} ${base - amplitude} ${meio} ${base}`,
-    `T${LARGURA_CENA} ${base}`,
-    `T${LARGURA_CENA + meio} ${base}`,
-    `T${largura} ${base}`,
-    `L${largura} ${FIM_PREENCHIMENTO}`,
-    `L0 ${FIM_PREENCHIMENTO}`,
-    'Z',
-  ].join(' ')
+  for (let x = INICIO_ONDA + 2 * meio; x <= FIM_ONDA; x += meio) {
+    segmentos.push(`T${x} ${base}`)
+  }
+
+  segmentos.push(`L${FIM_ONDA} ${FIM_PREENCHIMENTO}`, `L${INICIO_ONDA} ${FIM_PREENCHIMENTO}`, 'Z')
+
+  return segmentos.join(' ')
 }

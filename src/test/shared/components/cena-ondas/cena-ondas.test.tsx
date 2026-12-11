@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CenaOndas } from '@/shared/components/cena-ondas/cena-ondas'
 import type { Pose } from '@/shared/components/cena-ondas/poses'
@@ -27,20 +27,47 @@ function transforms(container: HTMLElement): string[] {
   return camadas(container).map((camada) => camada.style.transform)
 }
 
-function mockReduzirMovimento(ligado: boolean) {
-  vi.spyOn(window, 'matchMedia').mockImplementation((query: string): MediaQueryList => ({
-    matches: ligado && query.includes('prefers-reduced-motion: reduce'),
-    media: query,
-    onchange: null,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    dispatchEvent: () => false,
-  }))
+// matchMedia controlável: `mudar` troca a preferência e avisa quem escuta.
+function mockReduzirMovimento(ligadoInicial: boolean) {
+  let ligado = ligadoInicial
+  const ouvintes = new Set<() => void>()
+
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string): MediaQueryList =>
+      ({
+        matches: ligado && query.includes('prefers-reduced-motion: reduce'),
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: (_tipo: string, ouvinte: () => void) => ouvintes.add(ouvinte),
+        removeEventListener: (_tipo: string, ouvinte: () => void) => ouvintes.delete(ouvinte),
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  )
+
+  return {
+    mudar(novo: boolean) {
+      ligado = novo
+      act(() => ouvintes.forEach((ouvinte) => ouvinte()))
+    },
+  }
+}
+
+function estilosAnimados(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll<SVGElement>('g, path'))
+    .map((elemento) => elemento.getAttribute('style') ?? '')
+    .filter((estilo) => /transition|animation/.test(estilo))
+}
+
+function aberturas(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll<SVGGElement>('[data-abertura]')).map(
+    (g) => g.style.animationName,
+  )
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -141,6 +168,57 @@ describe('CenaOndas', () => {
     container.querySelectorAll<SVGElement>('g, path').forEach((elemento) => {
       const estilo = elemento.getAttribute('style') ?? ''
       expect(estilo).not.toMatch(/transition|animation/)
+    })
+  })
+
+  it('ligar reduzir movimento com o app aberto para transição e deriva', () => {
+    const preferencia = mockReduzirMovimento(false)
+
+    const { container } = render(<Cena pose="acesso" />)
+    expect(estilosAnimados(container)).not.toHaveLength(0)
+
+    preferencia.mudar(true)
+
+    expect(estilosAnimados(container)).toHaveLength(0)
+  })
+
+  it('abertura acaba depois que as ondas sobem e não se repete', () => {
+    vi.useFakeTimers()
+    const preferencia = mockReduzirMovimento(false)
+
+    const { container } = render(<Cena pose="login" />)
+    expect(aberturas(container)).toEqual(Array(4).fill('ondas-sobe'))
+
+    act(() => vi.advanceTimersByTime(2000))
+    expect(aberturas(container)).toEqual(Array(4).fill(''))
+
+    preferencia.mudar(true)
+    preferencia.mudar(false)
+    expect(aberturas(container)).toEqual(Array(4).fill(''))
+  })
+
+  it('trocar de pose encerra a abertura', () => {
+    const { container, rerender } = render(<Cena pose="login" />)
+
+    rerender(<Cena pose="acesso" />)
+    rerender(<Cena pose="login" />)
+
+    expect(aberturas(container)).toEqual(Array(4).fill(''))
+  })
+
+  it('fundo coral e ondas cobrem as sobras da tela em qualquer proporção', () => {
+    const { container } = render(<Cena pose="login" />)
+
+    const svg = container.querySelector('svg')
+    const rect = container.querySelector('rect')
+
+    expect(svg).toHaveAttribute('preserveAspectRatio', 'xMidYMid meet')
+    expect(rect).toHaveAttribute('x', '-3400')
+    expect(rect).toHaveAttribute('y', '-1500')
+    expect(rect).toHaveAttribute('width', String(3740 + 3400))
+    expect(rect).toHaveAttribute('height', '3000')
+    container.querySelectorAll('path').forEach((onda) => {
+      expect(onda.getAttribute('d')).toMatch(/^M-1700 .* L2040 1500 L-1700 1500 Z$/)
     })
   })
 

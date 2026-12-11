@@ -16,10 +16,10 @@ function proximoEstado(atual: EstadoCena, pose: Pose): EstadoCena {
   }
 
   // Compara pela camada do fundo, a que mais se desloca: ficar mais negativa
-  // é subir.
+  // é subir. Qualquer troca encerra a abertura (ela nunca se repete).
   const sentido = POSES[pose][3] < POSES[atual.pose][3] ? 'sobe' : 'desce'
 
-  return { pose, abertura: atual.abertura, sentido }
+  return { pose, abertura: false, sentido }
 }
 
 // Guarda a pose da cena de ondas. Fica acima do gate de sessão para a cena
@@ -31,7 +31,14 @@ function CenaProvider({ children }: { children: ReactNode }) {
     setEstado((atual) => proximoEstado(atual, pose))
   }, [])
 
-  const value = useMemo<CenaContextValue>(() => ({ ...estado, setPose }), [estado, setPose])
+  const encerrarAbertura = useCallback(() => {
+    setEstado((atual) => (atual.abertura ? { ...atual, abertura: false } : atual))
+  }, [])
+
+  const value = useMemo<CenaContextValue>(
+    () => ({ ...estado, setPose, encerrarAbertura }),
+    [estado, setPose, encerrarAbertura],
+  )
 
   return <CenaContext.Provider value={value}>{children}</CenaContext.Provider>
 }
