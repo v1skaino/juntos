@@ -91,6 +91,26 @@ Protótipo: `docs/prototipos/login.html`, opção **2. Maré subindo, depois res
 - Mensagens de erro do login (ex.: permissão do Drive desmarcada) aparecem abaixo do
   botão.
 
+### Primeiro acesso — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/primeiro-acesso.html` (versão B, continuação do login).
+Estados secundários (criando, várias planilhas, planilha recusada) no protótipo de opções
+do primeiro acesso, aplicados com o visual da versão B.
+
+- Mesma cena do login: as ondas continuam respirando. Topo coral até a metade, saudação
+  "Oi, {primeiro nome}." e "Falta só um passo: escolher onde as contas de vocês vão
+  ficar." em branco. Embaixo, botão marinho "Criar a nossa planilha" e botão branco "Já
+  recebi um convite", mais a linha "A planilha fica no Google Drive de quem cria.".
+- **Transição login → primeiro acesso** (sem troca de tela): ao tocar em "Entrar com
+  Google", o botão some e aparece um indicador de carregamento enquanto o Google responde.
+  Com o login concluído, a parte clara sobe por baixo: cada camada sobe numa distância
+  diferente (fundo mais, coral 2 menos), 1 s, curva suave, com atraso escalonado de
+  ~80 ms entre camadas. O conteúdo do login sai (fade + sobe 16 px) e a saudação entra aos
+  ~0,75 s; os botões entram por último (~0,95 s).
+- Várias planilhas são permitidas (ex.: uma do casal e uma pessoal). Com mais de uma, o app
+  pergunta qual usar e lembra a escolha; troca em Ajustes → Trocar planilha.
+- `prefers-reduced-motion`: troca direta, sem movimento.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).

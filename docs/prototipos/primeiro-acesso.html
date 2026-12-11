@@ -1,0 +1,81 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+ .tr-phone { width:370px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .tr-screen { position:relative; overflow:hidden; border-radius:30px; height:740px; font-family:'Figtree',sans-serif }
+ .waves { position:absolute; inset:0; width:100%; height:100% }
+ .fg { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; padding:28px 24px }
+ .btn { display:flex; align-items:center; justify-content:center; gap:10px; min-height:54px; border-radius:16px; font-weight:500; font-size:16px; cursor:pointer }
+ .g { width:22px; height:22px; border-radius:50%; background:#fff; color:#4285F4; font-weight:600; font-size:13px; display:flex; align-items:center; justify-content:center }
+ .fine { font-size:12px; color:#6B7287; text-align:center; margin-top:14px }
+ .ctrl { font-family:'Figtree',sans-serif; font-size:13px; font-weight:600; color:#2E3A59; background:#fff; border-radius:999px; padding:8px 16px; cursor:pointer; display:inline-block; margin:0 4px }
+
+ /* respiração contínua das ondas */
+ @keyframes drift { from { transform:translateX(0) } to { transform:translateX(-340px) } }
+ @keyframes drift2 { from { transform:translateX(-340px) } to { transform:translateX(0) } }
+ .l1 .drift { animation:drift 16s linear infinite } .l2 .drift { animation:drift2 20s linear infinite }
+ .l3 .drift { animation:drift 22s linear infinite } .l4 .drift { animation:drift2 24s linear infinite }
+
+ /* transição: o fundo claro sobe e as ondas se acomodam na metade de cima */
+ .lay { transition:transform 1s cubic-bezier(.65,0,.25,1) }
+ .l1 { transition-delay:.25s } .l2 { transition-delay:.18s } .l3 { transition-delay:.1s } .l4 { transition-delay:0s }
+ .acesso .l1 { transform:translateY(-50px) } .acesso .l2 { transform:translateY(-90px) }
+ .acesso .l3 { transform:translateY(-130px) } .acesso .l4 { transform:translateY(-170px) }
+
+ /* camadas de conteúdo */
+ .tela-login, .tela-acesso { position:absolute; inset:0; display:flex; flex-direction:column; padding:28px 24px; transition:opacity .45s ease, transform .45s ease }
+ .tela-acesso { opacity:0; transform:translateY(16px); pointer-events:none }
+ .acesso .tela-login { opacity:0; transform:translateY(-16px); pointer-events:none }
+ .acesso .tela-acesso { opacity:1; transform:none; pointer-events:auto; transition-delay:.75s }
+ .acesso .tela-acesso .b2 { transition:opacity .45s ease .95s, transform .45s ease .95s }
+ .tela-acesso .b2 { opacity:0; transform:translateY(12px) }
+ .acesso .tela-acesso .b2 { opacity:1; transform:none }
+
+ /* "carregando" do Google entre as duas */
+ .spin { position:absolute; left:50%; bottom:150px; width:26px; height:26px; margin-left:-13px; border-radius:50%; border:3px solid rgba(46,58,89,.15); border-top-color:#2E3A59; opacity:0; z-index:2 }
+ @keyframes gira { to { transform:rotate(360deg) } }
+ .entrando .spin { opacity:1; animation:gira .8s linear infinite }
+ .entrando .tela-login .btn { opacity:.0; transition:opacity .2s }
+
+ @media (prefers-reduced-motion: reduce) { .tr-screen *, .tr-screen { animation:none !important; transition:none !important } }
+</style>
+<script>
+ function entrar() {
+   var s=document.getElementById('tela'); if (s.classList.contains('acesso')||s.classList.contains('entrando')) return;
+   s.classList.add('entrando');
+   setTimeout(function(){ s.classList.remove('entrando'); s.classList.add('acesso'); }, 900);
+ }
+ function voltar() { var s=document.getElementById('tela'); s.classList.remove('acesso','entrando'); }
+</script>
+
+<h2>Do login para o primeiro acesso (sem negrito forte)</h2>
+<p class="subtitle">Toque em "Entrar com Google". Depois de um instante (simulando o Google), a parte clara sobe por baixo, as ondas se acomodam na metade de cima e a tela do primeiro acesso aparece. As ondas continuam respirando o tempo todo.</p>
+
+<div class="tr-phone"><div class="tr-screen" id="tela">
+  <svg class="waves" viewBox="0 0 340 740" preserveAspectRatio="xMidYMid slice"><rect width="340" height="740" fill="#E5604D"/><g class="lay l1"><path class="drift" d="M0 300 Q85 274 170 300 T340 300 T510 300 T680 300 L680 900 L0 900 Z" fill="#EE8463"/></g><g class="lay l2"><path class="drift" d="M0 420 Q85 398 170 420 T340 420 T510 420 T680 420 L680 900 L0 900 Z" fill="#F6B394"/></g><g class="lay l3"><path class="drift" d="M0 530 Q85 512 170 530 T340 530 T510 530 T680 530 L680 900 L0 900 Z" fill="#FCE3DA"/></g><g class="lay l4"><path class="drift" d="M0 620 Q85 606 170 620 T340 620 T510 620 T680 620 L680 900 L0 900 Z" fill="#FBF7F5"/></g></svg>
+  <div class="spin"></div>
+  <div class="fg">
+    <div class="tela-login">
+      <div style="color:#fff;margin-top:122px">
+        <div style="font-weight:600;font-size:58px;letter-spacing:-2px;line-height:1">junto$</div>
+        <div style="font-size:18px;opacity:.95;margin-top:12px;max-width:240px;line-height:1.35">Tudo o que vence, num lugar só. Para vocês dois.</div>
+      </div>
+      <div style="flex:1"></div>
+      <div class="btn" style="background:#2E3A59;color:#fff" onclick="entrar()"><span class="g">G</span>Entrar com Google</div>
+      <div class="fine">Suas contas ficam no seu Google Drive.</div>
+    </div>
+    <div class="tela-acesso">
+      <div style="color:#fff;margin-top:42px">
+        <div style="font-weight:600;font-size:40px;letter-spacing:-1px;line-height:1.05">Oi, Lucas.</div>
+        <div style="font-size:18px;margin-top:12px;max-width:260px;line-height:1.35;opacity:.95">Falta só um passo: escolher onde as contas de vocês vão ficar.</div>
+      </div>
+      <div style="flex:1"></div>
+      <div class="b2">
+        <div class="btn" style="background:#2E3A59;color:#fff">Criar a nossa planilha</div>
+        <div class="btn" style="background:#fff;color:#2E3A59;margin-top:10px;box-shadow:inset 0 0 0 1px #F0E6E1">Já recebi um convite</div>
+        <div class="fine">A planilha fica no Google Drive de quem cria.</div>
+      </div>
+    </div>
+  </div>
+</div></div>
+<div style="text-align:center;margin-top:14px"><span class="ctrl" onclick="voltar()">Voltar ao login</span><span class="ctrl" onclick="voltar();setTimeout(entrar,300)">Ver a transição de novo</span></div>
