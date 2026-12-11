@@ -1,0 +1,5 @@
+dist
+coverage
+src/shared/components/ui
+docs
+.superpowers
