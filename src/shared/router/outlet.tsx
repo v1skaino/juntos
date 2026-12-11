@@ -3,7 +3,7 @@ import { environment } from '@/shared/config/environment/environment'
 import { GlobalLoader } from '@/shared/components/global-loader/global-loader'
 import { useSession } from '@/shared/hooks/use-session'
 import { commonRoutes } from './common-routes'
-import { protectedRoutes } from './protected-routes'
+import { ProtectedRoutes } from './protected-routes'
 import { resolveRouterSwitchGate } from './resolve-router-switch-gate'
 
 // `basename` do router: igual ao `base` do Vite, sem a barra final
@@ -20,7 +20,7 @@ export default function Outlet() {
     <BrowserRouter basename={stripTrailingSlash(environment.baseUrl)}>
       {gate === 'loader' && <GlobalLoader />}
       {gate === 'common' && <Routes>{commonRoutes}</Routes>}
-      {gate === 'protected' && <Routes>{protectedRoutes}</Routes>}
+      {gate === 'protected' && <ProtectedRoutes />}
     </BrowserRouter>
   )
 }

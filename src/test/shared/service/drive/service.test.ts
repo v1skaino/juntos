@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { configureGoogleApi } from '@/shared/service/instance'
+import { driveService } from '@/shared/service/drive/service'
+
+function makeResponse(body: unknown, status = 200): Response {
+  return {
+    status,
+    ok: status < 400,
+    json: () => Promise.resolve(body),
+  } as Response
+}
+
+describe('driveService', () => {
+  beforeEach(() => {
+    configureGoogleApi({ getAccessToken: () => 'tok', onUnauthorized: () => undefined })
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('findAppFiles envia a busca pela marca do app e ignora a lixeira', async () => {
+    vi.mocked(fetch).mockResolvedValue(makeResponse({ files: [] }))
+
+    await driveService.findAppFiles()
+
+    const [url] = vi.mocked(fetch).mock.calls[0]
+    const requestUrl = new URL(url as string)
+
+    expect(requestUrl.origin + requestUrl.pathname).toBe(
+      'https://www.googleapis.com/drive/v3/files',
+    )
+    expect(requestUrl.searchParams.get('q')).toBe(
+      "appProperties has { key='app' and value='junto' } and trashed=false",
+    )
+    expect(requestUrl.searchParams.get('fields')).toBe(
+      'files(id,name,ownedByMe,modifiedTime,appProperties)',
+    )
+    expect(requestUrl.searchParams.get('spaces')).toBe('drive')
+    expect(requestUrl.searchParams.get('pageSize')).toBe('100')
+  })
+
+  it('findAppFiles devolve os arquivos encontrados', async () => {
+    const files = [{ id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }]
+    vi.mocked(fetch).mockResolvedValue(makeResponse({ files }))
+
+    const result = await driveService.findAppFiles()
+
+    expect(result).toEqual(files)
+  })
+
+  it('getFile busca pelo id com os campos sem o wrapper files()', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(fetch).mockResolvedValue(makeResponse(file))
+
+    const result = await driveService.getFile('1')
+
+    const [url] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toBe(
+      'https://www.googleapis.com/drive/v3/files/1?fields=id%2Cname%2CownedByMe%2CmodifiedTime%2CappProperties',
+    )
+    expect(result).toEqual(file)
+  })
+
+  it('createAppSpreadsheet cria o arquivo marcado e renomeia a primeira aba', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(makeResponse(file))
+      .mockResolvedValueOnce(makeResponse({}))
+
+    const result = await driveService.createAppSpreadsheet()
+
+    expect(result).toEqual(file)
+    expect(fetch).toHaveBeenCalledTimes(2)
+
+    const [createUrl, createInit] = vi.mocked(fetch).mock.calls[0]
+    expect(createUrl).toBe(
+      'https://www.googleapis.com/drive/v3/files?fields=id%2Cname%2CownedByMe%2CmodifiedTime%2CappProperties',
+    )
+    expect(createInit?.method).toBe('POST')
+    expect(JSON.parse(createInit?.body as string)).toEqual({
+      mimeType: 'application/vnd.google-apps.spreadsheet',
+      name: 'Junto$',
+      appProperties: { app: 'junto', schemaVersion: '1' },
+    })
+
+    const [renameUrl, renameInit] = vi.mocked(fetch).mock.calls[1]
+    expect(renameUrl).toBe('https://sheets.googleapis.com/v4/spreadsheets/1:batchUpdate')
+    expect(renameInit?.method).toBe('POST')
+    expect(JSON.parse(renameInit?.body as string)).toEqual({
+      requests: [
+        {
+          updateSheetProperties: {
+            properties: { sheetId: 0, title: 'teste' },
+            fields: 'title',
+          },
+        },
+      ],
+    })
+  })
+
+  it('shareWith compartilha com o e-mail informado e notifica por e-mail', async () => {
+    vi.mocked(fetch).mockResolvedValue(makeResponse({}))
+
+    await driveService.shareWith('1', 'b@b.com')
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toBe(
+      'https://www.googleapis.com/drive/v3/files/1/permissions?sendNotificationEmail=true',
+    )
+    expect(init?.method).toBe('POST')
+    expect(JSON.parse(init?.body as string)).toEqual({
+      type: 'user',
+      role: 'writer',
+      emailAddress: 'b@b.com',
+    })
+  })
+})
