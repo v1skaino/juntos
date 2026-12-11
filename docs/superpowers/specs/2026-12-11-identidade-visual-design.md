@@ -219,6 +219,24 @@ Protótipo: `docs/prototipos/contas.html`.
   atrasados em vinho) e "Recebido" embaixo (tudo que entrou no mês, inclusive avulsas,
   com check verde).
 
+### Empresa, notas e impostos — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/empresa.html` (minha empresa, entrada com nota, nova empresa).
+
+- Minha empresa (em Ajustes): seletor de ano; notas emitidas no ano grande; % do limite
+  anual com barra; barras de notas por mês (mês atual em Coral 2) e média; grade de 12
+  meses do DAS (verde pago, coral pago com juros, branco em aberto), pago no ano e juros
+  de imposto; DASN-SIMEI por ano (entregue / entregar a partir de jan do ano seguinte).
+- Entrada: interruptor "Com nota fiscal" → empresa e número da nota (opcional).
+- Nova empresa: nome, dono, CNPJ opcional, DAS (valor, dia), limite anual opcional.
+
+### Regra: editar/apagar o que se repete (Lucas, 2026-12-11)
+
+Ao salvar a edição (ou apagar) de conta parcelada, assinatura ou recebimento fixo, o app
+pergunta depois do "Salvar", mostrando o que mudou: **Só este mês / Este e os próximos /
+Todos os meses**. "Todos" nunca altera pagamentos já registrados (valor pago continua);
+nome, categoria e dono mudam em tudo. Conta à vista não pergunta.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).
