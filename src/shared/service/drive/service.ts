@@ -7,8 +7,29 @@ const DRIVE_FILES_URL = 'https://www.googleapis.com/drive/v3/files'
 
 const FILE_FIELDS = 'id,name,ownedByMe,modifiedTime,appProperties'
 
+const PERMISSION_FIELDS = 'permissions(emailAddress,displayName,role,type)'
+
 type DriveFilesListResponse = {
   files: AppFile[]
+}
+
+export type DrivePersonRole = 'owner' | 'writer' | 'reader'
+
+export type DrivePerson = {
+  email: string
+  name: string
+  role: DrivePersonRole
+}
+
+type DrivePermission = {
+  emailAddress?: string
+  displayName?: string
+  role?: string
+  type?: string
+}
+
+type DrivePermissionsListResponse = {
+  permissions: DrivePermission[]
 }
 
 export const driveService = {
@@ -89,5 +110,21 @@ export const driveService = {
         body: { type: 'user', role: 'writer', emailAddress: email },
       },
     )
+  },
+
+  async listPeople(fileId: string): Promise<DrivePerson[]> {
+    const response = await googleFetch<DrivePermissionsListResponse>(
+      `${DRIVE_FILES_URL}/${fileId}/permissions`,
+      'Não foi possível obter quem tem acesso à planilha',
+      { query: { fields: PERMISSION_FIELDS } },
+    )
+
+    return response.permissions
+      .filter((permission) => permission.type === 'user')
+      .map((permission) => ({
+        email: permission.emailAddress ?? '',
+        name: permission.displayName ?? '',
+        role: (permission.role ?? 'reader') as DrivePersonRole,
+      }))
   },
 }

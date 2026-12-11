@@ -152,4 +152,33 @@ describe('driveService', () => {
       emailAddress: 'b@b.com',
     })
   })
+
+  it('listPeople filtra só usuários e manda os fields certos', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      makeResponse({
+        permissions: [
+          { emailAddress: 'a@x.com', displayName: 'Lucas', role: 'owner', type: 'user' },
+          { emailAddress: 'b@x.com', displayName: 'Yasmin', role: 'writer', type: 'user' },
+          { displayName: 'Qualquer um com o link', role: 'reader', type: 'anyone' },
+          { emailAddress: 'grupo@x.com', displayName: 'Um grupo', role: 'reader', type: 'group' },
+        ],
+      }),
+    )
+
+    const result = await driveService.listPeople('1')
+
+    const [url] = vi.mocked(fetch).mock.calls[0]
+    const requestUrl = new URL(url as string)
+
+    expect(requestUrl.origin + requestUrl.pathname).toBe(
+      'https://www.googleapis.com/drive/v3/files/1/permissions',
+    )
+    expect(requestUrl.searchParams.get('fields')).toBe(
+      'permissions(emailAddress,displayName,role,type)',
+    )
+    expect(result).toEqual([
+      { email: 'a@x.com', name: 'Lucas', role: 'owner' },
+      { email: 'b@x.com', name: 'Yasmin', role: 'writer' },
+    ])
+  })
 })

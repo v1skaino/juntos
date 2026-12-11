@@ -1,25 +1,24 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AppLayout } from '@/shared/components/app-layout/app-layout'
 import { SessionStatus } from '@/shared/contexts/session/types'
-
-const signOut = vi.fn()
 
 vi.mock('@/shared/hooks/use-session', () => ({
   useSession: () => ({
     status: SessionStatus.SignedIn,
     user: { email: 'a@x.com', name: 'Ana' },
-    signOut,
+    signOut: vi.fn(),
   }),
 }))
 
-function renderAppLayout() {
+function renderAppLayout(initialEntry = '/teste') {
   return render(
-    <MemoryRouter initialEntries={['/teste']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/teste" element={<p>Conteúdo</p>} />
+          <Route path="/ajustes" element={<p>Ajustes conteúdo</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -27,36 +26,26 @@ function renderAppLayout() {
 }
 
 describe('AppLayout', () => {
-  beforeEach(() => {
-    signOut.mockReset()
-  })
-
-  it('mostra o nome do usuário logado e os links de navegação', () => {
+  it('mostra a barra inferior com Contas e Ajustes, e o conteúdo da rota', () => {
     renderAppLayout()
 
-    expect(screen.getByText('Ana')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Teste' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Convidar' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Trocar planilha' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/teste')
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
     expect(screen.getByText('Conteúdo')).toBeInTheDocument()
   })
 
-  it('os links de navegação apontam para as rotas certas', () => {
+  it('não mostra mais os links antigos (agora vivem em Ajustes)', () => {
     renderAppLayout()
 
-    expect(screen.getByRole('link', { name: 'Teste' })).toHaveAttribute('href', '/teste')
-    expect(screen.getByRole('link', { name: 'Convidar' })).toHaveAttribute('href', '/convite')
-    expect(screen.getByRole('link', { name: 'Trocar planilha' })).toHaveAttribute(
-      'href',
-      '/planilha',
-    )
+    expect(screen.queryByRole('link', { name: 'Convidar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Trocar planilha' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
   })
 
-  it('Sair chama signOut', () => {
-    renderAppLayout()
+  it('a aba ativa (Ajustes) fica marcada', () => {
+    renderAppLayout('/ajustes')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sair' }))
-
-    expect(signOut).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Contas' })).not.toHaveAttribute('aria-current')
   })
 })

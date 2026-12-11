@@ -88,4 +88,15 @@ describe('ProtectedRoutes', () => {
 
     expect(screen.getByRole('heading', { name: 'Teste' })).toBeInTheDocument()
   })
+
+  it('com planilha ativa, /ajustes mostra a tela de ajustes', () => {
+    const file: AppFile = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(useSpreadsheet).mockReturnValue(
+      makeSpreadsheetValue({ status: 'ready', active: file, candidates: [file] }),
+    )
+
+    renderProtectedRoutesAt('/ajustes')
+
+    expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
+  })
 })

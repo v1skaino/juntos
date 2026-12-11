@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { AjustesPage } from '@/app/protected/ajustes/page'
 import { ConvitePage } from '@/app/protected/convite/page'
 import { PlanilhaPage } from '@/app/protected/planilha/page'
 import { TestePage } from '@/app/protected/teste/page'
@@ -28,6 +29,7 @@ function ProtectedRoutesSwitch() {
           <>
             <Route path="/convite" element={<ConvitePage />} />
             <Route path="/teste" element={<TestePage />} />
+            <Route path="/ajustes" element={<AjustesPage />} />
           </>
         )}
         <Route path="*" element={<Navigate to={fallback} replace />} />

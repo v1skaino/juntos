@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 import { pwaOptions } from './pwa.config.ts'
+
+const packageJson = JSON.parse(
+  readFileSync(fileURLToPath(new URL('./package.json', import.meta.url)), 'utf-8'),
+) as { version: string }
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -13,6 +18,11 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
+  },
+  // Versão do app (mostrada em Ajustes) embutida no build a partir do
+  // `package.json`: `environment.ts` é o único lugar que lê essa constante.
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
   },
   build: {
     sourcemap: false,
