@@ -9,7 +9,7 @@ export function Logo({ tone = 'marinho', className }: LogoProps) {
   return (
     <span
       className={cn(
-        'font-bold tracking-tight',
+        'font-semibold tracking-tight',
         tone === 'branco' ? 'text-white' : 'text-marinho',
         className,
       )}
