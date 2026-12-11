@@ -101,8 +101,10 @@ convite para dividir a planilha, e uma prova de leitura/escrita — tudo respons
 - **Consentimento parcial:** o Google mostra os escopos como caixinhas separadas e o
   usuário pode desmarcar o `drive.file`. O app confere com `hasGrantedAllScopes` e, se
   faltar, mostra uma tela explicando e pedindo de novo. *(decisão do Claudio)*
-- **Tela de consentimento OAuth** publicada em modo **Produção** (só escopos não sensíveis,
-  então não precisa de verificação do Google). Qualquer conta Google pode entrar.
+- **Tela de consentimento OAuth** em modo **Teste**, com só os dois e-mails do casal como
+  usuários de teste. Decisão do Lucas (2026-12-11): o acesso fica fechado para os dois.
+  Abrir para outras pessoas no futuro exige uma página de política de privacidade e
+  publicar em Produção (os escopos são todos não confidenciais, então sem verificação).
 - **Criação da planilha:** o app cria a planilha no Drive do usuário pela API, já com as
   abas necessárias, e marca o arquivo com uma propriedade própria do app (Drive
   `appProperties`, ex.: `app=junto`, `schemaVersion=1`).
