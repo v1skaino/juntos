@@ -1,0 +1,95 @@
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+ .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:28px }
+ .rs-phone { width:380px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .rs-screen { position:relative; overflow:hidden; border-radius:30px; height:800px; background:#FBF7F5; font-family:'Figtree',sans-serif; color:#2E3A59; font-variant-numeric:tabular-nums }
+ .rs-scroll { position:absolute; inset:0; overflow-y:auto; padding-bottom:90px }
+ .rs-svg { position:absolute; left:0; top:0; width:100%; z-index:0 }
+ .rs-fg { position:relative; z-index:1; padding:18px 22px 0 }
+ section { padding:14px 0; border-top:1px solid #F0E6E1 } h4 { margin:0 0 6px; font-size:15px; font-weight:600 }
+ .lbl { font-size:12px; color:#6B7287 } .chev { color:#B9BDC9; font-size:20px }
+ .cc { padding:12px 0 14px } .cc + .cc { border-top:1px solid #F0E6E1 }
+ .chip { width:22px; height:16px; border-radius:4px; flex:none }
+ .bar { height:6px; border-radius:4px; background:#F0E6E1; overflow:hidden } .bar i { display:block; height:100%; background:#E5604D }
+ .row { display:flex; align-items:center; gap:10px; padding:9px 0; font-size:15px } .row + .row { border-top:1px solid #F0E6E1 }
+ .tag { font-size:11px; padding:2px 8px; border-radius:999px; background:#F3EEEB; color:#2E3A59 }
+ .btn { display:flex; align-items:center; justify-content:center; min-height:50px; border-radius:16px; font-weight:500; font-size:15px }
+ .field { background:#fff; border-radius:16px; padding:12px 16px; box-shadow:inset 0 0 0 1px #F0E6E1 } .field small { display:block; font-size:12px; color:#6B7287 } .field div { font-size:17px; margin-top:2px }
+ .opt { flex:1; text-align:center; padding:10px; border-radius:14px; background:#fff; box-shadow:inset 0 0 0 1px #F0E6E1; font-size:14px } .opt.on { background:#2E3A59; color:#fff; box-shadow:none }
+ .nav { position:absolute; left:0; right:0; bottom:0; height:90px; z-index:4 } .navbg { position:absolute; inset:0; width:100%; height:100% }
+ .plus { position:absolute; left:50%; top:-8px; width:60px; height:60px; margin-left:-30px; border-radius:50%; background:#E5604D; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 14px rgba(229,96,77,.35) }
+ .items { position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:space-around; font-size:11px; color:#8A90A2 } .items div { text-align:center; width:60px } .items b { display:block; width:22px; height:22px; border-radius:7px; background:#EAE4E1; margin:0 auto 4px } .items .on { color:#2E3A59; font-weight:500 } .items .on b { background:#2E3A59 }
+</style>
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="w-rs" viewBox="0 0 340 300" preserveAspectRatio="none">
+<path d="M0 0H340V262C272 300 198 228 130 266C80 294 36 284 0 268Z" fill="#FCE3DA"/><path d="M0 0H340V222C278 262 204 194 136 228C86 252 40 240 0 226Z" fill="#F6B394"/>
+<path d="M0 0H340V180C284 214 214 160 146 186C94 206 46 194 0 182Z" fill="#EE8463"/><path d="M0 0H340V136C290 164 226 122 158 144C102 162 50 152 0 142Z" fill="#E5604D"/></symbol></defs></svg>
+<style>
+ .segw { display:flex; background:#fff; border-radius:999px; padding:3px; box-shadow:inset 0 0 0 1px #F0E6E1 }
+ .segw span { flex:1; text-align:center; padding:8px 6px; border-radius:999px; font-size:14px }
+ .segw span.on { background:#2E3A59; color:#fff; font-weight:500 }
+ .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+ .chips span { padding:7px 12px; border-radius:999px; background:#fff; box-shadow:inset 0 0 0 1px #F0E6E1; font-size:13px }
+ .chips span.on { background:#2E3A59; color:#fff; box-shadow:none }
+ .glbl { font-size:13px; color:#6B7287; margin:16px 2px 6px }
+ .menu-it { display:flex; align-items:center; gap:14px; padding:14px 4px; border-top:1px solid #F0E6E1; font-size:16px }
+ .menu-it:first-child { border-top:none }
+ .ico { width:40px; height:40px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none }
+ .lbl { font-size:12px; color:#6B7287 }
+</style><style>.mini { font-size:12px; font-weight:500; padding:6px 10px; border-radius:999px; background:#2E3A59; color:#fff; flex:none }</style><h2>Contas</h2>
+<p class="subtitle">A aba Contas mostra o mês em três listas (A pagar, A receber, Dívidas). Quadradinho marca como paga direto na lista; tocando na conta abre o detalhe para informar valor, pagar com cartão ou ver o histórico.</p>
+<div class="grid4">
+<div><h3 style="text-align:center">1. A pagar</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="230"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-weight:600;font-size:20px">Contas</span><span style="background:rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px">Dezembro ▾</span></div>
+<div style="color:#fff;margin-top:14px;font-size:13px">Falta pagar</div><div style="color:#fff;font-weight:600;font-size:34px">R$ 4.152,00</div>
+<div style="color:#fff;font-size:13px">R$ 6.308 já pagos · 4 de 9</div>
+<div style="height:62px"></div>
+<div class="segw"><span class="on">A pagar</span><span>Entradas</span><span>Dívidas</span></div>
+<section style="border-top:none"><div class="row" style=""><div style="width:30px;text-align:center"><div style="font-weight:600;color:#A63446">10</div></div>
+<div style="flex:1;min-width:0"><div>Fatura Inter da Yasmin</div><div class="lbl" style="color:#A63446">vencida · cartão</div></div><span class="tag">Yasmin</span>
+<div style="width:78px;text-align:right">R$ 1.231</div><span style="width:24px;height:24px;border-radius:8px;border:2px solid #A63446;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none"></span></div><div class="row" style=""><div style="width:30px;text-align:center"><div style="font-weight:600;color:#2E3A59">15</div></div>
+<div style="flex:1;min-width:0"><div>Luz</div><div class="lbl" style="color:#6B7287">vence em 4 dias · 34% acima</div></div><span class="tag">junto$</span>
+<div style="width:78px;text-align:right">R$ 241</div><span style="width:24px;height:24px;border-radius:8px;border:2px solid #B9BDC9;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none"></span></div><div class="row" style=""><div style="width:30px;text-align:center"><div style="font-weight:600;color:#2E3A59">17</div></div>
+<div style="flex:1;min-width:0"><div>Fatura Nubank do Lucas</div><div class="lbl" style="color:#6B7287">fecha 3, vence 17</div></div><span class="tag">Lucas</span>
+<div style="width:78px;text-align:right">R$ 2.480</div><span style="width:24px;height:24px;border-radius:8px;border:2px solid #B9BDC9;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none"></span></div><div class="row" style=""><div style="width:30px;text-align:center"><div style="font-weight:600;color:#2E3A59">20</div></div>
+<div style="flex:1;min-width:0"><div>DAS Lucas MEI</div><div class="lbl" style="color:#6B7287">imposto</div></div><span class="tag">Lucas</span>
+<div style="width:78px;text-align:right">R$ 80</div><span style="width:24px;height:24px;border-radius:8px;border:2px solid #B9BDC9;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none"></span></div><div class="row" style=""><div style="width:30px;text-align:center"><div style="font-weight:600;color:#2E3A59">20</div></div>
+<div style="flex:1;min-width:0"><div>Carro</div><div class="lbl" style="color:#6B7287">parcela 8 de 48</div></div><span class="tag">junto$</span>
+<div style="width:78px;text-align:right">R$ 1.150</div><span style="width:24px;height:24px;border-radius:8px;border:2px solid #B9BDC9;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none"></span></div><div class="row" style="opacity:.55;"><div style="width:30px;text-align:center"><div style="font-weight:600;color:#3B8C6E">5</div></div>
+<div style="flex:1;min-width:0"><div>Aluguel</div><div class="lbl" style="color:#3B8C6E">paga por Yasmin dia 4</div></div><span class="tag">junto$</span>
+<div style="width:78px;text-align:right">R$ 1.800</div><span style="width:24px;height:24px;border-radius:8px;background:#3B8C6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none">✓</span></div><div class="row" style="opacity:.55;"><div style="width:30px;text-align:center"><div style="font-weight:600;color:#3B8C6E">8</div></div>
+<div style="flex:1;min-width:0"><div>Internet</div><div class="lbl" style="color:#3B8C6E">paga por Lucas</div></div><span class="tag">junto$</span>
+<div style="width:78px;text-align:right">R$ 120</div><span style="width:24px;height:24px;border-radius:8px;background:#3B8C6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none">✓</span></div></section>
+<div class="lbl" style="text-align:center">Toque no quadradinho para marcar como paga. Toque na conta para ver os detalhes.</div><div style="height:40px"></div></div></div><div class="nav"><svg viewBox="0 0 380 90" preserveAspectRatio="none" class="navbg"><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26 V90 H0Z" fill="#fff"/><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26" fill="none" stroke="#F0E6E1"/></svg><div class="plus">+</div><div class="items"><div><b></b>Resumo</div><div class="on"><b></b>Contas</div><div style="width:64px"></div><div><b></b>Cartões</div><div><b></b>Ajustes</div></div></div></div></div></div>
+<div><h3 style="text-align:center">2. Detalhe / pagar</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="230"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-size:22px">‹</span><span style="font-weight:500">Luz</span><span style="font-size:13px">Editar</span></div>
+<div style="color:#fff;text-align:center;font-weight:600;font-size:34px;margin-top:18px">R$ 241,00</div>
+<div style="color:#fff;text-align:center;font-size:13px">Vence 15/dez · Contas da casa · junto$</div>
+<div style="height:74px"></div>
+<div class="field"><small>Valor pago</small><div>R$ 241,00</div></div>
+<div class="field" style="margin-top:10px"><small>Data do pagamento</small><div>Hoje, 11/12</div></div>
+<div class="lbl" style="margin:10px 2px">Pagou a mais vira juros; a menos vira desconto.</div>
+<div class="btn" style="background:#2E3A59;color:#fff">Marcar como paga</div>
+<div class="btn" style="background:#fff;color:#2E3A59;margin-top:10px;box-shadow:inset 0 0 0 1px #F0E6E1">Pagar com cartão</div>
+<section style="margin-top:18px"><h4>Histórico</h4>
+<div class="row"><span style="flex:1">Novembro</span><span class="lbl">R$ 182</span></div><div class="row"><span style="flex:1">Outubro</span><span class="lbl">R$ 176</span></div><div class="row"><span style="flex:1">Setembro</span><span class="lbl">R$ 182</span></div>
+<div class="lbl" style="margin-top:6px;color:#E5604D">Este mês está 34% acima da média dos últimos 3.</div></section>
+<div style="text-align:center;color:#A63446;font-weight:500;margin-top:14px">Apagar conta</div><div style="height:40px"></div></div></div></div></div></div>
+<div><h3 style="text-align:center">3. Pagar com cartão</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="230"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-size:22px">‹</span><span style="font-weight:500">Pagar com cartão</span><span></span></div>
+<div style="color:#fff;margin-top:14px;font-size:13px">Armário · parcela 2 de 6</div><div style="color:#fff;font-weight:600;font-size:30px">R$ 1.000,00</div>
+<div style="height:80px"></div>
+<div class="glbl">Cartão</div><div class="chips"><span class="on">Nubank do Lucas</span><span>Inter da Yasmin</span></div>
+<div style="display:flex;gap:10px"><div style="flex:1"><div class="field" style="margin-top:10px"><small>Em quantas vezes</small><div>3x</div></div></div><div style="flex:1"><div class="field" style="margin-top:10px"><small>Total no cartão</small><div>R$ 1.080,00</div></div></div></div>
+<div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:#F7E4E8;color:#A63446;font-size:14px;line-height:1.4">R$ 80,00 de juros por pagar no crédito.</div>
+<section style="margin-top:12px"><h4>O que vai acontecer</h4>
+<div class="lbl" style="line-height:1.6">A parcela do armário fica paga, via cartão.<br>Entra no Nubank: 3x de R$ 360 a partir da fatura de janeiro.<br>Os R$ 80 aparecem em Juros no Resumo.</div></section>
+<div class="btn" style="background:#2E3A59;color:#fff;margin-top:16px">Confirmar</div><div style="height:40px"></div></div></div></div></div></div>
+<div><h3 style="text-align:center">4. Entradas</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="230"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-weight:600;font-size:20px">Contas</span><span style="background:rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:13px">Dezembro ▾</span></div>
+<div style="color:#fff;margin-top:14px;font-size:13px">Falta receber</div><div style="color:#fff;font-weight:600;font-size:34px">R$ 1.800,00</div>
+<div style="color:#fff;font-size:13px">R$ 10.500 já recebidos</div>
+<div style="height:62px"></div>
+<div class="segw"><span>A pagar</span><span class="on">Entradas</span><span>Dívidas</span></div>
+<section style="border-top:none">
+<div class="row"><div style="width:30px;text-align:center;font-weight:600;color:#A63446">5</div><div style="flex:1;min-width:0"><div>Studio Lume</div><div class="lbl" style="color:#A63446">atrasado · com nota · Yasmin</div></div><div>R$ 1.500</div><span class="mini">Recebi</span></div>
+<div class="row"><div style="width:30px;text-align:center;font-weight:600">10</div><div style="flex:1;min-width:0"><div>Mãe da Yasmin</div><div class="lbl">parte deste mês do empréstimo</div></div><div>R$ 300</div><span class="mini">Recebi</span></div>
+<div class="row" style="opacity:.55"><div style="width:30px;text-align:center;font-weight:600">5</div><div style="flex:1;min-width:0"><div>Salário</div><div class="lbl" style="color:#3B8C6E">recebido · Lucas</div></div><div>R$ 6.600</div><span style="width:24px;height:24px;border-radius:8px;background:#3B8C6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">✓</span></div>
+<div class="row" style="opacity:.55"><div style="width:30px;text-align:center;font-weight:600">6</div><div style="flex:1;min-width:0"><div>Freela Agência X</div><div class="lbl" style="color:#3B8C6E">recebido · com nota · Lucas</div></div><div>R$ 3.900</div><span style="width:24px;height:24px;border-radius:8px;background:#3B8C6E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">✓</span></div>
+</section><div style="height:40px"></div></div></div><div class="nav"><svg viewBox="0 0 380 90" preserveAspectRatio="none" class="navbg"><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26 V90 H0Z" fill="#fff"/><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26" fill="none" stroke="#F0E6E1"/></svg><div class="plus">+</div><div class="items"><div><b></b>Resumo</div><div class="on"><b></b>Contas</div><div style="width:64px"></div><div><b></b>Cartões</div><div><b></b>Ajustes</div></div></div></div></div></div>
+</div>

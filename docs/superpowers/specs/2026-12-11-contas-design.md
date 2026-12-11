@@ -71,7 +71,9 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
   "mês da fatura" abaixo). Parcelas seguintes nas faturas seguintes. A data de uma parcela
   pode ser corrigida à mão naquela compra.
 - **Limite disponível** = limite total − soma de todas as parcelas ainda não pagas
-  naquele cartão (a compra inteira ocupa o limite e libera conforme as faturas são pagas).
+  naquele cartão (a compra inteira ocupa o limite e libera conforme as faturas são pagas),
+  incluindo compras "Emprestado para". O cartão mostra também **quanto do limite está
+  emprestado** a outras pessoas, por pessoa.
 - **Ajustar valor da fatura**: o usuário informa o valor real do banco; só aceita **igual
   ou maior** que a soma lançada. A diferença vira o item **"Outros (não lançado)"**,
   categoria Outros, dono = dono do cartão. Ao ajustar, dá para dizer se a diferença é

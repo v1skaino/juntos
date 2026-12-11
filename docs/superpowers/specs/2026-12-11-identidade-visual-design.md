@@ -166,6 +166,8 @@ Protótipo: `docs/prototipos/cartoes.html` (lista, fatura, ajustar valor, pagar 
 - Lista: topo com total das faturas do mês e limite livre somado; cada cartão com chip de
   cor, apelido, dono e final, situação da fatura, valor, barra de limite; arquivados
   embaixo; "+ Novo cartão".
+- Detalhe do cartão mostra **quanto do limite está emprestado** a outras pessoas (ex.:
+  "R$ 3.000 do limite estão emprestados"), com a lista por pessoa. (Lucas, 2026-12-11)
 - Fatura: troca de mês por setas, total grande, situação e datas (fecha/vence), botões
   "Pagar fatura" (marinho) e "Ajustar valor" (branco); lista de itens com etiqueta do dono
   (e de "Emprestado para", quando houver), estorno em verde, "Outros (não lançado)";
@@ -198,6 +200,24 @@ Protótipo: `docs/prototipos/cadastro.html` (menu do "+", nova conta, novo cart�
   "Vencimento" (padrão dia 10 do mês seguinte).
 - **Novo cartão**: prévia do cartão no topo que acompanha o preenchimento; apelido, cor,
   dono, fecha dia, vence dia, limite, 4 últimos números (opcional, com aviso).
+
+### Contas — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/contas.html`.
+
+- Topo: "Contas", seletor de mês, "Falta pagar" grande e quanto já foi pago. Seletor
+  **A pagar | Entradas | Dívidas**.
+- A pagar: linhas com dia, nome, situação (vencida/vence em N dias/% acima da média),
+  dono, valor e **quadradinho para marcar paga na própria lista**; pagas esmaecidas no fim
+  com "paga por {pessoa}".
+- Detalhe: valor e data do pagamento ("a mais = juros, a menos = desconto"), "Marcar como
+  paga", "Pagar com cartão", histórico dos últimos meses (explica o "acima da média"),
+  "Apagar conta".
+- Pagar com cartão: cartão, vezes, total no cartão, aviso de juros e "o que vai
+  acontecer" antes de confirmar.
+- Entradas: "A receber" em cima (recebimentos fixos e devoluções do mês, com "Recebi";
+  atrasados em vinho) e "Recebido" embaixo (tudo que entrou no mês, inclusive avulsas,
+  com check verde).
 
 ## Deixado para quem construir
 
