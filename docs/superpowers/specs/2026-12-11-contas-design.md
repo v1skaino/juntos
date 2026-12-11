@@ -159,6 +159,11 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
   saldo do casal**.
 - **"Quem deve"** aparece no Resumo e em Ajustes, com a lista de compras e devoluções de
   cada pessoa.
+- **Seção "Dívidas" no Resumo** (decidido com o Lucas): "Vocês devem" (dívidas sem data,
+  quanto falta) e "Devem pra vocês" (por pessoa: **este mês** = parcelas de compras
+  emprestadas que caem na fatura do mês selecionado, e **no total** = tudo que falta
+  devolver). Passou o vencimento da fatura sem devolver a parte do mês → linha em vinho.
+  Segue o seletor de visão (Casal mostra tudo; pessoa mostra só o dela).
 - Isto substitui o "fora do escopo: dividir despesas" apenas para empréstimos marcados;
   rateio automático de contas junto$ continua fora.
 
