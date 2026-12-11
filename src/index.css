@@ -96,6 +96,35 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* Cena das ondas (`CenaOndas`): deriva horizontal de um período (340) e a
+   subida da abertura do login. Valores no sistema 340 × 740 do protótipo. */
+@keyframes ondas-deriva {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-340px);
+  }
+}
+
+@keyframes ondas-deriva-inversa {
+  from {
+    transform: translateX(-340px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ondas-sobe {
+  from {
+    transform: translateY(460px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

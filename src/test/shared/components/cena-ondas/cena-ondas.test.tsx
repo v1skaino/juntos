@@ -1,0 +1,165 @@
+import { render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CenaOndas } from '@/shared/components/cena-ondas/cena-ondas'
+import type { Pose } from '@/shared/components/cena-ondas/poses'
+import { CenaProvider } from '@/shared/contexts/cena/cena-provider'
+import { useCena } from '@/shared/hooks/use-cena'
+
+function Pagina({ pose }: { pose: Pose }) {
+  useCena(pose)
+  return null
+}
+
+function Cena({ pose }: { pose: Pose }) {
+  return (
+    <CenaProvider>
+      <CenaOndas />
+      <Pagina pose={pose} />
+    </CenaProvider>
+  )
+}
+
+function camadas(container: HTMLElement): SVGGElement[] {
+  return Array.from(container.querySelectorAll<SVGGElement>('[data-camada]'))
+}
+
+function transforms(container: HTMLElement): string[] {
+  return camadas(container).map((camada) => camada.style.transform)
+}
+
+function mockReduzirMovimento(ligado: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation((query: string): MediaQueryList => ({
+    matches: ligado && query.includes('prefers-reduced-motion: reduce'),
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  }))
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('CenaOndas', () => {
+  it('cena aplica a pose declarada pela página', () => {
+    const { container } = render(<Cena pose="topo" />)
+
+    expect(transforms(container)).toEqual([
+      'translateY(-195px)',
+      'translateY(-280px)',
+      'translateY(-360px)',
+      'translateY(-420px)',
+    ])
+  })
+
+  it('trocar de pose duas vezes seguidas termina na última', () => {
+    const { container, rerender } = render(<Cena pose="login" />)
+
+    rerender(<Cena pose="acesso" />)
+    rerender(<Cena pose="ajustes" />)
+
+    expect(transforms(container)).toEqual([
+      'translateY(-160px)',
+      'translateY(-245px)',
+      'translateY(-312px)',
+      'translateY(-355px)',
+    ])
+  })
+
+  it('ondas sobem com a mais clara primeiro e descem com a mais escura primeiro', () => {
+    const { container, rerender } = render(<Cena pose="acesso" />)
+
+    rerender(<Cena pose="topo" />)
+    expect(camadas(container).map((camada) => camada.style.transitionDelay)).toEqual([
+      '240ms',
+      '160ms',
+      '80ms',
+      '0ms',
+    ])
+
+    rerender(<Cena pose="ajustes" />)
+    expect(camadas(container).map((camada) => camada.style.transitionDelay)).toEqual([
+      '0ms',
+      '60ms',
+      '120ms',
+      '180ms',
+    ])
+    expect(camadas(container)[0].style.transitionDuration).toBe('1s')
+  })
+
+  it('login como primeira pose abre com as ondas subindo da base', () => {
+    const { container } = render(<Cena pose="login" />)
+
+    const aberturas = Array.from(container.querySelectorAll<SVGGElement>('[data-abertura]'))
+
+    expect(aberturas.map((g) => g.style.animationName)).toEqual([
+      'ondas-sobe',
+      'ondas-sobe',
+      'ondas-sobe',
+      'ondas-sobe',
+    ])
+    expect(aberturas.map((g) => g.style.animationDelay)).toEqual(['0.05s', '0.2s', '0.35s', '0.5s'])
+  })
+
+  it('outra pose como primeira não tem abertura', () => {
+    const { container } = render(<Cena pose="acesso" />)
+
+    const aberturas = container.querySelectorAll<SVGGElement>('[data-abertura]')
+
+    expect(aberturas).toHaveLength(4)
+    aberturas.forEach((g) => {
+      expect(g.style.animationName).toBe('')
+    })
+  })
+
+  it('ondas derivam sem parar, alternando o sentido', () => {
+    const { container } = render(<Cena pose="acesso" />)
+
+    const ondas = Array.from(container.querySelectorAll<SVGPathElement>('path'))
+
+    expect(ondas.map((onda) => onda.style.animationName)).toEqual([
+      'ondas-deriva',
+      'ondas-deriva-inversa',
+      'ondas-deriva',
+      'ondas-deriva-inversa',
+    ])
+    expect(ondas.map((onda) => onda.style.animationDuration)).toEqual(['16s', '20s', '22s', '24s'])
+    expect(ondas[0].style.animationIterationCount).toBe('infinite')
+  })
+
+  it('com reduzir movimento não há transição nem deriva', () => {
+    mockReduzirMovimento(true)
+
+    const { container, rerender } = render(<Cena pose="login" />)
+    rerender(<Cena pose="topo" />)
+
+    expect(transforms(container)[3]).toBe('translateY(-420px)')
+    container.querySelectorAll<SVGElement>('g, path').forEach((elemento) => {
+      const estilo = elemento.getAttribute('style') ?? ''
+      expect(estilo).not.toMatch(/transition|animation/)
+    })
+  })
+
+  it('cena é decorativa e não intercepta toques', () => {
+    const { container } = render(<Cena pose="login" />)
+
+    const svg = container.querySelector('svg')
+
+    expect(svg).toHaveAttribute('aria-hidden', 'true')
+    expect(svg).toHaveClass('pointer-events-none')
+  })
+
+  it('sem pose declarada a cena não aparece', () => {
+    const { container } = render(
+      <CenaProvider>
+        <CenaOndas />
+      </CenaProvider>,
+    )
+
+    expect(container.querySelector('svg')).toBeNull()
+  })
+})
