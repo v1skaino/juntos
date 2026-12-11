@@ -66,8 +66,8 @@ em tema claro, objetivo, mas sem cara de "feito por IA" e sem ser seco demais.
 - Ícones do PWA (`public/icons/*`, `apple-touch-icon.png`, maskable) regerados a partir do
   SVG "só ondas"; `theme_color` do manifest e `<meta name="theme-color">` = `#E5604D`;
   `background_color` = `#FBF7F5`.
-- Tela de login passa a usar as ondas + logo `junto$` (sem protótipo novo: é a aplicação
-  direta das peças aprovadas; o layout continua o atual).
+- Tela de login: implementada a partir do protótipo aprovado (ver "Telas aprovadas"), numa
+  tarefa própria, depois dos tokens e componentes.
 - README ganha a seção **Manual de marca** com tudo acima, apresentado com amostras.
 
 ## Telas aprovadas (protótipos)
