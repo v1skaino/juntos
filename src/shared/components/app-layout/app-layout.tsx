@@ -21,9 +21,9 @@ function AppLayout() {
       <ReconnectBanner />
 
       <header className="border-border flex items-center justify-between gap-2 border-b px-4 py-3 md:w-56 md:flex-col md:items-stretch md:gap-4 md:border-r md:border-b-0 md:py-6">
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <span className="text-muted-foreground text-xs">Logado como</span>
-          <span className="text-sm font-medium">{user?.name}</span>
+          <span className="truncate text-sm font-medium">{user?.name}</span>
         </div>
 
         <nav

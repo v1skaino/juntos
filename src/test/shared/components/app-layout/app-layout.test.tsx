@@ -41,6 +41,17 @@ describe('AppLayout', () => {
     expect(screen.getByText('Conteúdo')).toBeInTheDocument()
   })
 
+  it('os links de navegação apontam para as rotas certas', () => {
+    renderAppLayout()
+
+    expect(screen.getByRole('link', { name: 'Teste' })).toHaveAttribute('href', '/teste')
+    expect(screen.getByRole('link', { name: 'Convidar' })).toHaveAttribute('href', '/convite')
+    expect(screen.getByRole('link', { name: 'Trocar planilha' })).toHaveAttribute(
+      'href',
+      '/planilha',
+    )
+  })
+
   it('Sair chama signOut', () => {
     renderAppLayout()
 

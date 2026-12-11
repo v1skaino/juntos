@@ -86,4 +86,71 @@ describe('useTestePage', () => {
 
     expect(result.current.error).toBe('Sua sessão expirou')
   })
+
+  it('não grava texto vazio', async () => {
+    const { result } = renderHook(() => useTestePage())
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    act(() => {
+      result.current.setText('   ')
+    })
+
+    await act(async () => {
+      await result.current.handleSave()
+    })
+
+    expect(sheetsService.appendRow).not.toHaveBeenCalled()
+  })
+
+  it('resposta antiga da leitura não sobrescreve a mais nova', async () => {
+    const { result } = renderHook(() => useTestePage())
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    let resolveFirst: (rows: string[][]) => void = () => {}
+    let resolveSecond: (rows: string[][]) => void = () => {}
+
+    vi.mocked(sheetsService.readRows)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve
+          }),
+      )
+
+    // Duas recargas disparadas em sequência, antes de qualquer uma
+    // terminar — a segunda é a "mais nova".
+    act(() => {
+      void result.current.handleRefresh()
+      void result.current.handleRefresh()
+    })
+
+    // A segunda (mais nova) resolve primeiro...
+    await act(async () => {
+      resolveSecond([['b']])
+      await Promise.resolve()
+    })
+
+    // ...e só depois a primeira (mais velha) resolve.
+    await act(async () => {
+      resolveFirst([['a']])
+      await Promise.resolve()
+    })
+
+    // O resultado precisa refletir a resposta mais nova (b): a mais velha
+    // (a), que chegou depois mas corresponde a uma chamada anterior, não
+    // pode sobrescrevê-lo.
+    expect(result.current.rows).toEqual([['b']])
+  })
 })

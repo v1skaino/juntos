@@ -28,7 +28,7 @@ export function TestePage() {
           onChange={(event) => setText(event.target.value)}
         />
 
-        <Button type="submit" className="min-h-11" disabled={isSaving}>
+        <Button type="submit" className="min-h-11" disabled={isSaving || !text.trim()}>
           Gravar
         </Button>
 

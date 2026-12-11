@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from '@/shared/hooks/use-session'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 import { sheetsService } from '@/shared/service/sheets/service'
@@ -26,18 +26,38 @@ export function useTestePage(): UseTestePage {
   const [isSaving, setIsSaving] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
+  // Mesmo cuidado do `SpreadsheetProvider`: `isMountedRef` evita `setState`
+  // depois de desmontado, e `requestIdRef` (cada chamada de `loadRows` ganha
+  // um id sequencial) evita que uma leitura antiga, ao voltar do `await`
+  // depois de uma mais nova, sobrescreva o resultado dela.
+  const isMountedRef = useRef(true)
+  const requestIdRef = useRef(0)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
   const loadRows = useCallback(async (): Promise<void> => {
     if (!active) return
 
+    const requestId = ++requestIdRef.current
     setIsLoading(true)
     try {
       const result = await sheetsService.readRows(active.id)
+      if (!isMountedRef.current || requestIdRef.current !== requestId) return
+
       // Mais recentes primeiro: a planilha guarda em ordem de gravação.
       setRows([...result].reverse())
     } catch (err) {
+      if (!isMountedRef.current || requestIdRef.current !== requestId) return
       setError(err instanceof Error ? err.message : READ_ERROR_MESSAGE)
     } finally {
-      setIsLoading(false)
+      if (isMountedRef.current && requestIdRef.current === requestId) {
+        setIsLoading(false)
+      }
     }
   }, [active])
 
@@ -51,17 +71,23 @@ export function useTestePage(): UseTestePage {
 
   const handleSave = useCallback(async (): Promise<void> => {
     if (!active || !user) return
+    if (!text.trim()) return
 
     setError(null)
     setIsSaving(true)
     try {
       await sheetsService.appendRow(active.id, [new Date().toISOString(), user.email, text])
+      if (!isMountedRef.current) return
+
       setText('')
       await loadRows()
     } catch (err) {
+      if (!isMountedRef.current) return
       setError(err instanceof Error ? err.message : SAVE_ERROR_MESSAGE)
     } finally {
-      setIsSaving(false)
+      if (isMountedRef.current) {
+        setIsSaving(false)
+      }
     }
   }, [active, user, text, loadRows])
 
