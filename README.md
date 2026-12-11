@@ -39,38 +39,49 @@ responsável pelo projeto.
    - Google Sheets API
    - Google Picker API
 
-3. **Configurar a tela de consentimento OAuth**
-   Em "APIs e serviços" → "Tela de consentimento OAuth":
-   - Tipo de usuário: **Externo**.
-   - Nome do app: `Junto$`.
-   - Escopos: adicione somente
+3. **Configurar o Google Auth Platform**
+   O console do Google reorganizou a configuração de OAuth sob um item de
+   menu próprio — em "APIs e serviços" → **"Google Auth Platform"**
+   ("Plataforma de autenticação do Google", dependendo do idioma do
+   console) — dividido em abas:
+
+   - Aba **Branding**: preencha o nome do app (`Junto$`) e o e-mail de
+     suporte.
+   - Aba **Público-alvo / Audience**: tipo de usuário **Externo**. Depois
+     de preencher os dados obrigatórios das outras abas, volte aqui e
+     clique em **"Publicar app" / "Publish app"** para colocar o app em
+     Produção (não deixe em "Teste"), para que qualquer usuário do Google
+     consiga fazer login sem estar numa lista de testadores.
+   - Aba **Acesso a dados / Data Access**: adicione somente estes escopos:
      - `https://www.googleapis.com/auth/drive.file`
      - `openid`
      - `email`
      - `profile`
-       Não adicione o escopo `spreadsheets` nem o escopo `drive` (completo) —
-       o Junto$ só precisa acessar os próprios arquivos que ele cria no Drive
-       do usuário.
-   - Depois de preencher os dados obrigatórios, **publique o app em
-     Produção** (não deixe em "Teste"), para que qualquer usuário do Google
-     consiga fazer login sem estar numa lista de testadores.
 
-4. **Criar o cliente OAuth**
-   Em "APIs e serviços" → "Credenciais" → "Criar credenciais" → "ID do
-   cliente OAuth":
-   - Tipo de aplicativo: **Aplicativo da Web**.
-   - Origens JavaScript autorizadas:
-     - `https://v1skaino.github.io`
-     - `http://localhost:5173`
-   - URIs de redirecionamento autorizados:
-     - `https://v1skaino.github.io/juntos/`
-     - `https://v1skaino.github.io/juntos/spike/` (usada pelo spike de
-       viabilidade do projeto, que testa o login no Safari do iPhone — plano
-       B caso o fluxo padrão não funcione lá)
-   - Anote o **ID do cliente** gerado (termina em
-     `.apps.googleusercontent.com`).
+     Não adicione o escopo `spreadsheets` nem o escopo `drive` (completo) —
+     o Junto$ só precisa acessar os próprios arquivos que ele cria no Drive
+     do usuário.
 
-5. **Criar a chave de API**
+     `drive.file` é um escopo **não sensível** (não é "sensitive" nem
+     "restricted" na classificação do Google), então publicar o app em
+     Produção com ele não exige passar pelo processo de verificação do
+     Google.
+
+   - Aba **Clientes / Clients**: crie o cliente OAuth aqui — "Criar
+     cliente" / "Create client":
+     - Tipo de aplicativo: **Aplicativo da Web**.
+     - Origens JavaScript autorizadas:
+       - `https://v1skaino.github.io`
+       - `http://localhost:5173`
+     - URIs de redirecionamento autorizados:
+       - `https://v1skaino.github.io/juntos/`
+       - `https://v1skaino.github.io/juntos/spike/` (usada pelo spike de
+         viabilidade do projeto, que testa o login no Safari do iPhone —
+         plano B caso o fluxo padrão não funcione lá)
+     - Anote o **ID do cliente** gerado (termina em
+       `.apps.googleusercontent.com`).
+
+4. **Criar a chave de API**
    Em "APIs e serviços" → "Credenciais" → "Criar credenciais" → "Chave de
    API":
    - Restrinja a chave às três APIs ativadas no passo 2 (Drive, Sheets e
@@ -80,7 +91,7 @@ responsável pelo projeto.
      - `http://localhost:5173/*`
    - Anote a **chave de API** gerada.
 
-6. **Anotar o número do projeto**
+5. **Anotar o número do projeto**
    Na tela inicial do projeto no Google Cloud ("Painel"), anote o **número do
    projeto** (um número, não o nome nem o ID em texto do projeto).
 
@@ -88,7 +99,7 @@ responsável pelo projeto.
 
 Os três valores anotados acima são **públicos** (não são segredos: o ID do
 cliente e a chave de API aparecem no código do app que roda no navegador de
-qualquer pessoa, e a chave de API já vem restrita por domínio no passo 5) e
+qualquer pessoa, e a chave de API já vem restrita por domínio no passo 4) e
 ficam versionados nestes arquivos:
 
 - `.env.development` — usado em `npm run dev`.
@@ -100,9 +111,9 @@ Variáveis:
 
 | Variável                | Valor                         |
 | ----------------------- | ----------------------------- |
-| `VITE_GOOGLE_CLIENT_ID` | ID do cliente OAuth (passo 4) |
-| `VITE_GOOGLE_API_KEY`   | Chave de API (passo 5)        |
-| `VITE_GOOGLE_APP_ID`    | Número do projeto (passo 6)   |
+| `VITE_GOOGLE_CLIENT_ID` | ID do cliente OAuth (passo 3) |
+| `VITE_GOOGLE_API_KEY`   | Chave de API (passo 4)        |
+| `VITE_GOOGLE_APP_ID`    | Número do projeto (passo 5)   |
 
 A leitura dessas variáveis é feita só por
 `src/shared/config/environment/environment.ts`.
