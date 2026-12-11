@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { SessionContext } from '@/shared/contexts/session/session-context'
+import { SessionContext } from '@/shared/contexts/session/context'
 import type { SessionContextValue } from '@/shared/contexts/session/types'
 
 export function useSession(): SessionContextValue {

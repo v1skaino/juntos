@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReconnectBanner } from '@/shared/components/reconnect-banner/reconnect-banner'
 import { SessionStatus } from '@/shared/contexts/session/types'
 
@@ -11,6 +11,10 @@ vi.mock('@/shared/hooks/use-session', () => ({
 }))
 
 describe('ReconnectBanner', () => {
+  beforeEach(() => {
+    reconnect.mockReset()
+  })
+
   it('aviso de reconectar aparece só quando a sessão está expirada e chama reconnect ao tocar', () => {
     status = SessionStatus.SignedIn
     const { rerender } = render(<ReconnectBanner />)
@@ -24,5 +28,28 @@ describe('ReconnectBanner', () => {
     fireEvent.click(button)
 
     expect(reconnect).toHaveBeenCalledTimes(1)
+  })
+
+  it('reconectar mostra o erro quando falha e limpa ao tentar de novo', async () => {
+    status = SessionStatus.Expired
+    reconnect.mockRejectedValueOnce(new Error('falhou'))
+    reconnect.mockResolvedValueOnce(undefined)
+
+    render(<ReconnectBanner />)
+    const button = screen.getByRole('button', { name: /reconectar/i })
+
+    fireEvent.click(button)
+
+    await waitFor(() => {
+      expect(screen.getByText('falhou')).toBeInTheDocument()
+    })
+
+    fireEvent.click(button)
+
+    expect(screen.queryByText('falhou')).not.toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(reconnect).toHaveBeenCalledTimes(2)
+    })
   })
 })

@@ -1,13 +1,17 @@
-import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { authService } from '@/shared/service/auth/service'
 import type { StoredToken } from '@/shared/service/auth/resolve-stored-token'
 import { tokenStore } from '@/shared/service/auth/token-store'
+import { GoogleApiError } from '@/shared/service/google-api-error'
 import { configureGoogleApi } from '@/shared/service/instance'
+import { SessionContext } from './context'
 import { MissingScopeError, SessionStatus } from './types'
 import type { SessionContextValue, SessionUser } from './types'
 
-export const SessionContext = createContext<SessionContextValue | null>(null)
+// `setTimeout` trunca atrasos maiores que isso para 1, disparando quase
+// imediato; nenhum token dura tanto, mas limita por segurança.
+const MAX_TIMEOUT_DELAY = 2_147_483_647
 
 type SessionProviderProps = {
   children: ReactNode
@@ -27,6 +31,14 @@ function SessionProvider({ children }: SessionProviderProps) {
   const [user, setUser] = useState<SessionUser | null>(null)
   const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // Espelha `status` num ref para que callbacks estáveis (`handleUnauthorized`,
+  // o timer de expiração) consigam ler o status atual sem precisar recriar a
+  // função a cada mudança — e sem ler/escrever ref durante a renderização.
+  const statusRef = useRef<SessionStatus>(status)
+  useEffect(() => {
+    statusRef.current = status
+  }, [status])
+
   const clearExpiryTimer = useCallback(() => {
     if (expiryTimerRef.current !== null) {
       clearTimeout(expiryTimerRef.current)
@@ -37,8 +49,15 @@ function SessionProvider({ children }: SessionProviderProps) {
   const scheduleExpiry = useCallback(
     (token: StoredToken) => {
       clearExpiryTimer()
-      const delay = Math.max(token.expiresAt - Date.now(), 0)
+      const delay = Math.min(Math.max(token.expiresAt - Date.now(), 0), MAX_TIMEOUT_DELAY)
       expiryTimerRef.current = setTimeout(() => {
+        // Só expira quem estava de fato logado: evita que um timer deixado
+        // rodando (ex.: depois de um sign-out) jogue a sessão para
+        // `Expired` e mostre as rotas protegidas sem usuário.
+        if (statusRef.current !== SessionStatus.SignedIn) {
+          return
+        }
+
         tokenRef.current = null
         tokenStore.clear()
         setStatus(SessionStatus.Expired)
@@ -48,6 +67,14 @@ function SessionProvider({ children }: SessionProviderProps) {
   )
 
   const handleUnauthorized = useCallback(() => {
+    // Mesma guarda do timer: um 401 de uma chamada que já estava em voo
+    // (ex.: durante o boot, durante `authenticate`, ou depois de um
+    // sign-out) não deve levar quem já está deslogado/carregando para
+    // `Expired`.
+    if (statusRef.current !== SessionStatus.SignedIn) {
+      return
+    }
+
     clearExpiryTimer()
     tokenRef.current = null
     tokenStore.clear()
@@ -83,9 +110,21 @@ function SessionProvider({ children }: SessionProviderProps) {
         setUser(info)
         setStatus(SessionStatus.SignedIn)
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        // O timer de expiração agendado acima não serve mais: sem isso ele
+        // fica pendente e, mais tarde, jogaria a sessão para `Expired`
+        // mesmo com o usuário já deslogado.
+        clearExpiryTimer()
         tokenRef.current = null
-        tokenStore.clear()
+
+        // 401: o token salvo não é mais válido, então apaga de vez.
+        // Qualquer outro erro (rede, etc.): mantém o token salvo — a tela
+        // volta para o login, mas a próxima vez que o app abrir tenta de
+        // novo com o mesmo token em vez de forçar um novo login.
+        if (err instanceof GoogleApiError && err.statusCode === 401) {
+          tokenStore.clear()
+        }
+
         setStatus(SessionStatus.SignedOut)
       })
 
@@ -99,7 +138,14 @@ function SessionProvider({ children }: SessionProviderProps) {
       const token = await authService.requestToken({ hint })
 
       if (!authService.hasRequiredScopes(token)) {
-        await authService.revoke(token)
+        try {
+          await authService.revoke(token)
+        } catch (err) {
+          // Revogar é best-effort: mesmo se falhar, quem pediu o login
+          // precisa saber que faltou o escopo (é isso que importa aqui).
+          console.warn('Falha ao revogar token sem o escopo necessário', err)
+        }
+
         throw new MissingScopeError()
       }
 
@@ -107,11 +153,21 @@ function SessionProvider({ children }: SessionProviderProps) {
       tokenRef.current = token
       scheduleExpiry(token)
 
-      const info = await authService.getUserInfo()
-      setUser(info)
-      setStatus(SessionStatus.SignedIn)
+      try {
+        const info = await authService.getUserInfo()
+        setUser(info)
+        setStatus(SessionStatus.SignedIn)
+      } catch (err) {
+        // Desfaz o que foi salvo acima: sem isso o timer agendado continua
+        // vivo e, lá na frente, jogaria para `Expired` uma sessão que nunca
+        // chegou a `SignedIn`.
+        clearExpiryTimer()
+        tokenRef.current = null
+        tokenStore.clear()
+        throw err
+      }
     },
-    [scheduleExpiry],
+    [clearExpiryTimer, scheduleExpiry],
   )
 
   const signIn = useCallback(() => authenticate(undefined), [authenticate])
@@ -128,8 +184,10 @@ function SessionProvider({ children }: SessionProviderProps) {
     if (token) {
       try {
         await authService.revoke(token)
-      } catch {
-        // Revogar é best-effort: a sessão local já foi limpa de qualquer jeito.
+      } catch (err) {
+        // Revogar é best-effort: a sessão local já foi limpa de qualquer
+        // jeito, mas o problema não pode passar em silêncio.
+        console.warn('Falha ao revogar o token ao sair', err)
       }
     }
   }, [clearExpiryTimer])

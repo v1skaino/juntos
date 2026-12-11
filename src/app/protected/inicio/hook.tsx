@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react'
+import type { SessionUser } from '@/shared/contexts/session/types'
 import { useSession } from '@/shared/hooks/use-session'
 
 type UseInicioPage = {
+  user: SessionUser | null
   error: string | null
   handleSignOut(): Promise<void>
 }
 
 export function useInicioPage(): UseInicioPage {
-  const { signOut } = useSession()
+  const { user, signOut } = useSession()
   const [error, setError] = useState<string | null>(null)
 
   const handleSignOut = useCallback(async () => {
@@ -20,5 +22,5 @@ export function useInicioPage(): UseInicioPage {
     }
   }, [signOut])
 
-  return { error, handleSignOut }
+  return { user, error, handleSignOut }
 }
