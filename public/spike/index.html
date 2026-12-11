@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#111827" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+    <link rel="icon" type="image/png" href="../icons/icon-192.png" />
+    <title>Junto$ (spike)</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background: #f3f4f6;
+        color: #111827;
+        line-height: 1.4;
+      }
+
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+
+      h2 {
+        font-size: 15px;
+        margin: 24px 0 8px;
+        color: #374151;
+      }
+
+      p {
+        margin: 4px 0;
+      }
+
+      .env {
+        font-size: 12px;
+        color: #6b7280;
+        background: #fff;
+        border-radius: 8px;
+        padding: 8px 10px;
+        word-break: break-all;
+      }
+
+      .status {
+        font-size: 13px;
+        background: #fff;
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin: 8px 0;
+      }
+
+      .status b {
+        color: #111827;
+      }
+
+      .grupo {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+
+      input[type='text'],
+      input[type='email'] {
+        width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+        padding: 8px 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        color: #111827;
+      }
+
+      label {
+        font-size: 13px;
+        color: #374151;
+      }
+
+      button {
+        min-height: 48px;
+        font-size: 16px;
+        font-weight: 600;
+        padding: 10px 14px;
+        border: none;
+        border-radius: 10px;
+        background: #111827;
+        color: #fff;
+        cursor: pointer;
+        width: 100%;
+      }
+
+      button:active {
+        background: #374151;
+      }
+
+      button.secundario {
+        background: #e5e7eb;
+        color: #111827;
+      }
+
+      #log {
+        margin-top: 16px;
+        background: #0b1021;
+        color: #e5e7eb;
+        font-size: 12px;
+        padding: 10px;
+        border-radius: 8px;
+        max-height: 50vh;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Junto$ — teste de viabilidade</h1>
+    <p class="env" id="env"></p>
+
+    <div class="status" id="status">Sem login ainda.</div>
+
+    <h2>1–2. Login</h2>
+    <div class="grupo">
+      <button type="button" id="btnLoginPopup">Entrar (popup)</button>
+      <button type="button" id="btnLoginRedirect">Entrar (redirect)</button>
+    </div>
+
+    <h2>ID da planilha</h2>
+    <div class="grupo">
+      <label for="sheetId">ID da planilha</label>
+      <input type="text" id="sheetId" placeholder="preenchido automaticamente" />
+    </div>
+
+    <h2>3. Criar planilha marcada</h2>
+    <div class="grupo">
+      <button type="button" id="btnCriar">Criar planilha marcada</button>
+    </div>
+
+    <h2>4. Compartilhar</h2>
+    <div class="grupo">
+      <label for="shareEmail">E-mail para compartilhar</label>
+      <input type="email" id="shareEmail" placeholder="convidado@exemplo.com" />
+      <button type="button" id="btnCompartilhar">Compartilhar com e-mail</button>
+    </div>
+
+    <h2>5. Picker</h2>
+    <div class="grupo">
+      <button type="button" id="btnPicker">Abrir pelo Picker</button>
+    </div>
+
+    <h2>6. Buscar marcadas</h2>
+    <div class="grupo">
+      <button type="button" id="btnBuscar">Buscar marcadas</button>
+    </div>
+
+    <h2>7. Gravar e ler linha</h2>
+    <div class="grupo">
+      <button type="button" id="btnLinha">Gravar e ler linha</button>
+    </div>
+
+    <h2>Log</h2>
+    <pre id="log"></pre>
+
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+      // ---------------------------------------------------------------
+      // Página descartável de teste de viabilidade (Task 3, Step 1).
+      // HTML + JS puro, sem build, sem framework. Valores públicos
+      // (client id, api key, app id) colados de propósito — não são
+      // segredos, servem só para validar o fluxo nas APIs do Google.
+      // ---------------------------------------------------------------
+
+      var CLIENT_ID = '386071218044-bb9n08v9b902g6d2c54626nhf47e72nl.apps.googleusercontent.com'
+      var API_KEY = 'AIzaSyCSpKOJiLSxrweVyUMAMvzgeJHdQD-c3tw'
+      var APP_ID = '386071218044'
+      var SCOPES = 'https://www.googleapis.com/auth/drive.file openid email profile'
+      var REDIRECT_URI = 'https://v1skaino.github.io/juntos/spike/'
+      var SHEET_NAME = 'Junto$ (spike)'
+      var STATE_KEY = 'junto_spike_oauth_state'
+
+      var state = {
+        accessToken: null,
+        loginMethod: null,
+        email: null,
+      }
+
+      function el(id) {
+        return document.getElementById(id)
+      }
+
+      function log(titulo, detalhe) {
+        var pre = el('log')
+        var hora = new Date().toLocaleTimeString('pt-BR')
+        var corpo
+        try {
+          corpo = typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe, null, 2)
+        } catch (e) {
+          corpo = String(detalhe)
+        }
+        var entrada = '[' + hora + '] ' + titulo + '\n' + corpo + '\n\n'
+        pre.textContent = entrada + pre.textContent
+      }
+
+      function logErro(titulo, erro) {
+        var mensagem = erro && erro.message ? erro.message : erro
+        log('ERRO — ' + titulo, mensagem)
+      }
+
+      function updateStatus() {
+        var box = el('status')
+        if (!state.accessToken) {
+          box.innerHTML = 'Sem login ainda.'
+          return
+        }
+        box.innerHTML =
+          '<p><b>Login:</b> ' +
+          (state.loginMethod || '?') +
+          '</p>' +
+          '<p><b>E-mail:</b> ' +
+          (state.email || '(buscando...)') +
+          '</p>' +
+          '<p><b>Token:</b> ' +
+          state.accessToken.slice(0, 12) +
+          '…</p>'
+      }
+
+      function mostrarAmbiente() {
+        var standalone =
+          window.matchMedia && window.matchMedia('(display-mode: standalone)').matches
+        el('env').textContent =
+          'UA: ' +
+          navigator.userAgent +
+          ' | standalone: ' +
+          standalone +
+          ' | href: ' +
+          location.href
+      }
+
+      function randomState() {
+        return Math.random().toString(36).slice(2) + Date.now().toString(36)
+      }
+
+      function setToken(token, method) {
+        state.accessToken = token
+        state.loginMethod = method
+        state.email = null
+        updateStatus()
+        buscarUserInfo()
+      }
+
+      function buscarUserInfo() {
+        if (!state.accessToken) return
+        fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+          headers: { Authorization: 'Bearer ' + state.accessToken },
+        })
+          .then(function (resp) {
+            return resp.json().then(function (body) {
+              return { status: resp.status, body: body }
+            })
+          })
+          .then(function (resultado) {
+            log('GET userinfo', resultado)
+            if (resultado.body && resultado.body.email) {
+              state.email = resultado.body.email
+              updateStatus()
+            }
+          })
+          .catch(function (erro) {
+            logErro('userinfo', erro)
+          })
+      }
+
+      function exigirToken() {
+        if (!state.accessToken) {
+          throw new Error('Faça login antes (popup ou redirect).')
+        }
+        return state.accessToken
+      }
+
+      // --- 1. Login por popup (GIS token client) ---------------------
+
+      function loginPopup() {
+        try {
+          if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+            throw new Error('GIS (accounts.google.com/gsi/client) ainda não carregou.')
+          }
+          log('Entrar (popup)', { client_id: CLIENT_ID, scope: SCOPES, prompt: '' })
+          var client = window.google.accounts.oauth2.initTokenClient({
+            client_id: CLIENT_ID,
+            scope: SCOPES,
+            callback: function (resposta) {
+              if (resposta.error) {
+                logErro('login popup', resposta)
+                return
+              }
+              log('Resposta login (popup)', resposta)
+              setToken(resposta.access_token, 'popup')
+            },
+          })
+          client.requestAccessToken({ prompt: '' })
+        } catch (erro) {
+          logErro('login popup', erro)
+        }
+      }
+
+      // --- 2. Login por redirect (fluxo implícito) --------------------
+
+      function loginRedirect() {
+        try {
+          var novoState = randomState()
+          sessionStorage.setItem(STATE_KEY, novoState)
+          var params = new URLSearchParams({
+            response_type: 'token',
+            client_id: CLIENT_ID,
+            redirect_uri: REDIRECT_URI,
+            scope: SCOPES,
+            include_granted_scopes: 'true',
+            state: novoState,
+          })
+          var url = 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString()
+          log('Entrar (redirect) — navegando', url)
+          location.href = url
+        } catch (erro) {
+          logErro('login redirect', erro)
+        }
+      }
+
+      function tratarRetornoRedirect() {
+        if (!location.hash) return
+        var hash = location.hash.replace(/^#/, '')
+        var params = new URLSearchParams(hash)
+        var accessToken = params.get('access_token')
+        var recebidoState = params.get('state')
+        var erro = params.get('error')
+
+        if (!accessToken && !erro) return
+
+        var esperado = sessionStorage.getItem(STATE_KEY)
+        sessionStorage.removeItem(STATE_KEY)
+
+        if (erro) {
+          logErro('retorno redirect', erro)
+        } else if (recebidoState !== esperado) {
+          logErro('retorno redirect', 'state não corresponde (possível CSRF) — login ignorado.')
+        } else {
+          log('Retorno redirect — token recebido', {
+            access_token: accessToken.slice(0, 12) + '…',
+            state: recebidoState,
+          })
+          setToken(accessToken, 'redirect')
+        }
+
+        history.replaceState(null, '', location.pathname + location.search)
+      }
+
+      // --- 3. Criar planilha marcada ----------------------------------
+
+      function criarPlanilha() {
+        try {
+          var token = exigirToken()
+          var corpo = {
+            mimeType: 'application/vnd.google-apps.spreadsheet',
+            name: SHEET_NAME,
+            appProperties: { app: 'junto', schemaVersion: '1' },
+          }
+          log('POST drive/v3/files (criar)', corpo)
+          fetch('https://www.googleapis.com/drive/v3/files?fields=id,name,appProperties', {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(corpo),
+          })
+            .then(function (resp) {
+              return resp.json().then(function (body) {
+                return { status: resp.status, body: body }
+              })
+            })
+            .then(function (resultado) {
+              log('Resposta criar planilha', resultado)
+              if (resultado.body && resultado.body.id) {
+                el('sheetId').value = resultado.body.id
+              }
+            })
+            .catch(function (erro) {
+              logErro('criar planilha', erro)
+            })
+        } catch (erro) {
+          logErro('criar planilha', erro)
+        }
+      }
+
+      // --- 4. Compartilhar com e-mail ----------------------------------
+
+      function compartilhar() {
+        try {
+          var token = exigirToken()
+          var id = el('sheetId').value.trim()
+          var email = el('shareEmail').value.trim()
+          if (!id) throw new Error('Preencha o ID da planilha.')
+          if (!email) throw new Error('Preencha o e-mail para compartilhar.')
+          var corpo = { type: 'user', role: 'writer', emailAddress: email }
+          log('POST drive/v3/files/' + id + '/permissions', corpo)
+          fetch(
+            'https://www.googleapis.com/drive/v3/files/' +
+              encodeURIComponent(id) +
+              '/permissions?sendNotificationEmail=true',
+            {
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + token,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(corpo),
+            },
+          )
+            .then(function (resp) {
+              return resp.json().then(function (body) {
+                return { status: resp.status, body: body }
+              })
+            })
+            .then(function (resultado) {
+              log('Resposta compartilhar', resultado)
+            })
+            .catch(function (erro) {
+              logErro('compartilhar', erro)
+            })
+        } catch (erro) {
+          logErro('compartilhar', erro)
+        }
+      }
+
+      // --- 5. Abrir pelo Picker -----------------------------------------
+
+      var gapiCarregado = false
+
+      function carregarGapi(callback) {
+        if (gapiCarregado) {
+          callback()
+          return
+        }
+        var script = document.createElement('script')
+        script.src = 'https://apis.google.com/js/api.js'
+        script.onload = function () {
+          gapiCarregado = true
+          callback()
+        }
+        script.onerror = function () {
+          logErro('carregar api.js', 'não foi possível carregar apis.google.com/js/api.js')
+        }
+        document.head.appendChild(script)
+      }
+
+      function abrirPicker() {
+        try {
+          var token = exigirToken()
+          log('Abrir pelo Picker', { appId: APP_ID, origin: window.location.origin })
+          carregarGapi(function () {
+            window.gapi.load('picker', function () {
+              try {
+                var view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS)
+                var picker = new google.picker.PickerBuilder()
+                  .addView(view)
+                  .setOAuthToken(token)
+                  .setDeveloperKey(API_KEY)
+                  .setAppId(APP_ID)
+                  .setOrigin(window.location.protocol + '//' + window.location.host)
+                  .setCallback(function (data) {
+                    if (data.action === google.picker.Action.PICKED) {
+                      var id = data.docs[0].id
+                      el('sheetId').value = id
+                      log('Picker — PICKED', data)
+                    } else if (data.action === google.picker.Action.CANCEL) {
+                      log('Picker — CANCEL', data)
+                    }
+                  })
+                  .build()
+                picker.setVisible(true)
+              } catch (erro) {
+                logErro('montar picker', erro)
+              }
+            })
+          })
+        } catch (erro) {
+          logErro('abrir picker', erro)
+        }
+      }
+
+      // --- 6. Buscar marcadas --------------------------------------------
+
+      function buscarMarcadas() {
+        try {
+          var token = exigirToken()
+          var q = "appProperties has { key='app' and value='junto' } and trashed=false"
+          var params = new URLSearchParams({
+            q: q,
+            fields: 'files(id,name,ownedByMe,appProperties,modifiedTime)',
+          })
+          log('GET drive/v3/files (buscar marcadas)', { q: q })
+          fetch('https://www.googleapis.com/drive/v3/files?' + params.toString(), {
+            headers: { Authorization: 'Bearer ' + token },
+          })
+            .then(function (resp) {
+              return resp.json().then(function (body) {
+                return { status: resp.status, body: body }
+              })
+            })
+            .then(function (resultado) {
+              log('Resposta buscar marcadas', resultado)
+              var arquivos = resultado.body && resultado.body.files
+              if (arquivos && arquivos.length > 0) {
+                el('sheetId').value = arquivos[0].id
+              }
+            })
+            .catch(function (erro) {
+              logErro('buscar marcadas', erro)
+            })
+        } catch (erro) {
+          logErro('buscar marcadas', erro)
+        }
+      }
+
+      // --- 7. Gravar e ler linha ------------------------------------------
+
+      function gravarELer() {
+        try {
+          var token = exigirToken()
+          var id = el('sheetId').value.trim()
+          if (!id) throw new Error('Preencha o ID da planilha.')
+          var linha = [new Date().toISOString(), state.email || '(sem e-mail)', 'teste']
+          var urlAppend =
+            'https://sheets.googleapis.com/v4/spreadsheets/' +
+            encodeURIComponent(id) +
+            '/values/A:C:append?valueInputOption=USER_ENTERED'
+          log('POST sheets values:append A:C', { values: [linha] })
+          fetch(urlAppend, {
+            method: 'POST',
+            headers: {
+              Authorization: 'Bearer ' + token,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ values: [linha] }),
+          })
+            .then(function (resp) {
+              return resp.json().then(function (body) {
+                return { status: resp.status, body: body }
+              })
+            })
+            .then(function (resultado) {
+              log('Resposta append', resultado)
+              var urlGet =
+                'https://sheets.googleapis.com/v4/spreadsheets/' +
+                encodeURIComponent(id) +
+                '/values/A:C'
+              return fetch(urlGet, { headers: { Authorization: 'Bearer ' + token } })
+            })
+            .then(function (resp) {
+              return resp.json().then(function (body) {
+                return { status: resp.status, body: body }
+              })
+            })
+            .then(function (resultado) {
+              log('Resposta get A:C', resultado)
+            })
+            .catch(function (erro) {
+              logErro('gravar e ler linha', erro)
+            })
+        } catch (erro) {
+          logErro('gravar e ler linha', erro)
+        }
+      }
+
+      // --- ligações dos botões --------------------------------------------
+
+      el('btnLoginPopup').addEventListener('click', loginPopup)
+      el('btnLoginRedirect').addEventListener('click', loginRedirect)
+      el('btnCriar').addEventListener('click', criarPlanilha)
+      el('btnCompartilhar').addEventListener('click', compartilhar)
+      el('btnPicker').addEventListener('click', abrirPicker)
+      el('btnBuscar').addEventListener('click', buscarMarcadas)
+      el('btnLinha').addEventListener('click', gravarELer)
+
+      mostrarAmbiente()
+      updateStatus()
+      tratarRetornoRedirect()
+    </script>
+  </body>
+</html>
