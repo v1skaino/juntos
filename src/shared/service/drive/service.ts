@@ -32,6 +32,15 @@ type DrivePermissionsListResponse = {
   permissions: DrivePermission[]
 }
 
+const DRIVE_PERSON_ROLES: readonly DrivePersonRole[] = ['owner', 'writer', 'reader']
+
+// O Drive tem outros papéis (`commenter`, `fileOrganizer`, `organizer`...)
+// que a tela de Ajustes não distingue; qualquer um fora dos três conhecidos
+// cai em "reader" (o menos permissivo) em vez de um cast sem checagem.
+function resolveDrivePersonRole(role: string | undefined): DrivePersonRole {
+  return DRIVE_PERSON_ROLES.includes(role as DrivePersonRole) ? (role as DrivePersonRole) : 'reader'
+}
+
 export const driveService = {
   async findAppFiles(): Promise<AppFile[]> {
     const response = await googleFetch<DriveFilesListResponse>(
@@ -124,7 +133,7 @@ export const driveService = {
       .map((permission) => ({
         email: permission.emailAddress ?? '',
         name: permission.displayName ?? '',
-        role: (permission.role ?? 'reader') as DrivePersonRole,
+        role: resolveDrivePersonRole(permission.role),
       }))
   },
 }

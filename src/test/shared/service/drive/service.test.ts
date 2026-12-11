@@ -181,4 +181,24 @@ describe('driveService', () => {
       { email: 'b@x.com', name: 'Yasmin', role: 'writer' },
     ])
   })
+
+  it('listPeople mapeia papéis desconhecidos do Drive (commenter, fileOrganizer...) para reader', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      makeResponse({
+        permissions: [
+          { emailAddress: 'a@x.com', displayName: 'Lucas', role: 'commenter', type: 'user' },
+          { emailAddress: 'b@x.com', displayName: 'Yasmin', role: 'fileOrganizer', type: 'user' },
+          { emailAddress: 'c@x.com', displayName: 'Sem papel', type: 'user' },
+        ],
+      }),
+    )
+
+    const result = await driveService.listPeople('1')
+
+    expect(result).toEqual([
+      { email: 'a@x.com', name: 'Lucas', role: 'reader' },
+      { email: 'b@x.com', name: 'Yasmin', role: 'reader' },
+      { email: 'c@x.com', name: 'Sem papel', role: 'reader' },
+    ])
+  })
 })

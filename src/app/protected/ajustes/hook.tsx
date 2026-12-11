@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { environment } from '@/shared/config/environment/environment'
+import type { AppFile } from '@/shared/config/google/app-file'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useSession } from '@/shared/hooks/use-session'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
@@ -18,7 +19,18 @@ export type AjustesAccessItem = {
   key: string
   label: string
   email: string
-  roleLabel: string
+  // `undefined` quando não dá para saber o papel de quem está logado (sem a
+  // lista de permissões e sem a planilha ativa para checar `ownedByMe`): a
+  // tela omite o selo em vez de arriscar um palpite.
+  roleLabel: string | undefined
+}
+
+// Sem a lista de permissões (ex.: 403), usa `ownedByMe` da planilha ativa
+// para saber se quem está logado é o dono ou só colaborador; sem planilha
+// ativa não há como saber, então omite o selo.
+function resolveFallbackRoleLabel(active: AppFile | null): string | undefined {
+  if (!active) return undefined
+  return active.ownedByMe ? ROLE_LABELS.owner : ROLE_LABELS.writer
 }
 
 type UseAjustesPage = {
@@ -89,32 +101,31 @@ export function useAjustesPage(): UseAjustesPage {
     void Promise.resolve().then(loadPeople)
   }, [loadPeople])
 
-  const self: DrivePerson | null = user
-    ? (people?.find((person) => person.email === user.email) ?? {
-        email: user.email,
-        name: user.name,
-        role: 'owner',
-      })
+  const selfPerson: DrivePerson | null = user
+    ? (people?.find((person) => person.email === user.email) ?? null)
     : null
+  const selfName = selfPerson?.name ?? user?.name ?? ''
+  const selfEmail = selfPerson?.email ?? user?.email ?? ''
+  const selfRoleLabel = selfPerson ? ROLE_LABELS[selfPerson.role] : resolveFallbackRoleLabel(active)
 
   const others = user ? (people ?? []).filter((person) => person.email !== user.email) : []
   const other = others[0] ?? null
 
-  const selfInitial = self ? initial(self.name) : ''
+  const selfInitial = selfName ? initial(selfName) : ''
   const otherInitial = other ? initial(other.name) : null
-  const coupleName = self
+  const coupleName = selfName
     ? other
-      ? `${firstName(self.name)} e ${firstName(other.name)}`
-      : firstName(self.name)
+      ? `${firstName(selfName)} e ${firstName(other.name)}`
+      : firstName(selfName)
     : ''
 
-  const accessList: AjustesAccessItem[] = self
+  const accessList: AjustesAccessItem[] = user
     ? [
         {
-          key: self.email,
+          key: selfEmail,
           label: 'Você',
-          email: self.email,
-          roleLabel: ROLE_LABELS[self.role],
+          email: selfEmail,
+          roleLabel: selfRoleLabel,
         },
         ...others.map((person) => ({
           key: person.email,

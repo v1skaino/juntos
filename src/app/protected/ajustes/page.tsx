@@ -88,14 +88,14 @@ export function AjustesPage() {
         <div className="flex justify-center">
           <span
             style={estiloAvatarSelf}
-            className="border-background bg-marinho flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
+            className="border-card bg-marinho flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
           >
             {selfInitial}
           </span>
           {otherInitial && (
             <span
               style={estiloAvatarOther}
-              className="border-background bg-coral-1 -ml-4 flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
+              className="border-card bg-coral-1 -ml-4 flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
             >
               {otherInitial}
             </span>
@@ -127,7 +127,7 @@ export function AjustesPage() {
           <a
             href={driveUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="text-marinho min-h-11 flex-1 rounded-2xl bg-white px-3 py-3 text-center text-sm font-medium"
           >
             Abrir no Drive
@@ -151,14 +151,18 @@ export function AjustesPage() {
               <p className="text-sm font-medium">{person.label}</p>
               <p className="text-muted-foreground text-xs">{person.email}</p>
             </div>
-            <span
-              className={cn(
-                'rounded-full px-2.5 py-1 text-xs font-medium',
-                person.roleLabel === 'Dono' ? 'bg-secondary text-marinho' : 'bg-paga/10 text-paga',
-              )}
-            >
-              {person.roleLabel}
-            </span>
+            {person.roleLabel && (
+              <span
+                className={cn(
+                  'rounded-full px-2.5 py-1 text-xs font-medium',
+                  person.roleLabel === 'Dono'
+                    ? 'bg-secondary text-marinho'
+                    : 'bg-paga/10 text-paga',
+                )}
+              >
+                {person.roleLabel}
+              </span>
+            )}
           </li>
         ))}
       </ul>

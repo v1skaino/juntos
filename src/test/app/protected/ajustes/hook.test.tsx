@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAjustesPage } from '@/app/protected/ajustes/hook'
 import type { AppFile } from '@/shared/config/google/app-file'
 import { useCena } from '@/shared/hooks/use-cena'
+import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 import { driveService } from '@/shared/service/drive/service'
 
 const active: AppFile = { id: 'sheet-1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
@@ -14,7 +15,7 @@ vi.mock('@/shared/hooks/use-cena', () => ({
 }))
 
 vi.mock('@/shared/hooks/use-spreadsheet', () => ({
-  useSpreadsheet: () => ({ active }),
+  useSpreadsheet: vi.fn(),
 }))
 
 vi.mock('@/shared/hooks/use-session', () => ({
@@ -45,6 +46,9 @@ describe('useAjustesPage', () => {
   beforeEach(() => {
     signOut.mockReset()
     vi.mocked(driveService.listPeople).mockReset()
+    vi.mocked(useSpreadsheet).mockReturnValue({ active } as unknown as ReturnType<
+      typeof useSpreadsheet
+    >)
   })
 
   afterEach(() => {
@@ -104,6 +108,32 @@ describe('useAjustesPage', () => {
     ])
     expect(result.current.otherInitial).toBeNull()
     expect(result.current.highlightInvite).toBe(true)
+  })
+
+  it('lista de acesso indisponível e planilha não é sua mostra Editora, não Dono', async () => {
+    vi.mocked(useSpreadsheet).mockReturnValue({
+      active: { ...active, ownedByMe: false },
+    } as unknown as ReturnType<typeof useSpreadsheet>)
+    vi.mocked(driveService.listPeople).mockRejectedValue(new Error('403'))
+
+    const { result } = await renderAjustesHook()
+
+    expect(result.current.accessList).toEqual([
+      { key: 'lucas@x.com', label: 'Você', email: 'lucas@x.com', roleLabel: 'Editora' },
+    ])
+  })
+
+  it('sem planilha ativa e lista de acesso indisponível, omite o selo de papel', async () => {
+    vi.mocked(useSpreadsheet).mockReturnValue({ active: null } as unknown as ReturnType<
+      typeof useSpreadsheet
+    >)
+    vi.mocked(driveService.listPeople).mockResolvedValue([])
+
+    const { result } = await renderAjustesHook()
+
+    expect(result.current.accessList).toEqual([
+      { key: 'lucas@x.com', label: 'Você', email: 'lucas@x.com', roleLabel: undefined },
+    ])
   })
 
   it('driveUrl monta a URL de abrir no Drive a partir do id ativo', async () => {

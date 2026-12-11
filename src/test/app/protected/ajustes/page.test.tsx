@@ -81,7 +81,20 @@ describe('AjustesPage', () => {
     expect(screen.queryByText('Yasmin')).not.toBeInTheDocument()
   })
 
-  it('Abrir no Drive abre o link do Drive numa nova aba', () => {
+  it('sem papel conhecido, omite o selo em vez de mostrar "undefined"', () => {
+    mockHook({
+      otherInitial: null,
+      accessList: [{ key: 'a@x.com', label: 'Você', email: 'a@x.com', roleLabel: undefined }],
+    })
+    renderPage()
+
+    expect(screen.getByText('Você')).toBeInTheDocument()
+    expect(screen.queryByText('Dono')).not.toBeInTheDocument()
+    expect(screen.queryByText('Editora')).not.toBeInTheDocument()
+    expect(screen.queryByText('undefined')).not.toBeInTheDocument()
+  })
+
+  it('Abrir no Drive abre o link do Drive numa nova aba, com rel seguro', () => {
     mockHook()
     renderPage()
 
@@ -89,6 +102,7 @@ describe('AjustesPage', () => {
     expect(link).toHaveAttribute('href', 'https://docs.google.com/spreadsheets/d/sheet-1')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', expect.stringContaining('noreferrer'))
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
   })
 
   it('Trocar planilha leva a /planilha', () => {
