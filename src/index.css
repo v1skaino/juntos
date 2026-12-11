@@ -1,13 +1,25 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
 
 @custom-variant dark (&:is(.dark *));
 
+@theme {
+  --color-coral-1: #e5604d; /* BRAND_COLORS.coral1 */
+  --color-coral-2: #ee8463; /* BRAND_COLORS.coral2 */
+  --color-coral-3: #f6b394; /* BRAND_COLORS.coral3 */
+  --color-coral-4: #fce3da; /* BRAND_COLORS.coral4 */
+  --color-marinho: #2e3a59; /* BRAND_COLORS.marinho */
+  --color-fundo: #fbf7f5; /* BRAND_COLORS.fundo */
+  --color-vencida: #a63446; /* BRAND_COLORS.vencida */
+  --color-paga: #3b8c6e; /* BRAND_COLORS.paga */
+  --color-texto-secundario: #6b7287; /* BRAND_COLORS.textoSecundario */
+  --color-divisoria: #f0e6e1; /* BRAND_COLORS.divisoria */
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-sans: 'Figtree Variable', system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,30 +61,30 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: var(--color-fundo);
+  --foreground: var(--color-marinho);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: var(--color-marinho);
+  --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: var(--color-texto-secundario);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: var(--color-divisoria);
+  --input: var(--color-divisoria);
+  --ring: var(--color-coral-1);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 1rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -123,6 +135,7 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
   }
   html {
     @apply font-sans;
