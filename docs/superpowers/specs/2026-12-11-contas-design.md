@@ -28,7 +28,8 @@ fiscais e os impostos da própria empresa (MEI).
 
 ## Fora do escopo
 
-- Dividir despesas entre o casal ("quem deve quanto para quem").
+- Dividir despesas entre o casal automaticamente (só empréstimos marcados entram, ver
+  "Empréstimos").
 - Importar extrato/OFX ou integrar com banco.
 - Notificações push de vencimento.
 - Emitir nota fiscal ou calcular imposto além de somar/acompanhar.
@@ -143,6 +144,24 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 - junto$: só os gastos do casal.
 - Toda a tela abaixo (atenção, categorias, juros, críticas, dívidas) segue o filtro.
 
+### Empréstimos ("Emprestado para") — decidido com o Lucas
+
+- Campo opcional numa compra (no cartão ou não): **"Emprestado para"** — uma **pessoa de
+  fora** (cadastro só com nome, sem acesso ao app, ex.: "Mãe da Yasmin") ou uma das
+  pessoas do casal. Só vira dívida quando marcado (nunca automático).
+- **Pessoa de fora**: a compra entra na fatura e no limite do cartão normalmente, mas
+  **não conta como gasto do casal** nem em "quem gastou"; vai para a categoria
+  **Emprestado**. Cria "{pessoa} deve R$ X para {dono do cartão}". **"Recebi de volta"**
+  (total ou parcial, data) devolve o dinheiro ao saldo, sem contar como entrada nos
+  relatórios de entradas.
+- **Entre o casal**: a compra continua sendo gasto de quem foi marcado (ex.: Lucas), e
+  cria "Lucas deve R$ X para Yasmin". **"Acertei"** registra o acerto e **não mexe no
+  saldo do casal**.
+- **"Quem deve"** aparece no Resumo e em Ajustes, com a lista de compras e devoluções de
+  cada pessoa.
+- Isto substitui o "fora do escopo: dividir despesas" apenas para empréstimos marcados;
+  rateio automático de contas junto$ continua fora.
+
 ### Entradas e recebimentos fixos
 
 - **Entrada**: valor, data (padrão hoje, editável), dono, categoria de entrada, e
@@ -173,7 +192,7 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 ### Categorias
 
 - Gasto: Moradia, Contas da casa, Alimentação, Mercado, Mobilidade, Saúde, Lazer,
-  Assinaturas, Compras, Educação, Pets, Impostos, Dívidas, Outros.
+  Assinaturas, Compras, Educação, Pets, Impostos, Dívidas, Emprestado, Outros.
 - Entrada: Salário, Freela, Bônus, Prêmio, Reembolso, Rendimento, Outros.
 - O casal pode criar categorias e esconder as que não usa; categoria em uso não é
   apagada, só escondida.
