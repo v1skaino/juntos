@@ -120,6 +120,29 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
   confirmação). *(decisões do Claudio)*
 - **Editar/apagar** parcelada ou assinatura pergunta: só esta / esta e as próximas / todas.
 
+### Dívidas sem data ("a perder de vista") — decidido com o Lucas
+
+- Cadastro: credor/descrição (ex.: "Pai"), **valor total**, dono, categoria (nova
+  categoria **Dívidas**). Sem vencimento, sem parcelas.
+- **Abater**: qualquer valor, na data informada (padrão hoje), quando quiser. Cada
+  abatimento é **gasto no mês em que foi feito** e sai do saldo.
+- Mostra "Falta R$ X de R$ Y", barra de progresso e histórico dos abatimentos. **Nunca
+  fica atrasada** e não entra no "a pagar do mês".
+- **Aumentar dívida**: soma ao total (pegou mais emprestado), sem criar outra dívida; não
+  mexe no saldo.
+- No Resumo (Casal e visão do dono), linha discreta "Dívidas: R$ X".
+- Zerou → **quitada**, vai para o histórico. Abatimentos podem ser desfeitos.
+- O sentido contrário (alguém que deve para o casal) **não** entra agora.
+
+### Visões por pessoa no Resumo — decidido com o Lucas
+
+- Seletor **Casal | Lucas | Yasmin | junto$** logo abaixo dos valores do cabeçalho.
+- Casal: saldo do mês, entrou, saiu, saldo acumulado.
+- Pessoa: "Do que entrou para {pessoa}, sobrou" = entradas dela − gastos dela; entrou e
+  gastou. Sem saldo acumulado (o dinheiro é um só).
+- junto$: só os gastos do casal.
+- Toda a tela abaixo (atenção, categorias, juros, críticas, dívidas) segue o filtro.
+
 ### Entradas e recebimentos fixos
 
 - **Entrada**: valor, data (padrão hoje, editável), dono, categoria de entrada, e
@@ -150,7 +173,7 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 ### Categorias
 
 - Gasto: Moradia, Contas da casa, Alimentação, Mercado, Mobilidade, Saúde, Lazer,
-  Assinaturas, Compras, Educação, Pets, Impostos, Outros.
+  Assinaturas, Compras, Educação, Pets, Impostos, Dívidas, Outros.
 - Entrada: Salário, Freela, Bônus, Prêmio, Reembolso, Rendimento, Outros.
 - O casal pode criar categorias e esconder as que não usa; categoria em uso não é
   apagada, só escondida.
