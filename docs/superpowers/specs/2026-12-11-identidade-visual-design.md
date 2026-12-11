@@ -111,6 +111,23 @@ do primeiro acesso, aplicados com o visual da versão B.
   pergunta qual usar e lembra a escolha; troca em Ajustes → Trocar planilha.
 - `prefers-reduced-motion`: troca direta, sem movimento.
 
+### Convite — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/convite.html` (versão A, tela própria). Estados "convite
+enviado" e "e-mail não é Google" no protótipo de opções do convite.
+
+- Topo de ondas do app com "Convidar para dividir as contas" em branco e voltar (‹).
+  Campo "E-mail do Google da pessoa" e botão marinho "Enviar convite". Bloco "O que
+  acontece depois" com 3 passos numerados (sequência real). No fim, botão discreto
+  "Convidar depois" e a linha "Dá para convidar quando quiser em Ajustes.".
+- Aparece logo depois de criar a planilha e também a partir dos Ajustes.
+- **Transição primeiro acesso → criando → convite:** ao tocar "Criar a nossa planilha" os
+  botões somem e entra "Criando a planilha…" com ondinhas deslizando. Ao concluir, as
+  ondas sobem e viram o topo do app (1 s, camadas escalonadas ~80 ms, a mais clara
+  primeiro), o conteúdo anterior sai e o convite entra por baixo em três partes (campo e
+  botão ~0,85 s, passo a passo ~1 s, "Convidar depois" ~1,15 s).
+- `prefers-reduced-motion`: troca direta.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).

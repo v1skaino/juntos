@@ -1,0 +1,98 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+ .tr-phone { width:370px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .tr-screen { position:relative; overflow:hidden; border-radius:30px; height:740px; font-family:'Figtree',sans-serif; color:#2E3A59 }
+ .waves { position:absolute; inset:0; width:100%; height:100% }
+ .btn { display:flex; align-items:center; justify-content:center; min-height:54px; border-radius:16px; font-weight:500; font-size:16px; cursor:pointer }
+ .fine { font-size:12px; color:#6B7287; text-align:center; margin-top:14px; line-height:1.45 }
+ .ctrl { font-family:'Figtree',sans-serif; font-size:13px; font-weight:500; color:#2E3A59; background:#fff; border-radius:999px; padding:8px 16px; cursor:pointer; display:inline-block; margin:0 4px }
+ .field { background:#fff; border-radius:16px; padding:12px 16px; box-shadow:inset 0 0 0 1px #F0E6E1 }
+ .field small { display:block; font-size:12px; color:#6B7287 } .field div { font-size:17px; margin-top:2px }
+ .step { display:flex; gap:12px; align-items:flex-start; font-size:14px; color:#4A5370; line-height:1.4 } .step + .step { margin-top:12px }
+ .num { width:24px; height:24px; border-radius:50%; background:#FCE3DA; color:#E5604D; font-weight:600; font-size:13px; display:flex; align-items:center; justify-content:center; flex:none }
+
+ @keyframes drift { from { transform:translateX(0) } to { transform:translateX(-340px) } }
+ @keyframes drift2 { from { transform:translateX(-340px) } to { transform:translateX(0) } }
+ .l1 .drift { animation:drift 16s linear infinite } .l2 .drift { animation:drift2 20s linear infinite }
+ .l3 .drift { animation:drift 22s linear infinite } .l4 .drift { animation:drift2 24s linear infinite }
+
+ /* posição das ondas em cada momento */
+ .lay { transition:transform 1s cubic-bezier(.65,0,.25,1) }
+ .l1 { transform:translateY(-50px) } .l2 { transform:translateY(-90px) } .l3 { transform:translateY(-130px) } .l4 { transform:translateY(-170px) }
+ .convite .l1 { transform:translateY(-195px); transition-delay:.24s } .convite .l2 { transform:translateY(-280px); transition-delay:.16s }
+ .convite .l3 { transform:translateY(-360px); transition-delay:.08s } .convite .l4 { transform:translateY(-420px); transition-delay:0s }
+
+ .cena { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; padding:28px 24px; transition:opacity .4s ease, transform .4s ease }
+ .cena-convite { opacity:0; transform:translateY(18px); pointer-events:none }
+ .convite .cena-acesso { opacity:0; transform:translateY(-16px); pointer-events:none }
+ .convite .cena-convite { opacity:1; transform:none; pointer-events:auto; transition-delay:.7s }
+ .cena-convite .sobe { opacity:0; transform:translateY(14px); transition:opacity .45s ease, transform .45s ease }
+ .convite .cena-convite .sobe { opacity:1; transform:none }
+ .convite .cena-convite .s1 { transition-delay:.85s } .convite .cena-convite .s2 { transition-delay:1s } .convite .cena-convite .s3 { transition-delay:1.15s }
+
+ /* criando a planilha */
+ .criando-msg { position:absolute; left:0; right:0; bottom:120px; text-align:center; z-index:2; opacity:0; transition:opacity .3s; pointer-events:none }
+ .criando .criando-msg { opacity:1 }
+ .criando .botoes { opacity:0; transition:opacity .25s }
+ .mini { display:block; margin:0 auto 10px }
+ @keyframes mini { from { transform:translateX(0) } to { transform:translateX(-50px) } }
+ .criando .mini path { animation:mini 1.2s linear infinite }
+
+ @media (prefers-reduced-motion: reduce) { .tr-screen *, .tr-screen { animation:none !important; transition:none !important } }
+</style>
+<script>
+ function criar() {
+   var s=document.getElementById('cena'); if (s.classList.contains('criando')||s.classList.contains('convite')) return;
+   s.classList.add('criando');
+   setTimeout(function(){ s.classList.remove('criando'); s.classList.add('convite'); }, 1500);
+ }
+ function reiniciar() { var s=document.getElementById('cena'); s.classList.remove('criando','convite'); }
+</script>
+
+<h2>Abrindo o convite</h2>
+<p class="subtitle">Comece no primeiro acesso e toque em "Criar a nossa planilha". Enquanto cria, ondinhas deslizam; ao terminar, as ondas sobem e viram o topo do app, e o convite entra por baixo, em partes. Agora com "Convidar depois".</p>
+
+<div class="tr-phone"><div class="tr-screen" id="cena">
+  <svg class="waves" viewBox="0 0 340 740" preserveAspectRatio="xMidYMid slice"><rect width="340" height="740" fill="#E5604D"/><g class="lay l1"><path class="drift" d="M0 300 Q85 274 170 300 T340 300 T510 300 T680 300 L680 1500 L0 1500 Z" fill="#EE8463"/></g><g class="lay l2"><path class="drift" d="M0 420 Q85 398 170 420 T340 420 T510 420 T680 420 L680 1500 L0 1500 Z" fill="#F6B394"/></g><g class="lay l3"><path class="drift" d="M0 530 Q85 512 170 530 T340 530 T510 530 T680 530 L680 1500 L0 1500 Z" fill="#FCE3DA"/></g><g class="lay l4"><path class="drift" d="M0 620 Q85 606 170 620 T340 620 T510 620 T680 620 L680 1500 L0 1500 Z" fill="#FBF7F5"/></g></svg>
+
+  <div class="cena cena-acesso">
+    <div style="color:#fff;margin-top:42px">
+      <div style="font-weight:600;font-size:40px;letter-spacing:-1px;line-height:1.05">Oi, Lucas.</div>
+      <div style="font-size:18px;margin-top:12px;max-width:260px;line-height:1.35;opacity:.95">Falta só um passo: escolher onde as contas de vocês vão ficar.</div>
+    </div>
+    <div style="flex:1"></div>
+    <div class="botoes">
+      <div class="btn" style="background:#2E3A59;color:#fff" onclick="criar()">Criar a nossa planilha</div>
+      <div class="btn" style="background:#fff;color:#2E3A59;margin-top:10px;box-shadow:inset 0 0 0 1px #F0E6E1">Já recebi um convite</div>
+      <div class="fine">A planilha fica no Google Drive de quem cria.</div>
+    </div>
+  </div>
+
+  <div class="criando-msg">
+    <svg class="mini" width="120" height="30" viewBox="0 0 120 30"><path d="M0 18 Q12 10 25 18 T50 18 T75 18 T100 18 T125 18 T150 18 T175 18 V30 H0Z" fill="#EE8463"/></svg>
+    <div style="font-weight:600;font-size:17px">Criando a planilha…</div>
+    <div style="font-size:13px;color:#6B7287;margin-top:4px">Leva só alguns segundos.</div>
+  </div>
+
+  <div class="cena cena-convite">
+    <div style="color:#fff;font-size:22px;line-height:1">‹</div>
+    <div style="color:#fff;margin-top:12px;font-weight:600;font-size:28px;line-height:1.15">Convidar para<br>dividir as contas</div>
+    <div class="sobe s1" style="margin-top:84px">
+      <div class="field"><small>E-mail do Google da pessoa</small><div style="color:#9AA0B0">nome@gmail.com</div></div>
+      <div class="btn" style="background:#2E3A59;color:#fff;margin-top:12px">Enviar convite</div>
+    </div>
+    <div class="sobe s2" style="margin-top:26px">
+      <div style="font-weight:600;font-size:15px;margin-bottom:12px">O que acontece depois</div>
+      <div class="step"><span class="num">1</span><span>A pessoa recebe um e-mail do Google avisando que você compartilhou a planilha.</span></div>
+      <div class="step"><span class="num">2</span><span>Ela abre o junto$, entra com o Google e toca em "Já recebi um convite".</span></div>
+      <div class="step"><span class="num">3</span><span>Pronto: vocês dois veem e marcam as mesmas contas.</span></div>
+    </div>
+    <div style="flex:1"></div>
+    <div class="sobe s3">
+      <div class="btn" style="color:#2E3A59;min-height:48px;font-size:15px">Convidar depois</div>
+      <div class="fine" style="margin-top:4px">Dá para convidar quando quiser em Ajustes.</div>
+    </div>
+  </div>
+</div></div>
+<div style="text-align:center;margin-top:14px"><span class="ctrl" onclick="reiniciar()">Voltar ao primeiro acesso</span><span class="ctrl" onclick="reiniciar();setTimeout(criar,300)">Ver de novo</span></div>
