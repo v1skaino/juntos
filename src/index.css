@@ -125,6 +125,19 @@
   }
 }
 
+/* Abertura do login: logo/frase e botão aparecem com um leve fade + subida
+   depois que as ondas sobem (ver `Ondas` em `cena-ondas.tsx`). */
+@keyframes aparece {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

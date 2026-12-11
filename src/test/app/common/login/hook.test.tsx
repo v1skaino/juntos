@@ -49,4 +49,30 @@ describe('useLoginPage', () => {
       await pending
     })
   })
+
+  it('isSigningIn fica true enquanto o Google responde e volta a false ao terminar', async () => {
+    let resolveSignIn: () => void = () => undefined
+    signIn.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSignIn = resolve
+        }),
+    )
+
+    const { result } = renderHook(() => useLoginPage())
+
+    expect(result.current.isSigningIn).toBe(false)
+
+    let pending: Promise<void> = Promise.resolve()
+    act(() => {
+      pending = result.current.handleSignIn()
+    })
+    expect(result.current.isSigningIn).toBe(true)
+
+    await act(async () => {
+      resolveSignIn()
+      await pending
+    })
+    expect(result.current.isSigningIn).toBe(false)
+  })
 })
