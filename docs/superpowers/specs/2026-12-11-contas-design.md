@@ -65,10 +65,10 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 - **Fatura**: o conjunto de parcelas que caem naquele cartão num mês. Situações: aberta
   (antes do fechamento), fechada (aguardando pagamento), vencida (passou do vencimento sem
   pagar), paga.
-- **Em qual fatura cai uma compra** (automático): compra até o dia de fechamento entra na
-  fatura que fecha naquele mês; depois do fechamento, na do mês seguinte. Vencimento =
-  dia de vencimento do mês da fatura. Parcelas seguintes nas faturas seguintes. A data de
-  uma parcela pode ser corrigida à mão naquela compra.
+- **Em qual fatura cai uma compra** (automático): compra **antes** do dia de fechamento
+  entra na fatura que fecha nesse ciclo; no dia do fechamento ou depois, na seguinte (ver
+  "mês da fatura" abaixo). Parcelas seguintes nas faturas seguintes. A data de uma parcela
+  pode ser corrigida à mão naquela compra.
 - **Limite disponível** = limite total − soma de todas as parcelas ainda não pagas
   naquele cartão (a compra inteira ocupa o limite e libera conforme as faturas são pagas).
 - **Ajustar valor da fatura**: o usuário informa o valor real do banco; só aceita **igual
