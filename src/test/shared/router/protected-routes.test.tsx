@@ -72,7 +72,10 @@ describe('ProtectedRoutes', () => {
 
     renderProtectedRoutesAt('/convite')
 
-    expect(screen.getByRole('heading', { name: 'Planilha' })).toBeInTheDocument()
+    // `PlanilhaPage` já segue o visual aprovado (sem o `<h1>Planilha</h1>`
+    // provisório): a saudação com o primeiro nome é o que confirma que caiu
+    // nela.
+    expect(screen.getByRole('heading', { name: 'Oi, A.' })).toBeInTheDocument()
   })
 
   it('com planilha ativa, / redireciona para /teste', () => {
