@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { pwaOptions } from '../../pwa.config'
+
+describe('pwaOptions', () => {
+  it('manifest usa o nome Junto$, abre em tela cheia e fica dentro de /juntos/', () => {
+    const manifest = pwaOptions.manifest
+
+    if (!manifest) throw new Error('manifest ausente em pwaOptions')
+
+    expect(manifest.name).toBe('Junto$')
+    expect(manifest.short_name).toBe('Junto$')
+    expect(manifest.display).toBe('standalone')
+    expect(manifest.start_url).toBe('/juntos/')
+    expect(manifest.scope).toBe('/juntos/')
+    expect(manifest.lang).toBe('pt-BR')
+  })
+
+  it('service worker não guarda nada do Google', () => {
+    const workbox = pwaOptions.workbox
+
+    expect(workbox?.runtimeCaching ?? []).toHaveLength(0)
+
+    const denylist = workbox?.navigateFallbackDenylist ?? []
+    expect(denylist.some((pattern) => pattern.test('https://www.googleapis.com/x'))).toBe(true)
+    expect(denylist.some((pattern) => pattern.test('https://accounts.google.com/x'))).toBe(true)
+  })
+})
