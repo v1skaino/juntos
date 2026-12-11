@@ -1,0 +1,94 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+ .an-wrap { display:flex; flex-direction:column; gap:40px }
+ .lo-phone { width:370px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .lo-screen { position:relative; overflow:hidden; border-radius:30px; height:740px; font-family:'Figtree',sans-serif }
+ .waves { position:absolute; inset:0; width:100%; height:100% }
+ .fg { position:relative; z-index:1; height:100%; display:flex; flex-direction:column; padding:150px 24px 28px; color:#fff }
+ .logo { font-weight:800; font-size:58px; letter-spacing:-2px; line-height:1 }
+ .tag { font-size:18px; margin-top:12px; max-width:240px; line-height:1.35; opacity:.95 }
+ .btn { display:flex; align-items:center; justify-content:center; gap:10px; min-height:54px; border-radius:16px; font-weight:700; font-size:16px; background:#2E3A59; color:#fff }
+ .g { width:22px; height:22px; border-radius:50%; background:#fff; color:#4285F4; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center }
+ .fine { font-size:12px; color:#6B7287; text-align:center; margin-top:14px }
+ .replay { font-family:'Figtree',sans-serif; font-size:13px; font-weight:600; color:#2E3A59; background:#fff; border-radius:999px; padding:8px 16px; cursor:pointer; display:inline-block }
+
+ /* drift contínuo: cada camada desliza em velocidade diferente (efeito de profundidade) */
+ @keyframes drift { from { transform:translateX(0) } to { transform:translateX(-340px) } }
+ @keyframes drift2 { from { transform:translateX(-340px) } to { transform:translateX(0) } }
+ .respira .l1 { animation:drift 14s linear infinite }
+ .respira .l2 { animation:drift2 18s linear infinite }
+ .respira .l3 { animation:drift 22s linear infinite }
+ .respira .l4 { animation:drift2 26s linear infinite }
+
+ /* maré subindo: camadas sobem da base, uma depois da outra, depois respiram */
+ @keyframes sobe { from { transform:translateY(460px) } to { transform:translateY(0) } }
+ @keyframes aparece { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:none } }
+ .mare .l1, .mare .l2, .mare .l3, .mare .l4, .abertura .l1, .abertura .l2, .abertura .l3, .abertura .l4 { transform-box:fill-box }
+ .mare g { animation:sobe 1.1s cubic-bezier(.2,.8,.2,1) both }
+ .mare .l1 { animation-delay:.05s } .mare .l2 { animation-delay:.2s } .mare .l3 { animation-delay:.35s } .mare .l4 { animation-delay:.5s }
+ .mare g path { animation:drift 16s linear 1.6s infinite }
+ .mare .l2 path { animation:drift2 20s linear 1.6s infinite }
+ .mare .l4 path { animation:drift2 24s linear 1.6s infinite }
+ .mare .logo, .mare .tag { animation:aparece .7s ease-out 1s both }
+ .mare .btn, .mare .fine { animation:aparece .7s ease-out 1.25s both }
+
+ /* só abertura: sobe uma vez e para */
+ .abertura g { animation:sobe 1.1s cubic-bezier(.2,.8,.2,1) both }
+ .abertura .l1 { animation-delay:.05s } .abertura .l2 { animation-delay:.2s } .abertura .l3 { animation-delay:.35s } .abertura .l4 { animation-delay:.5s }
+ .abertura .logo, .abertura .tag { animation:aparece .7s ease-out 1s both }
+ .abertura .btn, .abertura .fine { animation:aparece .7s ease-out 1.25s both }
+
+ @media (prefers-reduced-motion: reduce) { .lo-screen * { animation:none !important } }
+</style>
+<script>
+ function replay(id) { var el=document.getElementById(id); var c=el.cloneNode(true); el.parentNode.replaceChild(c, el); }
+</script>
+
+<h2>Login C com animação</h2>
+<p class="subtitle">Três jeitos de dar vida às ondas. Use "Ver de novo" para repetir a abertura. Quem tiver "reduzir movimento" ligado no iPhone vê a tela parada.</p>
+
+<div class="cards an-wrap" style="grid-template-columns:1fr">
+  <div class="card" data-choice="respira" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#F3EEEB;padding:24px"><div class="lo-phone"><div class="lo-screen respira" id="p-respira">
+      <svg class="waves" viewBox="0 0 340 760" preserveAspectRatio="xMidYMid slice"><rect width="340" height="760" fill="#E5604D"/><g class="l1"><path d="M0 300 Q85 274 170 300 T340 300 T510 300 T680 300 L680 760 L0 760 Z" fill="#EE8463"/></g><g class="l2"><path d="M0 420 Q85 398 170 420 T340 420 T510 420 T680 420 L680 760 L0 760 Z" fill="#F6B394"/></g><g class="l3"><path d="M0 530 Q85 512 170 530 T340 530 T510 530 T680 530 L680 760 L0 760 Z" fill="#FCE3DA"/></g><g class="l4"><path d="M0 620 Q85 606 170 620 T340 620 T510 620 T680 620 L680 760 L0 760 Z" fill="#FBF7F5"/></g></svg>
+      <div class="fg">
+        <div class="logo">junto$</div>
+        <div class="tag">Tudo o que vence, num lugar só. Para vocês dois.</div>
+        <div style="flex:1"></div>
+        <div class="btn"><span class="g">G</span>Entrar com Google</div>
+        <div class="fine">Suas contas ficam no seu Google Drive.</div>
+      </div>
+    </div></div>
+    <div style="text-align:center;margin-top:10px"><span class="replay" onclick="event.stopPropagation();replay('p-respira')">Ver de novo</span></div></div>
+    <div class="card-body"><h3>1. Respirando</h3><p>As ondas deslizam devagar para os lados, sem parar, cada camada num ritmo diferente. Dá sensação de água calma. O resto da tela fica parado.</p></div>
+  </div>
+  <div class="card" data-choice="mare" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#F3EEEB;padding:24px"><div class="lo-phone"><div class="lo-screen mare" id="p-mare">
+      <svg class="waves" viewBox="0 0 340 760" preserveAspectRatio="xMidYMid slice"><rect width="340" height="760" fill="#E5604D"/><g class="l1"><path d="M0 300 Q85 274 170 300 T340 300 T510 300 T680 300 L680 760 L0 760 Z" fill="#EE8463"/></g><g class="l2"><path d="M0 420 Q85 398 170 420 T340 420 T510 420 T680 420 L680 760 L0 760 Z" fill="#F6B394"/></g><g class="l3"><path d="M0 530 Q85 512 170 530 T340 530 T510 530 T680 530 L680 760 L0 760 Z" fill="#FCE3DA"/></g><g class="l4"><path d="M0 620 Q85 606 170 620 T340 620 T510 620 T680 620 L680 760 L0 760 Z" fill="#FBF7F5"/></g></svg>
+      <div class="fg">
+        <div class="logo">junto$</div>
+        <div class="tag">Tudo o que vence, num lugar só. Para vocês dois.</div>
+        <div style="flex:1"></div>
+        <div class="btn"><span class="g">G</span>Entrar com Google</div>
+        <div class="fine">Suas contas ficam no seu Google Drive.</div>
+      </div>
+    </div></div>
+    <div style="text-align:center;margin-top:10px"><span class="replay" onclick="event.stopPropagation();replay('p-mare')">Ver de novo</span></div></div>
+    <div class="card-body"><h3>2. Maré subindo, depois respira</h3><p>Ao abrir, as ondas sobem da base uma atrás da outra, o logo e o botão aparecem em seguida, e depois as ondas continuam deslizando devagar.</p></div>
+  </div>
+  <div class="card" data-choice="abertura" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#F3EEEB;padding:24px"><div class="lo-phone"><div class="lo-screen abertura" id="p-abertura">
+      <svg class="waves" viewBox="0 0 340 760" preserveAspectRatio="xMidYMid slice"><rect width="340" height="760" fill="#E5604D"/><g class="l1"><path d="M0 300 Q85 274 170 300 T340 300 T510 300 T680 300 L680 760 L0 760 Z" fill="#EE8463"/></g><g class="l2"><path d="M0 420 Q85 398 170 420 T340 420 T510 420 T680 420 L680 760 L0 760 Z" fill="#F6B394"/></g><g class="l3"><path d="M0 530 Q85 512 170 530 T340 530 T510 530 T680 530 L680 760 L0 760 Z" fill="#FCE3DA"/></g><g class="l4"><path d="M0 620 Q85 606 170 620 T340 620 T510 620 T680 620 L680 760 L0 760 Z" fill="#FBF7F5"/></g></svg>
+      <div class="fg">
+        <div class="logo">junto$</div>
+        <div class="tag">Tudo o que vence, num lugar só. Para vocês dois.</div>
+        <div style="flex:1"></div>
+        <div class="btn"><span class="g">G</span>Entrar com Google</div>
+        <div class="fine">Suas contas ficam no seu Google Drive.</div>
+      </div>
+    </div></div>
+    <div style="text-align:center;margin-top:10px"><span class="replay" onclick="event.stopPropagation();replay('p-abertura')">Ver de novo</span></div></div>
+    <div class="card-body"><h3>3. Só a abertura</h3><p>As ondas sobem uma vez ao abrir e param. Animação só no começo, depois a tela fica quieta.</p></div>
+  </div>
+</div>

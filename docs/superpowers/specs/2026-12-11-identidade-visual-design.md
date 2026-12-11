@@ -70,6 +70,25 @@ em tema claro, objetivo, mas sem cara de "feito por IA" e sem ser seco demais.
   direta das peças aprovadas; o layout continua o atual).
 - README ganha a seção **Manual de marca** com tudo acima, apresentado com amostras.
 
+## Telas aprovadas (protótipos)
+
+### Login — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/login.html`, opção **2. Maré subindo, depois respira**.
+
+- Tela cheia em Coral 1, com quatro ondas clareando até a base (Coral 2, Coral 3, Coral 4,
+  Fundo). Logo `junto$` grande em branco no terço superior e a frase "Tudo o que vence,
+  num lugar só. Para vocês dois." em branco. Embaixo, botão marinho "Entrar com Google" e
+  a linha "Suas contas ficam no seu Google Drive." em texto secundário.
+- **Animação de abertura:** as ondas sobem da base uma atrás da outra (≈1,1 s cada,
+  intervalo de 0,15 s, curva de desaceleração); o logo e a frase aparecem aos ~1 s e o
+  botão aos ~1,25 s (fade + subida curta).
+- **Depois da abertura:** cada camada desliza horizontalmente sem parar, devagar, em
+  velocidades e sentidos alternados (16 s a 24 s por ciclo), dando profundidade.
+- `prefers-reduced-motion`: tudo parado, direto no estado final.
+- Mensagens de erro do login (ex.: permissão do Drive desmarcada) aparecem abaixo do
+  botão.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).
