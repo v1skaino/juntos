@@ -1,0 +1,62 @@
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+ .grid4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:28px }
+ .rs-phone { width:380px; max-width:100%; margin:0 auto; border-radius:38px; padding:10px; background:#E7E2DF }
+ .rs-screen { position:relative; overflow:hidden; border-radius:30px; height:800px; background:#FBF7F5; font-family:'Figtree',sans-serif; color:#2E3A59; font-variant-numeric:tabular-nums }
+ .rs-scroll { position:absolute; inset:0; overflow-y:auto; padding-bottom:90px }
+ .rs-svg { position:absolute; left:0; top:0; width:100%; z-index:0 }
+ .rs-fg { position:relative; z-index:1; padding:18px 22px 0 }
+ section { padding:14px 0; border-top:1px solid #F0E6E1 } h4 { margin:0 0 6px; font-size:15px; font-weight:600 }
+ .lbl { font-size:12px; color:#6B7287 } .chev { color:#B9BDC9; font-size:20px }
+ .cc { padding:12px 0 14px } .cc + .cc { border-top:1px solid #F0E6E1 }
+ .chip { width:22px; height:16px; border-radius:4px; flex:none }
+ .bar { height:6px; border-radius:4px; background:#F0E6E1; overflow:hidden } .bar i { display:block; height:100%; background:#E5604D }
+ .row { display:flex; align-items:center; gap:10px; padding:9px 0; font-size:15px } .row + .row { border-top:1px solid #F0E6E1 }
+ .tag { font-size:11px; padding:2px 8px; border-radius:999px; background:#F3EEEB; color:#2E3A59 }
+ .btn { display:flex; align-items:center; justify-content:center; min-height:50px; border-radius:16px; font-weight:500; font-size:15px }
+ .field { background:#fff; border-radius:16px; padding:12px 16px; box-shadow:inset 0 0 0 1px #F0E6E1 } .field small { display:block; font-size:12px; color:#6B7287 } .field div { font-size:17px; margin-top:2px }
+ .opt { flex:1; text-align:center; padding:10px; border-radius:14px; background:#fff; box-shadow:inset 0 0 0 1px #F0E6E1; font-size:14px } .opt.on { background:#2E3A59; color:#fff; box-shadow:none }
+ .nav { position:absolute; left:0; right:0; bottom:0; height:90px; z-index:4 } .navbg { position:absolute; inset:0; width:100%; height:100% }
+ .plus { position:absolute; left:50%; top:-8px; width:60px; height:60px; margin-left:-30px; border-radius:50%; background:#E5604D; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 14px rgba(229,96,77,.35) }
+ .items { position:absolute; left:0; right:0; bottom:10px; display:flex; justify-content:space-around; font-size:11px; color:#8A90A2 } .items div { text-align:center; width:60px } .items b { display:block; width:22px; height:22px; border-radius:7px; background:#EAE4E1; margin:0 auto 4px } .items .on { color:#2E3A59; font-weight:500 } .items .on b { background:#2E3A59 }
+</style>
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="w-rs" viewBox="0 0 340 300" preserveAspectRatio="none">
+<path d="M0 0H340V262C272 300 198 228 130 266C80 294 36 284 0 268Z" fill="#FCE3DA"/><path d="M0 0H340V222C278 262 204 194 136 228C86 252 40 240 0 226Z" fill="#F6B394"/>
+<path d="M0 0H340V180C284 214 214 160 146 186C94 206 46 194 0 182Z" fill="#EE8463"/><path d="M0 0H340V136C290 164 226 122 158 144C102 162 50 152 0 142Z" fill="#E5604D"/></symbol></defs></svg>
+<h2>Cartões e fatura</h2>
+<p class="subtitle">Quatro telas do mesmo fluxo: a lista de cartões, a fatura por dentro, ajustar o valor e pagar. Mesmo estilo do Resumo (sem blocos, linhas finas). Diga o que mudaria em cada uma.</p>
+<div class="grid4">
+<div><h3 style="text-align:center">1. Lista de cartões</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="250"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-weight:600;font-size:20px">Cartões</span><span style="background:#fff;color:#2E3A59;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:500">+ Novo cartão</span></div>
+<div style="color:#fff;margin-top:16px;font-size:13px;opacity:.95">Faturas de dezembro</div>
+<div style="color:#fff;font-weight:600;font-size:34px">R$ 3.711,00</div>
+<div style="color:#fff;font-size:13px;margin-top:6px">R$ 6.100 de limite livre no total</div>
+<div style="height:96px"></div>
+<section style="border-top:none"><div class="cc"><div style="display:flex;align-items:center;gap:12px"><span class="chip" style="background:#8A3FFC"></span><div style="flex:1;min-width:0"><div style="font-weight:500">Nubank do Lucas</div><div class="lbl">Lucas · final 4821</div></div><span class="lbl" style="color:#6B7287">aberta, fecha dia 3</span><span class="chev">›</span></div>
+<div style="display:flex;justify-content:space-between;margin:8px 0 4px 34px" class="lbl"><span>Fatura <b style="color:#2E3A59;font-weight:600">R$ 2.480</b></span><span>R$ 4.200 livres de 8.000</span></div><div class="bar" style="margin-left:34px"><i style="width:47%"></i></div></div><div class="cc"><div style="display:flex;align-items:center;gap:12px"><span class="chip" style="background:#F28C28"></span><div style="flex:1;min-width:0"><div style="font-weight:500">Inter da Yasmin</div><div class="lbl">Yasmin</div></div><span class="lbl" style="color:#A63446">vencida</span><span class="chev">›</span></div>
+<div style="display:flex;justify-content:space-between;margin:8px 0 4px 34px" class="lbl"><span>Fatura <b style="color:#2E3A59;font-weight:600">R$ 1.231</b></span><span>R$ 1.900 livres de 5.000</span></div><div class="bar" style="margin-left:34px"><i style="width:62%"></i></div></div></section>
+<section><h4>Arquivados</h4><div class="lbl">Santander antigo (sem compras novas)</div></section><div style="height:40px"></div></div></div><div class="nav"><svg viewBox="0 0 380 90" preserveAspectRatio="none" class="navbg"><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26 V90 H0Z" fill="#fff"/><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26" fill="none" stroke="#F0E6E1"/></svg><div class="plus">+</div><div class="items"><div><b></b>Resumo</div><div><b></b>Contas</div><div style="width:64px"></div><div class="on"><b></b>Cartões</div><div><b></b>Ajustes</div></div></div></div></div></div>
+<div><h3 style="text-align:center">2. Fatura</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="230"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-size:22px">‹</span><span style="font-weight:500">Nubank do Lucas</span><span style="font-size:13px">Editar</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;color:#fff;margin-top:14px"><span style="font-size:22px">‹</span><span style="font-size:14px">Fatura de janeiro</span><span style="font-size:22px">›</span></div>
+<div style="color:#fff;text-align:center;font-weight:600;font-size:34px;margin-top:4px">R$ 2.480,00</div>
+<div style="color:#fff;text-align:center;font-size:13px">Aberta · fecha 3/jan · vence 10/jan</div>
+<div style="height:70px"></div>
+<div style="display:flex;gap:10px"><div class="btn" style="flex:1;background:#2E3A59;color:#fff">Pagar fatura</div><div class="btn" style="flex:1;background:#fff;color:#2E3A59;box-shadow:inset 0 0 0 1px #F0E6E1">Ajustar valor</div></div>
+<section style="border-top:none;margin-top:6px"><div class="row"><div style="flex:1;min-width:0"><div>Mercado Pão de Açúcar</div><div class="lbl">12/dez · Mercado</div></div><span class="tag">junto$</span><div style="width:84px;text-align:right;">R$ 412,30</div></div><div class="row"><div style="flex:1;min-width:0"><div>Notebook</div><div class="lbl">parcela 3 de 10 · Compras</div></div><span class="tag">Lucas</span><div style="width:84px;text-align:right;">R$ 450,00</div></div><div class="row"><div style="flex:1;min-width:0"><div>Carro</div><div class="lbl">parcela 8 de 48 · Mobilidade</div></div><span class="tag">junto$</span><div style="width:84px;text-align:right;">R$ 1.150,00</div></div><div class="row"><div style="flex:1;min-width:0"><div>Netflix</div><div class="lbl">assinatura · Assinaturas</div></div><span class="tag">junto$</span><div style="width:84px;text-align:right;">R$ 55,90</div></div><div class="row"><div style="flex:1;min-width:0"><div>Presente</div><div class="lbl">20/dez · Compras</div></div><span class="tag">Yasmin</span><div style="width:84px;text-align:right;">R$ 211,80</div></div><div class="row"><div style="flex:1;min-width:0"><div>Estorno loja</div><div class="lbl">22/dez</div></div><span class="tag">Lucas</span><div style="width:84px;text-align:right;color:#3B8C6E">− R$ 50,00</div></div><div class="row"><div style="flex:1;min-width:0"><div>Outros (não lançado)</div><div class="lbl">ajuste da fatura · Outros</div></div><span class="tag">Lucas</span><div style="width:84px;text-align:right;">R$ 250,00</div></div></section>
+<section><div class="row"><span class="lbl" style="flex:1">Lucas</span><span>R$ 650</span></div><div class="row"><span class="lbl" style="flex:1">Yasmin</span><span>R$ 211,80</span></div><div class="row"><span class="lbl" style="flex:1">junto$</span><span>R$ 1.618,20</span></div></section><div style="height:40px"></div></div></div><div class="nav"><svg viewBox="0 0 380 90" preserveAspectRatio="none" class="navbg"><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26 V90 H0Z" fill="#fff"/><path d="M0 26 Q0 14 14 14 H140 C158 14 162 26 168 36 C176 52 204 52 212 36 C218 26 222 14 240 14 H366 Q380 14 380 26" fill="none" stroke="#F0E6E1"/></svg><div class="plus">+</div><div class="items"><div><b></b>Resumo</div><div><b></b>Contas</div><div style="width:64px"></div><div class="on"><b></b>Cartões</div><div><b></b>Ajustes</div></div></div></div></div></div>
+<div><h3 style="text-align:center">3. Ajustar valor</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="230"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-size:22px">‹</span><span style="font-weight:500">Ajustar fatura de janeiro</span><span></span></div>
+<div style="color:#fff;margin-top:16px;font-size:13px">Lançado até agora</div><div style="color:#fff;font-weight:600;font-size:30px">R$ 2.230,00</div>
+<div style="height:96px"></div>
+<div class="field"><small>Valor que veio no banco</small><div>R$ 2.480,00</div></div>
+<div class="lbl" style="margin:12px 2px 6px">A diferença de <b style="color:#2E3A59">R$ 250,00</b> é:</div>
+<div style="display:flex;gap:8px"><span class="opt on">Outros</span><span class="opt">Juros e encargos</span></div>
+<div class="btn" style="background:#2E3A59;color:#fff;margin-top:18px">Salvar ajuste</div>
+<div class="lbl" style="margin-top:12px;line-height:1.45">O valor não pode ser menor que o lançado. Se você lançar depois uma compra dessa fatura, a diferença diminui sozinha.</div><div style="height:40px"></div></div></div></div></div></div>
+<div><h3 style="text-align:center">4. Pagar fatura</h3><div class="rs-phone"><div class="rs-screen"><div class="rs-scroll"><svg class="rs-svg" height="230"><use href="#w-rs"/></svg><div class="rs-fg"><div style="display:flex;justify-content:space-between;align-items:center;color:#fff"><span style="font-size:22px">‹</span><span style="font-weight:500">Pagar fatura</span><span></span></div>
+<div style="color:#fff;margin-top:16px;font-size:13px">Nubank do Lucas · vence 10/jan</div><div style="color:#fff;font-weight:600;font-size:30px">R$ 2.480,00</div>
+<div style="height:96px"></div>
+<div class="field"><small>Valor pago</small><div>R$ 2.512,40</div></div>
+<div class="field" style="margin-top:10px"><small>Data do pagamento</small><div>12/01/2027</div></div>
+<div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:#F7E4E8;color:#A63446;font-size:14px">R$ 32,40 a mais: entra como juros.</div>
+<div class="btn" style="background:#2E3A59;color:#fff;margin-top:18px">Confirmar pagamento</div>
+<div class="lbl" style="margin-top:12px">Pagando, todas as compras desta fatura ficam pagas.</div><div style="height:40px"></div></div></div></div></div></div>
+</div>

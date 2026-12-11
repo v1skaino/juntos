@@ -159,6 +159,30 @@ Protótipo: `docs/prototipos/resumo.html`.
 - **Barra de navegação curva**: recorte no centro com o botão "+" redondo em Coral 1;
   abas Resumo e Contas à esquerda, Cartões e Ajustes à direita.
 
+### Cartões e fatura — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/cartoes.html` (lista, fatura, ajustar valor, pagar fatura).
+
+- Lista: topo com total das faturas do mês e limite livre somado; cada cartão com chip de
+  cor, apelido, dono e final, situação da fatura, valor, barra de limite; arquivados
+  embaixo; "+ Novo cartão".
+- Fatura: troca de mês por setas, total grande, situação e datas (fecha/vence), botões
+  "Pagar fatura" (marinho) e "Ajustar valor" (branco); lista de itens com etiqueta do dono
+  (e de "Emprestado para", quando houver), estorno em verde, "Outros (não lançado)";
+  total por pessoa no fim.
+- Ajustar valor: lançado até agora, valor do banco, a diferença é "Outros" ou "Juros e
+  encargos".
+- Pagar fatura: valor e data; aviso "R$ X a mais: entra como juros"; nunca menor que o
+  total.
+
+### Regra geral: transições animadas entre telas (Lucas, 2026-12-11)
+
+Toda troca de tela é animada: a cena das ondas muda de pose (quando a pose muda) e o
+conteúdo da tela nova entra em sequência (fade + subida curta, ~0,2–0,4 s entre blocos),
+como nos protótipos de login, primeiro acesso, convite e ajustes. Telas que mantêm a
+mesma pose (ex.: lista de cartões → fatura) trocam só o conteúdo: o de saída some
+(~0,2 s) e o de entrada sobe em sequência. Sempre respeitando "reduzir movimento".
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).
