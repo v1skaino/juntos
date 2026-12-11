@@ -27,7 +27,9 @@ em tema claro, objetivo, mas sem cara de "feito por IA" e sem ser seco demais.
 
 - **Fonte: Figtree**, uma família só, números tabulares (alinhados em coluna).
 - **Botões preenchidos**, nunca com borda preta.
-- **Logo: `junto$`** — tudo minúsculo, Figtree negrito, em marinho (em branco sobre as
+- **Sem negrito forte em lugar nenhum** (2026-12-11): peso máximo 600 (semibold) em títulos e
+  no logo; texto de botão em 500 (medium); texto corrido em 400.
+- **Logo: `junto$`** — tudo minúsculo, Figtree semibold (600), em marinho (em branco sobre as
   ondas).
 - **Ícone do app: só as ondas**, sem letra.
 - **Tela inicial:** fica para prototipar depois.
