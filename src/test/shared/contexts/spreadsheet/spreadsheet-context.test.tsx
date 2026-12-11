@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AppFile } from '@/shared/config/google/app-file'
 import { SessionContext } from '@/shared/contexts/session/context'
 import { SessionStatus } from '@/shared/contexts/session/types'
 import type { SessionContextValue } from '@/shared/contexts/session/types'
@@ -122,5 +123,122 @@ describe('SpreadsheetProvider', () => {
     })
 
     expect(driveService.findAppFiles).toHaveBeenCalledTimes(2)
+  })
+
+  it('recarregar a planilha não desmonta a tela atual', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(driveService.findAppFiles).mockResolvedValueOnce([file])
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('ready')
+    expect(result.current.active).toEqual(file)
+
+    // Uma recarga (ex.: `refresh`, ou a sessão voltando a `SignedIn`) ainda
+    // não terminou — fica pendente de propósito, simulando uma busca em
+    // andamento.
+    let resolveReload: (files: AppFile[]) => void = () => {}
+    vi.mocked(driveService.findAppFiles).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReload = resolve
+        }),
+    )
+
+    act(() => {
+      void result.current.refresh()
+    })
+
+    // Enquanto a recarga está pendente, a tela atual não é desmontada: o
+    // status não volta para `loading` e a planilha ativa continua a mesma.
+    expect(result.current.status).toBe('ready')
+    expect(result.current.active).toEqual(file)
+
+    await act(async () => {
+      resolveReload([file])
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('ready')
+    expect(result.current.active).toEqual(file)
+  })
+
+  it('uma resposta de load antiga não sobrescreve uma mais nova', async () => {
+    const fileA = { id: 'a', name: 'A', ownedByMe: true, modifiedTime: 't' }
+    const fileB = { id: 'b', name: 'B', ownedByMe: true, modifiedTime: 't' }
+
+    // Deixa a carga do mount terminar primeiro (sem planilhas), para isolar
+    // o teste nas duas chamadas de `refresh` feitas abaixo.
+    vi.mocked(driveService.findAppFiles).mockResolvedValueOnce([])
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('ready')
+
+    let resolveFirst: (files: AppFile[]) => void = () => {}
+    let resolveSecond: (files: AppFile[]) => void = () => {}
+
+    vi.mocked(driveService.findAppFiles)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve
+          }),
+      )
+
+    // Duas recargas disparadas em sequência, antes de qualquer uma
+    // terminar — a segunda é a "mais nova".
+    act(() => {
+      void result.current.refresh()
+      void result.current.refresh()
+    })
+
+    // A segunda (mais nova) resolve primeiro...
+    await act(async () => {
+      resolveSecond([fileB])
+      await Promise.resolve()
+    })
+
+    // ...e só depois a primeira (mais velha) resolve.
+    await act(async () => {
+      resolveFirst([fileA])
+      await Promise.resolve()
+    })
+
+    // O resultado precisa refletir a resposta mais nova (B): a mais velha
+    // (A), que chegou depois mas corresponde a uma chamada anterior, não
+    // pode sobrescrevê-lo.
+    expect(result.current.active).toEqual(fileB)
+  })
+
+  it('create não grava erro no contexto: a falha é só repassada', async () => {
+    const createError = new Error('falha ao criar')
+    vi.mocked(driveService.createAppSpreadsheet).mockRejectedValue(createError)
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      await expect(result.current.create()).rejects.toThrow('falha ao criar')
+    })
+
+    expect(result.current.error).toBeNull()
   })
 })

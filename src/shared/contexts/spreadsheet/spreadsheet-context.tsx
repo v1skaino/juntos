@@ -47,12 +47,47 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
   const [candidates, setCandidates] = useState<AppFile[]>([])
   const [error, setError] = useState<string | null>(null)
 
+  // Enquanto `false`, ainda não houve nenhuma resolução (nem sucesso nem
+  // erro): uma recarga mostra `loading` porque não há nada para mostrar
+  // ainda. Depois da primeira resolução, uma recarga (reconectar, `refresh`)
+  // atualiza os dados em segundo plano sem voltar `status` para `loading` —
+  // assim as rotas protegidas continuam de pé (não trocam a tela atual pelo
+  // loader de tela cheia) e `active` continua com o valor anterior até a
+  // recarga terminar.
+  const hasResolvedRef = useRef(false)
+
+  // Cada chamada a `load` ganha um id sequencial. Se uma chamada mais nova
+  // começar antes de uma mais velha terminar, a mais velha, ao voltar do
+  // `await`, percebe que não é mais a "atual" e não aplica seu resultado —
+  // evita que uma resposta antiga sobrescreva uma mais nova.
+  const requestIdRef = useRef(0)
+
+  // Marca quando o provider desmontou, para a mesma checagem acima também
+  // evitar atualizar o estado depois de desmontado (cuidado extra: hoje o
+  // React não acusa mais isso como erro, mas chamar `setState` depois da
+  // desmontagem não tem efeito útil e não deveria acontecer de qualquer
+  // forma).
+  const isMountedRef = useRef(true)
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
   const load = useCallback(async () => {
-    setStatus('loading')
-    setError(null)
+    const requestId = ++requestIdRef.current
+
+    if (!hasResolvedRef.current) {
+      setStatus('loading')
+    }
 
     try {
       const files = await driveService.findAppFiles()
+      if (!isMountedRef.current || requestIdRef.current !== requestId) {
+        return
+      }
+
       const rememberedId = readRememberedSpreadsheetId()
       const resolution = resolveActiveSpreadsheet(files, rememberedId)
 
@@ -67,17 +102,24 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
         setCandidates(resolution.files)
       }
 
+      setError(null)
       setStatus('ready')
+      hasResolvedRef.current = true
     } catch (err) {
+      if (!isMountedRef.current || requestIdRef.current !== requestId) {
+        return
+      }
+
       setError(err instanceof Error ? err.message : 'Não foi possível carregar a planilha')
       setStatus('error')
+      hasResolvedRef.current = true
     }
   }, [])
 
-  // Carrega ao montar. O `load` troca de estado (`setStatus`/`setError`)
-  // logo na primeira linha; chamá-lo através de uma microtask (em vez de
-  // direto no corpo do efeito) evita que essa troca aconteça de forma
-  // síncrona dentro do efeito.
+  // Carrega ao montar. O `load` troca de estado (`setStatus`/`setError`) de
+  // forma incondicional em algum ponto do seu corpo; chamá-lo através de uma
+  // microtask (em vez de direto no corpo do efeito) evita que essa troca
+  // aconteça de forma síncrona dentro do efeito.
   useEffect(() => {
     void Promise.resolve().then(load)
   }, [load])
@@ -99,18 +141,15 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
     setActive(file)
   }, [])
 
+  // Não grava erro de criação no `error` do contexto: esse campo é só para
+  // falhas de carregamento (`load`). Quem chama `create` (o hook da página)
+  // é responsável por tratar e mostrar o próprio erro da ação, perto do
+  // botão que a disparou — por isso aqui só repassa.
   const create = useCallback(async () => {
-    setError(null)
-
-    try {
-      const file = await driveService.createAppSpreadsheet()
-      rememberActiveSpreadsheet(file.id)
-      setActive(file)
-      setCandidates((previous) => [...previous, file])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível criar a planilha')
-      throw err
-    }
+    const file = await driveService.createAppSpreadsheet()
+    rememberActiveSpreadsheet(file.id)
+    setActive(file)
+    setCandidates((previous) => [...previous, file])
   }, [])
 
   const refresh = useCallback(() => load(), [load])

@@ -18,7 +18,7 @@ export const driveService = {
       'Não foi possível buscar as planilhas do Junto$ no Drive',
       {
         query: {
-          q: "appProperties has { key='app' and value='junto' } and trashed=false",
+          q: `appProperties has { key='app' and value='${APP_MARK.app}' } and trashed=false`,
           fields: `files(${FILE_FIELDS})`,
           spaces: 'drive',
           pageSize: '100',
@@ -52,7 +52,29 @@ export const driveService = {
       },
     )
 
-    await sheetsService.renameFirstSheet(file.id, TEST_SHEET)
+    try {
+      await sheetsService.renameFirstSheet(file.id, TEST_SHEET)
+    } catch (err) {
+      // O arquivo já foi criado (e marcado) no Drive: se a aba não puder ser
+      // renomeada, apaga esse arquivo por conta própria (melhor esforço) em
+      // vez de deixar uma planilha marcada "órfã" (sem a aba `teste`, o que
+      // quebraria `appendRow`/`readRows`) e arriscar duplicá-la numa nova
+      // tentativa.
+      try {
+        await googleFetch<void>(
+          `${DRIVE_FILES_URL}/${file.id}`,
+          'Não foi possível apagar a planilha órfã',
+          { method: 'DELETE' },
+        )
+      } catch (deleteErr) {
+        console.warn(
+          'Falha ao renomear a aba da planilha recém-criada e também ao tentar apagá-la; ela ficou órfã no Drive',
+          deleteErr,
+        )
+      }
+
+      throw err
+    }
 
     return file
   },

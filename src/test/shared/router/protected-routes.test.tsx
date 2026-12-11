@@ -1,0 +1,88 @@
+import { render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+import type { AppFile } from '@/shared/config/google/app-file'
+import { SessionContext } from '@/shared/contexts/session/context'
+import { SessionStatus } from '@/shared/contexts/session/types'
+import type { SessionContextValue } from '@/shared/contexts/session/types'
+import type { SpreadsheetContextValue } from '@/shared/contexts/spreadsheet/types'
+import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
+import { ProtectedRoutes } from '@/shared/router/protected-routes'
+
+// `AppLayout` (usado pelo `ProtectedRoutes`) mostra o `ReconnectBanner`, que
+// por sua vez chama `useSession()` — por isso o teste precisa de uma sessão
+// válida no contexto, mesmo não sendo o foco aqui.
+vi.mock('@/shared/contexts/spreadsheet/spreadsheet-context', () => ({
+  SpreadsheetProvider: ({ children }: { children: ReactNode }) => children,
+}))
+
+vi.mock('@/shared/hooks/use-spreadsheet', () => ({
+  useSpreadsheet: vi.fn(),
+}))
+
+const SESSION_VALUE: SessionContextValue = {
+  status: SessionStatus.SignedIn,
+  user: { email: 'a@a.com', name: 'A' },
+  signIn: vi.fn(),
+  reconnect: vi.fn(),
+  signOut: vi.fn(),
+  getAccessToken: () => 'tok',
+}
+
+function makeSpreadsheetValue(
+  overrides: Partial<SpreadsheetContextValue>,
+): SpreadsheetContextValue {
+  return {
+    status: 'ready',
+    active: null,
+    candidates: [],
+    error: null,
+    select: vi.fn(),
+    create: vi.fn(),
+    refresh: vi.fn(),
+    ...overrides,
+  }
+}
+
+function renderProtectedRoutesAt(path: string) {
+  return render(
+    <SessionContext.Provider value={SESSION_VALUE}>
+      <MemoryRouter initialEntries={[path]}>
+        <ProtectedRoutes />
+      </MemoryRouter>
+    </SessionContext.Provider>,
+  )
+}
+
+describe('ProtectedRoutes', () => {
+  it('status loading mostra o loader de tela cheia', () => {
+    vi.mocked(useSpreadsheet).mockReturnValue(makeSpreadsheetValue({ status: 'loading' }))
+
+    renderProtectedRoutesAt('/')
+
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+  })
+
+  it('sem planilha ativa, /convite redireciona para /planilha', () => {
+    vi.mocked(useSpreadsheet).mockReturnValue(
+      makeSpreadsheetValue({ status: 'ready', active: null }),
+    )
+
+    renderProtectedRoutesAt('/convite')
+
+    expect(screen.getByRole('heading', { name: 'Planilha' })).toBeInTheDocument()
+  })
+
+  it('com planilha ativa, / redireciona para /teste', () => {
+    const file: AppFile = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(useSpreadsheet).mockReturnValue(
+      makeSpreadsheetValue({ status: 'ready', active: file, candidates: [file] }),
+    )
+
+    renderProtectedRoutesAt('/')
+
+    expect(screen.getByRole('heading', { name: 'Teste' })).toBeInTheDocument()
+  })
+})

@@ -100,6 +100,42 @@ describe('driveService', () => {
     })
   })
 
+  it('falha ao renomear a aba apaga a planilha recém-criada e repassa o erro', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(makeResponse(file))
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce(makeResponse(undefined, 204))
+
+    await expect(driveService.createAppSpreadsheet()).rejects.toMatchObject({
+      message: 'Não foi possível renomear a aba da planilha',
+    })
+
+    expect(fetch).toHaveBeenCalledTimes(3)
+
+    const [deleteUrl, deleteInit] = vi.mocked(fetch).mock.calls[2]
+    expect(deleteUrl).toBe('https://www.googleapis.com/drive/v3/files/1')
+    expect(deleteInit?.method).toBe('DELETE')
+  })
+
+  it('se apagar a planilha órfã também falhar, ainda repassa o erro original e avisa no console', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(makeResponse(file))
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockRejectedValueOnce(new Error('rede também na exclusão'))
+
+    await expect(driveService.createAppSpreadsheet()).rejects.toMatchObject({
+      message: 'Não foi possível renomear a aba da planilha',
+    })
+
+    expect(warnSpy).toHaveBeenCalled()
+    warnSpy.mockRestore()
+  })
+
   it('shareWith compartilha com o e-mail informado e notifica por e-mail', async () => {
     vi.mocked(fetch).mockResolvedValue(makeResponse({}))
 

@@ -4,7 +4,8 @@ import { googleFetch } from '@/shared/service/instance'
 const SHEETS_BASE_URL = 'https://sheets.googleapis.com/v4/spreadsheets'
 
 // Faixa fixa usada na planilha de teste de viabilidade (aba `teste`, colunas
-// A a C); precisa ir com `:` e `!` codificados na URL.
+// A a C); o `:` precisa ir codificado na URL (o `encodeURIComponent` não
+// escapa o `!`, que fica como está).
 const RANGE = `${TEST_SHEET}!A:C`
 const ENCODED_RANGE = encodeURIComponent(RANGE)
 
