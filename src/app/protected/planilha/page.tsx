@@ -120,7 +120,7 @@ export function PlanilhaPage() {
                   onClick={() => handleSelect(file)}
                 >
                   <span className="text-marinho block font-medium">{candidateLabel(file)}</span>
-                  <span className="text-texto-secundario block text-xs">
+                  <span className="text-texto-secundario block min-w-0 truncate text-xs">
                     {file.name} · {formatModifiedDate(file.modifiedTime)}
                   </span>
                 </button>
@@ -129,7 +129,10 @@ export function PlanilhaPage() {
           </ul>
         </div>
       ) : isCreating ? (
-        <p className={cn('text-marinho font-medium', entradaClassName(botoesVisiveis))}>
+        <p
+          role="status"
+          className={cn('text-marinho font-medium', entradaClassName(botoesVisiveis))}
+        >
           Criando a planilha…
         </p>
       ) : isRefused ? (

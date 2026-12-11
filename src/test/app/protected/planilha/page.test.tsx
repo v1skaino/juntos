@@ -90,6 +90,14 @@ describe('PlanilhaPage', () => {
     expect(screen.queryByRole('button', { name: 'Já recebi um convite' })).not.toBeInTheDocument()
   })
 
+  it('ao criar anuncia Criando a planilha… para leitores de tela (role="status")', () => {
+    mockHook({ isCreating: true })
+
+    render(<PlanilhaPage />)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Criando a planilha…')
+  })
+
   it('com várias planilhas mostra Qual planilha usar? com Sua e compartilhada', () => {
     mockHook({ candidates: [SUA_PLANILHA, PLANILHA_COMPARTILHADA] })
 
@@ -128,6 +136,32 @@ describe('PlanilhaPage', () => {
     const escolherOutra = screen.getByRole('button', { name: 'Escolher outra' })
     fireEvent.click(escolherOutra)
     expect(handleOpenShared).toHaveBeenCalled()
+  })
+
+  it('erro genérico ao criar ou abrir aparece perto dos botões (sem ser a recusa)', () => {
+    mockHook({ error: 'Não foi possível criar a planilha', isRefused: false })
+
+    render(<PlanilhaPage />)
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Não foi possível criar a planilha')
+    expect(screen.getByRole('button', { name: 'Criar a nossa planilha' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Já recebi um convite' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Escolher outra' })).not.toBeInTheDocument()
+  })
+
+  it('nome de planilha longo não estoura a linha (truncado)', () => {
+    const planilhaComNomeLongo: AppFile = {
+      ...SUA_PLANILHA,
+      name: 'Um nome de planilha extremamente longo que não deveria quebrar o layout em telas estreitas',
+    }
+    mockHook({ candidates: [planilhaComNomeLongo] })
+
+    render(<PlanilhaPage />)
+
+    const nome = screen.getByText(new RegExp(planilhaComNomeLongo.name))
+    expect(nome.className).toContain('truncate')
+    expect(nome.className).toContain('min-w-0')
   })
 
   it('estados de erro de carga continuam com Tentar de novo', () => {
