@@ -323,4 +323,26 @@ describe('contasService', () => {
       ])
     })
   })
+  describe('salvarConfig', () => {
+    it('grava a linha da configuração (A2) na ordem do cabeçalho real', async () => {
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(makeResponse({ values: [['dataInicio', 'saldoInicial']] }))
+        .mockResolvedValueOnce(makeResponse({}))
+
+      await contasService.salvarConfig('planilha-1', {
+        saldoInicial: 12345,
+        dataInicio: '2026-12-01',
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(2)
+      const [url, init] = vi.mocked(fetch).mock.calls[1]
+      const requestUrl = new URL(url as string)
+      expect(requestUrl.pathname).toBe(
+        `/v4/spreadsheets/planilha-1/values/${encodeURIComponent(rangeDe('Configurações', 'A2'))}`,
+      )
+      expect(requestUrl.searchParams.get('valueInputOption')).toBe('RAW')
+      expect(init?.method).toBe('PUT')
+      expect(JSON.parse(init?.body as string).values).toEqual([['2026-12-01', 12345]])
+    })
+  })
 })

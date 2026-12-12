@@ -146,9 +146,24 @@ async function apagar<K extends keyof DadosContas>(
   await atualizar(planilhaId, aba, id, { apagadoEm: quando })
 }
 
+// A aba de configuração tem uma linha só (sem `id`): grava a linha 2
+// inteira, na ordem do cabeçalho real.
+async function salvarConfig(planilhaId: string, config: Config): Promise<void> {
+  const definicao = ABAS.config
+  const header = await garantirCabecalho(planilhaId, 'config')
+  const linha = objetoParaLinha(header, definicao.colunas, config as Record<string, unknown>)
+
+  await googleFetch<void>(
+    `${SHEETS_BASE_URL}/${planilhaId}/values/${encodeURIComponent(rangeDe(definicao.nome, 'A2'))}`,
+    'Não foi possível salvar a configuração',
+    { method: 'PUT', query: { valueInputOption: 'RAW' }, body: { values: [linha] } },
+  )
+}
+
 export const contasService = {
   lerTudo,
   inserir,
   atualizar,
   apagar,
+  salvarConfig,
 }

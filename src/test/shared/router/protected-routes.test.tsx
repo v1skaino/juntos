@@ -17,6 +17,14 @@ vi.mock('@/shared/contexts/spreadsheet/spreadsheet-context', () => ({
   SpreadsheetProvider: ({ children }: { children: ReactNode }) => children,
 }))
 
+// Marca onde o `ContasProvider` envolve a árvore, sem carregar contas de
+// verdade.
+vi.mock('@/shared/contexts/contas/contas-provider', () => ({
+  ContasProvider: ({ children }: { children: ReactNode }) => (
+    <div data-testid="contas-provider">{children}</div>
+  ),
+}))
+
 vi.mock('@/shared/hooks/use-spreadsheet', () => ({
   useSpreadsheet: vi.fn(),
 }))
@@ -98,5 +106,21 @@ describe('ProtectedRoutes', () => {
     renderProtectedRoutesAt('/ajustes')
 
     expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
+  })
+
+  it('só as rotas com dados das contas ficam dentro do ContasProvider', () => {
+    const file: AppFile = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(useSpreadsheet).mockReturnValue(
+      makeSpreadsheetValue({ status: 'ready', active: file, candidates: [file] }),
+    )
+
+    const { unmount } = renderProtectedRoutesAt('/ajustes')
+    expect(screen.getByTestId('contas-provider')).toContainElement(
+      screen.getByRole('heading', { name: 'Ajustes' }),
+    )
+    unmount()
+
+    renderProtectedRoutesAt('/planilha')
+    expect(screen.queryByTestId('contas-provider')).not.toBeInTheDocument()
   })
 })
