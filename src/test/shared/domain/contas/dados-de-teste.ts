@@ -26,6 +26,7 @@ export function dadosVazios(mudancas: Partial<DadosContas> = {}): DadosContas {
     movimentosDivida: [],
     empresas: [],
     entregasDasn: [],
+    preferencias: [],
     ...mudancas,
   }
 }
