@@ -55,6 +55,11 @@ export type Conta = Registro & {
   jaPagas: number
   /** Data da compra (com cartão) ou do 1º vencimento (sem cartão). */
   data: Data
+  /**
+   * Dia do vencimento da série sem cartão (padrão: o dia de `data`). Guarda
+   * o dia original quando `data` foi ajustada ao fim do mês (ex.: 31 → 30).
+   */
+  dia?: number
   cartaoId?: string
   dono: Dono
   categoriaId: string
@@ -115,7 +120,10 @@ export type Recebimento = Registro & {
   categoriaId: string
   empresaId?: string
   desdeMes: Mes
+  /** Legado: tratado como uma pausa sem fim. Prefira `pausas`. */
   pausadoDesde?: Mes
+  /** Pausas: meses `desde` ≤ m < `ate` (sem `ate` = ainda pausado). */
+  pausas?: { desde: Mes; ate?: Mes }[]
   encerradoDesde?: Mes
 }
 
@@ -145,6 +153,8 @@ export type Empresa = Registro & {
   dasValor: Centavos
   dasDia: number
   dasDesde: Mes
+  /** Mudanças de valor do DAS a partir de um mês (vale a última com `desdeMes` ≤ mês). */
+  historicoDas?: { desdeMes: Mes; valor: Centavos }[]
   limiteAnual?: Centavos
 }
 

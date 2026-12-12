@@ -72,8 +72,8 @@ type PosicaoBase = { vencimento: Data; mesCompetencia: Mes; mesFatura?: Mes }
 
 // Calcula onde cai a parcela `indice` (1-based) da regra, sem exceções: no
 // cartão, na fatura `indice − 1` ciclos depois da fatura da compra; sem
-// cartão, no mesmo dia de `conta.data`, `indice − 1` meses depois (ajustado
-// ao fim do mês).
+// cartão, no dia da série (`conta.dia`, ou o dia de `conta.data`),
+// `indice − 1` meses depois do mês de `conta.data` (ajustado ao fim do mês).
 export function posicaoDaParcela(
   conta: Conta,
   cartao: Cartao | undefined,
@@ -88,9 +88,13 @@ export function posicaoDaParcela(
       mesFatura,
     }
   }
-  const dia = Number(conta.data.slice(8, 10))
-  const vencimento = dataNoMes(somarMeses(mesDe(conta.data), indice - 1), dia)
+  const vencimento = dataNoMes(somarMeses(mesDe(conta.data), indice - 1), diaDaSerie(conta))
   return { vencimento, mesCompetencia: mesDe(vencimento) }
+}
+
+// Dia do vencimento de uma série sem cartão.
+export function diaDaSerie(conta: Conta): number {
+  return conta.dia ?? Number(conta.data.slice(8, 10))
 }
 
 // Valores de cada parcela de uma conta com número fixo de parcelas.
@@ -103,7 +107,7 @@ export function valoresDaConta(conta: Conta): Centavos[] {
 }
 
 // Exceções ativas da parcela, mescladas na ordem em que foram criadas.
-function excecaoDaParcela(
+export function excecaoDaParcela(
   excecoes: ExcecaoParcela[],
   contaId: string,
   indice: number,
@@ -136,6 +140,9 @@ export function parcelasDaConta(conta: Conta, dados: DadosContas, ateMes: Mes): 
   const valores = assinatura ? [] : valoresDaConta(conta)
   const total = assinatura ? null : valores.length
   const limite = assinatura ? menorMes(conta.ateMes, ateMes) : conta.ateMes
+  const empresaDoDas = conta.id.startsWith(PREFIXO_DAS)
+    ? dados.empresas.find((e) => PREFIXO_DAS + e.id === conta.id)
+    : undefined
 
   const parcelas: Parcela[] = []
   for (let indice = 1; total === null || indice <= total; indice++) {
@@ -160,7 +167,13 @@ export function parcelasDaConta(conta: Conta, dados: DadosContas, ateMes: Mes): 
       contaId: conta.id,
       indice,
       total,
-      valor: excecao?.valor ?? (assinatura ? conta.valorTotal : valores[indice - 1]),
+      valor:
+        excecao?.valor ??
+        (empresaDoDas
+          ? valorDoDas(empresaDoDas, base.mesCompetencia)
+          : assinatura
+            ? conta.valorTotal
+            : valores[indice - 1]),
       vencimento,
       mesCompetencia,
       ...(cartao && { cartaoId: cartao.id, mesFatura }),
@@ -169,6 +182,15 @@ export function parcelasDaConta(conta: Conta, dados: DadosContas, ateMes: Mes): 
     })
   }
   return parcelas
+}
+
+// Valor do DAS no mês: a última mudança do histórico com `desdeMes` ≤ mês,
+// senão `dasValor`.
+export function valorDoDas(empresa: Empresa, mes: Mes): Centavos {
+  const vigentes = (empresa.historicoDas ?? [])
+    .filter((h) => h.desdeMes <= mes)
+    .sort((a, b) => (a.desdeMes < b.desdeMes ? -1 : a.desdeMes > b.desdeMes ? 1 : 0))
+  return vigentes.length > 0 ? vigentes[vigentes.length - 1].valor : empresa.dasValor
 }
 
 // Assinatura virtual do DAS da empresa: categoria fixa "impostos", dono =
@@ -186,6 +208,7 @@ export function contaDoDas(empresa: Empresa, categorias: Categoria[]): Conta {
     parcelas: 1,
     jaPagas: 0,
     data: dataNoMes(empresa.dasDesde, empresa.dasDia),
+    dia: empresa.dasDia,
     dono: empresa.dono,
     categoriaId: impostos?.id ?? 'impostos',
     empresaId: empresa.id,
@@ -207,8 +230,20 @@ export function ocorrenciasDoMes(dados: DadosContas, mes: Mes): Parcela[] {
   )
 }
 
-// Recebimentos fixos esperados em `mes`: a partir de `desdeMes`, antes de
-// `pausadoDesde` e de `encerradoDesde`; junto, a entrada que o marcou como
+// Se o recebimento está pausado em `mes` (`pausadoDesde` legado conta como
+// pausa sem fim).
+function pausadoNoMes(r: Recebimento, mes: Mes): boolean {
+  const pausas = [
+    ...(r.pausas ?? []),
+    ...(r.pausadoDesde !== undefined ? [{ desde: r.pausadoDesde }] : []),
+  ]
+  return pausas.some(
+    (p: { desde: Mes; ate?: Mes }) => p.desde <= mes && (p.ate === undefined || mes < p.ate),
+  )
+}
+
+// Recebimentos fixos esperados em `mes`: a partir de `desdeMes`, fora das
+// pausas e antes de `encerradoDesde`; junto, a entrada que o marcou como
 // recebido naquele mês, se houver.
 export function recebimentosDoMes(dados: DadosContas, mes: Mes): OcorrenciaRecebimento[] {
   return dados.recebimentos
@@ -216,7 +251,7 @@ export function recebimentosDoMes(dados: DadosContas, mes: Mes): OcorrenciaReceb
       (r) =>
         ativo(r) &&
         r.desdeMes <= mes &&
-        (r.pausadoDesde === undefined || mes < r.pausadoDesde) &&
+        !pausadoNoMes(r, mes) &&
         (r.encerradoDesde === undefined || mes < r.encerradoDesde),
     )
     .map((recebimento) => {

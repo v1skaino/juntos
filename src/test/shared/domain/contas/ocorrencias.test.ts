@@ -434,3 +434,63 @@ describe('recebimentosDoMes', () => {
     expect(recebimentosDoMes(dados, '2027-01')).toEqual([])
   })
 })
+
+describe('dia da série', () => {
+  it('DAS com dasDia 31 desde fevereiro cai em 28/02, 31/03 e 30/04', () => {
+    const empresa = umaEmpresa({ dasDesde: '2027-02', dasDia: 31 })
+    const dados = dadosVazios({ empresas: [empresa] })
+
+    expect(
+      parcelasDaConta(contaDoDas(empresa, []), dados, '2027-04').map((p) => p.vencimento),
+    ).toEqual(['2027-02-28', '2027-03-31', '2027-04-30'])
+  })
+
+  it('sem cartão usa conta.dia quando data foi ajustada ao fim do mês', () => {
+    const conta = umaConta({ tipo: 'parcelada', parcelas: 2, data: '2027-04-30', dia: 31 })
+
+    expect(
+      parcelasDaConta(conta, dadosVazios({ contas: [conta] }), '2030-01').map((p) => p.vencimento),
+    ).toEqual(['2027-04-30', '2027-05-31'])
+  })
+})
+
+describe('valor do DAS por mês', () => {
+  it('usa a última mudança do histórico com desdeMes até o mês, senão dasValor', () => {
+    const dados = dadosVazios({
+      empresas: [
+        umaEmpresa({
+          dasDesde: '2027-01',
+          dasValor: 7000,
+          historicoDas: [
+            { desdeMes: '2027-05', valor: 9000 },
+            { desdeMes: '2027-03', valor: 8000 },
+          ],
+        }),
+      ],
+    })
+    const valores = ['2027-02', '2027-03', '2027-04', '2027-05', '2027-09'].map(
+      (mes) => ocorrenciasDoMes(dados, mes)[0].valor,
+    )
+
+    expect(valores).toEqual([7000, 8000, 8000, 9000, 9000])
+  })
+})
+
+describe('pausas de recebimento', () => {
+  it('pausa de 2027-02 retomada em 2027-05 tira fevereiro, março e abril', () => {
+    const dados = dadosVazios({
+      recebimentos: [umRecebimento({ pausas: [{ desde: '2027-02', ate: '2027-05' }] })],
+    })
+    const presentes = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05'].map(
+      (mes) => recebimentosDoMes(dados, mes).length,
+    )
+
+    expect(presentes).toEqual([1, 0, 0, 0, 1])
+  })
+
+  it('pausa sem fim tira todos os meses a partir dela', () => {
+    const dados = dadosVazios({ recebimentos: [umRecebimento({ pausas: [{ desde: '2027-02' }] })] })
+
+    expect(recebimentosDoMes(dados, '2027-08')).toEqual([])
+  })
+})

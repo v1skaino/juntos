@@ -246,17 +246,192 @@ describe('editarRegra', () => {
     expect(plano.inserir.contas?.[0].jaPagas).toBe(2)
   })
 
-  it('DAS aceita editar só um mês e recusa os outros escopos', () => {
-    const dados = dadosVazios({ empresas: [umaEmpresa()] })
+  it('conta inexistente dá erro', () => {
+    expect(() => editarRegra(dadosVazios(), 'nada', 1, {}, 'todos', agora())).toThrow()
+  })
+})
 
+describe('editarRegra: séries sem perder nada', () => {
+  it('todos com novo valor depois de dividir a série redivide sem valoresParcelas', () => {
+    const dados = dadosVazios({ contas: [parcelada] })
+    const nova = editarRegra(dados, 'conta-1', 4, {}, 'proximos', agora()).inserir
+      .contas?.[0] as Conta
+    const depois = dadosVazios({ contas: [{ ...parcelada, ateMes: '2027-03' }, nova] })
+
+    const plano = editarRegra(depois, nova.id, 1, { valorTotal: 140000 }, 'todos', agora())
+    const campos = plano.atualizar[0].campos as Partial<Conta>
+    expect(campos).toEqual({ valorTotal: 140000, valoresParcelas: undefined })
+
+    const editada = { ...nova, ...campos }
+    expect(parcelasDaConta(editada, depois, '2030-01').map((p) => p.valor)).toEqual(
+      Array(7).fill(20000),
+    )
+  })
+
+  it('este e os próximos leva as exceções das parcelas seguintes para a regra nova', () => {
+    const excecoes: ExcecaoParcela[] = [
+      { id: 'e1', criadoEm: '2026-12-01', criadoPor: 'l', contaId: 'conta-1', indice: 2, valor: 1 },
+      { id: 'e2', criadoEm: '2026-12-01', criadoPor: 'l', contaId: 'conta-1', indice: 5, valor: 5 },
+      {
+        id: 'e3',
+        criadoEm: '2026-12-02',
+        criadoPor: 'l',
+        contaId: 'conta-1',
+        indice: 5,
+        removida: true,
+      },
+      {
+        id: 'e4',
+        criadoEm: '2026-12-02',
+        criadoPor: 'l',
+        apagadoEm: '2026-12-03',
+        contaId: 'conta-1',
+        indice: 6,
+        valor: 6,
+      },
+    ]
+    const dados = dadosVazios({ contas: [parcelada], excecoes })
+
+    const plano = editarRegra(dados, 'conta-1', 4, {}, 'proximos', agora())
+
+    expect(plano.inserir.excecoes).toEqual([
+      {
+        id: 'novo-2',
+        criadoEm: '2026-12-12',
+        criadoPor: 'yasmin@x.com',
+        contaId: 'novo-1',
+        indice: 2,
+        valor: 5,
+        removida: true,
+      },
+    ])
+  })
+
+  it('este e os próximos aponta os pagamentos das parcelas seguintes para a regra nova', () => {
+    const pagamentos: Pagamento[] = [1, 4, 6].map((indice) => ({
+      ...pagamento,
+      id: `pag-${indice}`,
+      alvo: { tipo: 'parcela' as const, contaId: 'conta-1', indice },
+    }))
+    const dados = dadosVazios({ contas: [parcelada], pagamentos })
+
+    const plano = editarRegra(dados, 'conta-1', 4, {}, 'proximos', agora())
+
+    expect(plano.atualizar.slice(1)).toEqual([
+      {
+        aba: 'pagamentos',
+        id: 'pag-4',
+        campos: { alvo: { tipo: 'parcela', contaId: 'novo-1', indice: 1 } },
+      },
+      {
+        aba: 'pagamentos',
+        id: 'pag-6',
+        campos: { alvo: { tipo: 'parcela', contaId: 'novo-1', indice: 3 } },
+      },
+    ])
+  })
+
+  it('este e os próximos de série no dia 31 dividida em abril mantém o 31 em maio', () => {
+    const conta = umaConta({
+      tipo: 'parcelada',
+      valorTotal: 60000,
+      parcelas: 6,
+      data: '2027-01-31',
+    })
+    const dados = dadosVazios({ contas: [conta] })
+
+    const nova = editarRegra(dados, 'conta-1', 4, { descricao: 'x' }, 'proximos', agora()).inserir
+      .contas?.[0] as Conta
+
+    expect([nova.data, nova.dia]).toEqual(['2027-04-30', 31])
+    expect(parcelasDaConta(nova, dados, '2030-01').map((p) => p.vencimento)).toEqual([
+      '2027-04-30',
+      '2027-05-31',
+      '2027-06-30',
+    ])
+  })
+
+  it('este atualiza a exceção mais recente da parcela', () => {
+    const excecoes: ExcecaoParcela[] = [
+      { id: 'velha', criadoEm: '2026-12-01', criadoPor: 'l', contaId: 'conta-1', indice: 2 },
+      { id: 'nova', criadoEm: '2026-12-09', criadoPor: 'l', contaId: 'conta-1', indice: 2 },
+      { id: 'meio', criadoEm: '2026-12-05', criadoPor: 'l', contaId: 'conta-1', indice: 2 },
+    ]
+    const dados = dadosVazios({ contas: [parcelada], excecoes })
+
+    const plano = editarRegra(dados, 'conta-1', 2, { valorTotal: 1 }, 'este', agora())
+
+    expect(plano.atualizar).toEqual([{ aba: 'excecoes', id: 'nova', campos: { valor: 1 } }])
+  })
+
+  it('todos muda descrição e categoria em toda a série, e o valor só na regra editada', () => {
+    const a = umaConta({ id: 'a' })
+    const b = umaConta({ id: 'b', origemId: 'a' })
+    const c = umaConta({ id: 'c', origemId: 'b' })
+    const outra = umaConta({ id: 'outra' })
+    const dados = dadosVazios({ contas: [a, b, c, outra] })
+
+    const plano = editarRegra(
+      dados,
+      'b',
+      1,
+      { descricao: 'Nova', categoriaId: 'cat-x', valorTotal: 5 },
+      'todos',
+      agora(),
+    )
+
+    expect(plano.atualizar).toEqual([
+      {
+        aba: 'contas',
+        id: 'b',
+        campos: { descricao: 'Nova', categoriaId: 'cat-x', valorTotal: 5 },
+      },
+      { aba: 'contas', id: 'a', campos: { descricao: 'Nova', categoriaId: 'cat-x' } },
+      { aba: 'contas', id: 'c', campos: { descricao: 'Nova', categoriaId: 'cat-x' } },
+    ])
+  })
+})
+
+describe('editarRegra: DAS', () => {
+  const dados = dadosVazios({
+    empresas: [
+      umaEmpresa({ dasDesde: '2027-01', historicoDas: [{ desdeMes: '2027-06', valor: 8000 }] }),
+    ],
+  })
+
+  it('só esta cria exceção', () => {
     expect(
       editarRegra(dados, 'das:emp-1', 2, { valorTotal: 9000 }, 'este', agora()).inserir.excecoes,
     ).toMatchObject([{ contaId: 'das:emp-1', indice: 2, valor: 9000 }])
-    expect(() => editarRegra(dados, 'das:emp-1', 2, {}, 'todos', agora())).toThrow()
-    expect(() => editarRegra(dados, 'das:emp-1', 2, {}, 'proximos', agora())).toThrow()
   })
 
-  it('conta inexistente dá erro', () => {
-    expect(() => editarRegra(dadosVazios(), 'nada', 1, {}, 'todos', agora())).toThrow()
+  it('esta e as próximas acrescenta ao histórico a partir do mês da parcela', () => {
+    expect(editarRegra(dados, 'das:emp-1', 3, { valorTotal: 9000 }, 'proximos', agora())).toEqual({
+      inserir: {},
+      atualizar: [
+        {
+          aba: 'empresas',
+          id: 'emp-1',
+          campos: { historicoDas: [{ desdeMes: '2027-03', valor: 9000 }] },
+        },
+      ],
+    })
+  })
+
+  it('esta e as próximas sem valor dá erro', () => {
+    expect(() => editarRegra(dados, 'das:emp-1', 3, {}, 'proximos', agora())).toThrow()
+  })
+
+  it('todas troca o dasValor e limpa o histórico', () => {
+    expect(editarRegra(dados, 'das:emp-1', 3, { valorTotal: 9000 }, 'todos', agora())).toEqual({
+      inserir: {},
+      atualizar: [
+        {
+          aba: 'empresas',
+          id: 'emp-1',
+          campos: { dasValor: 9000, historicoDas: undefined },
+        },
+      ],
+    })
   })
 })
