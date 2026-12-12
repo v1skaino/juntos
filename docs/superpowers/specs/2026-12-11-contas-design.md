@@ -1,6 +1,6 @@
 # Contas do junto$ — design
 
-Data: 2026-12-11
+Data: 2026-12-11 · **Aprovado pelo Lucas em 2026-12-12**
 Escopo: o produto em si — cartões, contas, faturas, pagamentos, entradas, recebimentos
 fixos, empresas/notas/impostos, categorias e o resumo. A infraestrutura (login, planilha,
 convite) e a marca já estão definidas em `2026-12-11-infra-design.md` e
@@ -140,6 +140,21 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 - No Resumo (Casal e visão do dono), linha discreta "Dívidas: R$ X".
 - Zerou → **quitada**, vai para o histórico. Abatimentos podem ser desfeitos.
 - O sentido contrário (alguém que deve para o casal) **não** entra agora.
+
+### Conta por pessoa (dívidas e empréstimos juntos) — decidido com o Lucas
+
+- Para cada pessoa existe **uma conta** em cada sentido ("vocês devem a ela" / "ela deve a
+  vocês"), juntando dois tipos de item:
+  - **Com data**: parcelas de compras "Emprestado para" (e, se houver, parcelamentos
+    combinados). Vencem junto da fatura/data; se passar sem pagar, **atrasado** (vinho).
+  - **Sem data** (cumulativo): empréstimos avulsos; pagos quando der, nunca atrasam.
+- Tela da pessoa: total, **"Este mês"** (itens com data no mês) e **"Sem data"**.
+- **Pagamento/devolução**: por padrão o valor quita **primeiro o com data do mês** e o
+  resto abate o **sem data**; o usuário pode escolher onde abater antes de confirmar.
+  Pagamento menor que a parcela do mês deixa o restante em aberto (atrasa após o
+  vencimento).
+- Vale nos dois sentidos (ex.: dívida com o Pai também pode ter itens com data).
+- Resumo: "este mês" = só itens com data no mês; "no total" = tudo.
 
 ### Visões por pessoa no Resumo — decidido com o Lucas
 
