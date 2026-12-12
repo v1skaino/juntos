@@ -17,7 +17,7 @@
 - Domínio (`src/shared/domain/contas/`) não importa React, serviços nem `environment`.
 - Dono de gasto/entrada: e-mail de uma pessoa do casal ou `'junto'`.
 - Regras de negócio exatamente como na spec, em especial:
-  - Fatura identificada pelo **mês do vencimento**; compra **no dia do fechamento ou depois** cai na fatura seguinte; vencimento = primeira ocorrência do dia de vencimento **depois** do fechamento.
+  - Fatura identificada pelo **mês do vencimento**; compra **no dia do fechamento ou depois** cai na fatura seguinte; vencimento no mesmo mês do fechamento se `diaVencimento > diaFechamento`, senão no mês seguinte (dias ajustados ao fim do mês) — cada fechamento tem fatura própria.
   - Sem cartão: data padrão **dia 10 do mês seguinte** (a UI preenche; o domínio só recebe a data).
   - Parcelada: total ÷ parcelas, **centavos que sobram na primeira**; parcelas no mesmo dia dos meses seguintes (dia ajustado ao fim do mês quando não existe).
   - Pagar a mais = juros; a menos = desconto (só fora de cartão). Fatura: valor pago nunca menor que o total.

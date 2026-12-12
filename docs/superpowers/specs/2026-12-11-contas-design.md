@@ -82,8 +82,10 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
   "Outros" diminui e o total continua o ajustado (nunca negativo; se a soma lançada passar
   do ajustado, o "Outros" vai a zero e o total passa a ser a soma).
 - **Mês da fatura = mês do vencimento.** Compra feita **no dia do fechamento ou depois**
-  cai na fatura seguinte. Vencimento = próxima ocorrência do dia de vencimento depois do
-  fechamento. *(decisão do Claudio — evita vencimento antes do fechamento em cartões que
+  cai na fatura seguinte. Vencimento: se o dia de vencimento configurado for **maior** que
+  o de fechamento, vence no **mesmo mês** do fechamento; senão, no **mês seguinte**
+  (datas ajustadas ao fim do mês). Assim cada fechamento tem uma fatura própria, mesmo em
+  cartões como "fecha 30, vence 31". *(decisão do Claudio — evita vencimento antes do fechamento em cartões que
   fecham dia 25 e vencem dia 5)*
 - **Pagar a fatura** paga todas as parcelas dela. Valor pago maior que o total = **juros**
   da fatura. **Não existe pagamento parcial de fatura** (decisão do Lucas: não costumam
