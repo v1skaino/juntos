@@ -20,7 +20,7 @@
 //   entrada em `historicoDas` a partir do mês da parcela; todas = novo
 //   `dasValor` (e `dasDia` via `dia`), limpando o histórico.
 
-import { mesDe, somarMeses } from '@/shared/domain/contas/datas'
+import { somarMeses } from '@/shared/domain/contas/datas'
 import { dividirEmParcelas } from '@/shared/domain/contas/dinheiro'
 import { datasDaFatura, faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
 import { faturaDoMes } from '@/shared/domain/contas/faturas'
@@ -29,7 +29,6 @@ import {
   contasComDas,
   diaDaSerie,
   excecaoDaParcela,
-  parcelasDaConta,
   PREFIXO_DAS,
   posicaoDaParcela,
   valoresDaConta,
@@ -335,27 +334,54 @@ export function editarRegra(
   return editarTodas(dados, conta, mudancas)
 }
 
-// Campos cuja mudança altera o valor ou a fatura de uma parcela de cartão
-// (descrição, categoria, dono etc. não mexem no total de nenhuma fatura).
-const CAMPOS_QUE_MEXEM_NA_FATURA = [
-  'valorTotal',
-  'parcelas',
-  'valoresParcelas',
-  'data',
-  'dia',
-  'cartaoId',
-  'tipo',
-  'jaPagas',
-  'ateMes',
-  'apagadoEm',
-] as const satisfies readonly (keyof Conta)[]
+const MENSAGEM_FATURA_PAGA =
+  'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'
 
-// Recusa editar/apagar uma compra no cartão quando alguma parcela que o
-// escopo escolhido mudaria (valor, fatura) ou apagaria está numa fatura já
-// paga: o pagamento dela não muda, então o total lançado mudar viraria juros
-// ou diferença fantasma. Só esta = a parcela `indice`; esta e as próximas =
-// de `indice` em diante; todas = a regra inteira (e, ao apagar, as demais
-// regras da série).
+// Faturas pagas (cartão + mês) de `dados`, sem repetir.
+function faturasPagas(dados: DadosContas): { cartaoId: string; mes: string }[] {
+  const chaves = new Map<string, { cartaoId: string; mes: string }>()
+  for (const p of dados.pagamentos) {
+    if (p.apagadoEm || p.alvo.tipo !== 'fatura') continue
+    chaves.set(`${p.alvo.cartaoId}|${p.alvo.mes}`, { cartaoId: p.alvo.cartaoId, mes: p.alvo.mes })
+  }
+  return [...chaves.values()]
+}
+
+function totalDaFatura(
+  dados: DadosContas,
+  cartaoId: string,
+  mes: string,
+  hoje: Data,
+): Centavos | undefined {
+  try {
+    return faturaDoMes(dados, cartaoId, mes, hoje).total
+  } catch {
+    // cartão sumiu (apagado): conta como fatura alterada
+    return undefined
+  }
+}
+
+// Recusa uma mudança (`antes` → `depois`) que altere o total de alguma
+// fatura já paga: o pagamento dela não muda, então o total lançado mudar
+// viraria juros ou diferença fantasma. Pega compra editada, apagada, movida
+// para dentro de uma fatura paga ou nova com data numa delas; mudar só
+// descrição, categoria, dono ou "emprestado para" não mexe em total nenhum.
+export function garantirFaturasPagasIntactas(
+  antes: DadosContas,
+  depois: DadosContas,
+  hoje: Data,
+): void {
+  for (const { cartaoId, mes } of faturasPagas(antes)) {
+    const totalAntes = totalDaFatura(antes, cartaoId, mes, hoje)
+    if (totalAntes === undefined) continue
+    if (totalDaFatura(depois, cartaoId, mes, hoje) !== totalAntes) {
+      throw new Error(MENSAGEM_FATURA_PAGA)
+    }
+  }
+}
+
+// Atalho de `garantirFaturasPagasIntactas` para a edição de uma regra:
+// monta o plano de `editarRegra` (sem gravar nada) e compara.
 export function garantirForaDeFaturaPaga(
   dados: DadosContas,
   contaId: string,
@@ -364,34 +390,11 @@ export function garantirForaDeFaturaPaga(
   escopo: EscopoEdicao,
   hoje: Data,
 ): void {
-  if (!CAMPOS_QUE_MEXEM_NA_FATURA.some((campo) => campo in mudancas)) return
-  const conta = dados.contas.find((c) => c.id === contaId && !c.apagadoEm)
-  if (!conta) return
-
-  const regras = escopo === 'todos' && mudancas.apagadoEm ? regrasDaSerie(dados, conta) : [conta]
-  // Horizonte para assinaturas (sem fim): faturas pagas ficam no passado ou
-  // logo à frente.
-  const horizonte = somarMeses(mesDe(hoje), 24)
-  const afetadas = regras.flatMap((regra) =>
-    parcelasDaConta(regra, dados, horizonte).filter(
-      (p) =>
-        regra.id !== conta.id ||
-        escopo === 'todos' ||
-        (escopo === 'este' ? p.indice === indice : p.indice >= indice),
-    ),
-  )
-
-  const emFaturaPaga = afetadas.some(
-    (p) =>
-      p.cartaoId &&
-      p.mesFatura &&
-      faturaDoMes(dados, p.cartaoId, p.mesFatura, hoje).status === 'paga',
-  )
-  if (emFaturaPaga) {
-    throw new Error(
-      'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.',
-    )
-  }
+  if (!contasComDas(dados).some((c) => c.id === contaId)) return
+  let n = 0
+  const agora: Agora = { id: () => `simulacao-${++n}`, hoje, quem: '' }
+  const plano = editarRegra(dados, contaId, indice, mudancas, escopo, agora)
+  garantirFaturasPagasIntactas(dados, aplicarPlano(dados, plano), hoje)
 }
 
 // Aplica um plano de escrita a uma cópia de `dados` (o que a planilha vai

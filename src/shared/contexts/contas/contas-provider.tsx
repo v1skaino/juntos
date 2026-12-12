@@ -3,7 +3,7 @@ import { mesDe } from '@/shared/domain/contas/datas'
 import {
   aplicarPlano,
   editarRegra,
-  garantirForaDeFaturaPaga,
+  garantirFaturasPagasIntactas,
   type Agora,
   type EscopoEdicao,
   type PlanoDeEscrita,
@@ -99,13 +99,15 @@ function planoInverso(anterior: DadosContas, plano: PlanoDeEscrita, hoje: string
   return { inserir: {}, atualizar }
 }
 
+// Grava primeiro as atualizações e só depois os itens novos: a maioria das
+// falhas acontece antes de qualquer linha nova ser criada.
 async function gravarPlano(planilhaId: string, plano: PlanoDeEscrita): Promise<void> {
+  for (const { aba, id, campos } of plano.atualizar) {
+    await contasService.atualizar(planilhaId, aba, id, campos as Record<string, unknown>)
+  }
   for (const [aba, itens] of Object.entries(plano.inserir)) {
     if (aba === 'config' || !Array.isArray(itens) || itens.length === 0) continue
     await contasService.inserir(planilhaId, aba as AbaDeRegistros, itens as object[])
-  }
-  for (const { aba, id, campos } of plano.atualizar) {
-    await contasService.atualizar(planilhaId, aba, id, campos as Record<string, unknown>)
   }
 }
 
@@ -138,7 +140,8 @@ type ContasProviderProps = {
 // Dados das contas da planilha ativa e as ações que mexem neles. Cada ação
 // valida com o domínio (erro de validação rejeita sem gravar), aplica a
 // mudança em memória na hora (otimista), grava na planilha e, se a gravação
-// falhar, volta os dados ao que eram e repassa o erro para a tela. As ações
+// falhar (talvez no meio do plano), relê a planilha — ou, se nem isso der,
+// volta os dados ao que eram — e repassa o erro para a tela. As ações
 // (e as recargas) rodam numa fila, uma de cada vez, sempre sobre os dados
 // mais recentes.
 function ContasProvider({ children }: ContasProviderProps) {
@@ -155,6 +158,8 @@ function ContasProvider({ children }: ContasProviderProps) {
   // aplicar, antes do React renderizar).
   const dadosRef = useRef<DadosContas | null>(null)
   const planilhaRef = useRef(planilhaId)
+  // De qual planilha vieram os dados em memória.
+  const planilhaDosDadosRef = useRef<string | null>(null)
   const quemRef = useRef(user?.email ?? 'junto')
   useEffect(() => {
     quemRef.current = user?.email ?? 'junto'
@@ -189,6 +194,9 @@ function ContasProvider({ children }: ContasProviderProps) {
       enfileirar(async () => {
         const anterior = dadosRef.current
         const id = planilhaRef.current
+        if (planilhaDosDadosRef.current !== null && planilhaDosDadosRef.current !== id) {
+          throw new Error('A planilha mudou. Tente de novo.')
+        }
         if (!anterior || !id) throw new Error('Os dados das contas ainda não carregaram.')
 
         const agora: Agora = { hoje: hojeLocal(), quem: quemRef.current, id: novoId }
@@ -200,12 +208,21 @@ function ContasProvider({ children }: ContasProviderProps) {
           await gravarPlano(id, plano)
           if (config) await contasService.salvarConfig(id, config)
         } catch (err) {
-          definirDados(anterior)
+          // Parte do plano pode ter sido gravada: a planilha é a verdade.
+          let depoisDaFalha = anterior
+          try {
+            depoisDaFalha = await contasService.lerTudo(id)
+          } catch {
+            // sem conseguir reler, fica com os dados de antes da ação
+          }
+          if (planilhaRef.current === id) definirDados(depoisDaFalha)
           throw err
         }
 
+        // Qualquer outra mudança gravada encerra o "desfazer" da exclusão
+        // anterior (o inverso dela poderia atropelar o que veio depois).
+        esquecerExclusao()
         if (exclusao) {
-          esquecerExclusao()
           exclusaoRef.current = {
             plano: planoInverso(anterior, plano, agora.hoje),
             timer: setTimeout(() => {
@@ -231,6 +248,7 @@ function ContasProvider({ children }: ContasProviderProps) {
         try {
           const lidos = await contasService.lerTudo(id)
           if (planilhaRef.current !== id) return
+          planilhaDosDadosRef.current = id
           definirDados(lidos)
           setError(null)
           setStatus('ready')
@@ -248,8 +266,18 @@ function ContasProvider({ children }: ContasProviderProps) {
   // troca de estado não acontecer de forma síncrona dentro do efeito.
   useEffect(() => {
     planilhaRef.current = planilhaId
-    void Promise.resolve().then(carregar)
-  }, [planilhaId, carregar])
+    void Promise.resolve()
+      .then(() => {
+        // Trocou de planilha: nada da antiga continua na tela nem pode ser
+        // desfeito (ações da antiga ainda na fila são recusadas em `executar`).
+        if (planilhaDosDadosRef.current !== null && planilhaDosDadosRef.current !== planilhaId) {
+          esquecerExclusao()
+          definirDados(null)
+          setStatus('loading')
+        }
+      })
+      .then(carregar)
+  }, [planilhaId, carregar, esquecerExclusao, definirDados])
 
   const desfazer = useCallback(async () => {
     const pendente = exclusaoRef.current
@@ -278,19 +306,23 @@ function ContasProvider({ children }: ContasProviderProps) {
           const existente = conta.id
             ? contasComDas(d).find((c) => c.id === conta.id && !c.apagadoEm)
             : undefined
-          if (!existente) return { plano: montarSalvar<Conta>(d, agora, 'contas', conta).plano }
-
-          const mudancas = diferencas(existente, conta) as Partial<Conta>
-          if (Object.keys(mudancas).length === 0) return { plano: PLANO_VAZIO }
-          garantirForaDeFaturaPaga(d, existente.id, indice, mudancas, escopo, agora.hoje)
-          return { plano: editarRegra(d, existente.id, indice, mudancas, escopo, agora) }
+          let plano: PlanoDeEscrita
+          if (!existente) {
+            plano = montarSalvar<Conta>(d, agora, 'contas', conta).plano
+          } else {
+            const mudancas = diferencas(existente, conta) as Partial<Conta>
+            if (Object.keys(mudancas).length === 0) return { plano: PLANO_VAZIO }
+            plano = editarRegra(d, existente.id, indice, mudancas, escopo, agora)
+          }
+          garantirFaturasPagasIntactas(d, aplicarPlano(d, plano), agora.hoje)
+          return { plano }
         }),
 
       apagarConta: (id, escopo: EscopoEdicao = 'todos', indice = 1) =>
         executar<void>((d, agora) => {
-          const mudancas: Partial<Conta> = { apagadoEm: agora.hoje }
-          garantirForaDeFaturaPaga(d, id, indice, mudancas, escopo, agora.hoje)
-          return { plano: editarRegra(d, id, indice, mudancas, escopo, agora), exclusao: true }
+          const plano = editarRegra(d, id, indice, { apagadoEm: agora.hoje }, escopo, agora)
+          garantirFaturasPagasIntactas(d, aplicarPlano(d, plano), agora.hoje)
+          return { plano, exclusao: true }
         }),
 
       pagarParcela: (parcela, valor, data) =>
@@ -376,6 +408,7 @@ function ContasProvider({ children }: ContasProviderProps) {
 
       devolucao: (pessoaId, valor, data, escolha, qual) =>
         executar<void>((d, agora) => {
+          if (valor <= 0) throw new Error('O valor precisa ser maior que zero.')
           const mes = mesDe(data)
           const candidatas = contasPorPessoa(d, mes, agora.hoje).filter(
             (c) =>
@@ -385,7 +418,9 @@ function ContasProvider({ children }: ContasProviderProps) {
               (!qual?.credor || c.credor === qual.credor),
           )
           if (candidatas.length === 0) throw new Error('Não há nada em aberto com essa pessoa.')
-          if (candidatas.length > 1) throw new Error('Escolha de qual dívida é essa devolução.')
+          if (candidatas.length > 1) {
+            throw new Error('Escolha a qual dívida essa devolução se refere.')
+          }
           const conta = candidatas[0]
           const movimento: MovimentoDivida = {
             ...novoRegistro(agora),

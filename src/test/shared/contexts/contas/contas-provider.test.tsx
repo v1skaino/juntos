@@ -16,7 +16,10 @@ import {
   dadosVazios,
   umaConta,
   umCartao,
+  umMovimentoDivida,
+  umPagamento,
   umPagamentoDeFatura,
+  umaPessoa,
 } from '@/test/shared/domain/contas/dados-de-teste'
 
 vi.mock('@/shared/service/contas/service', () => ({
@@ -380,5 +383,193 @@ describe('ContasProvider', () => {
       dataInicio: '2026-12-01',
     })
     expect(result.current.dados?.config.saldoInicial).toBe(5000)
+  })
+
+  describe('fix round 1', () => {
+    const ERRO = new Error('Não foi possível adicionar dados na aba "Pagamentos"')
+    const parcial = umaConta({ id: 'parcial', cartaoId: 'cartao-1', data: '2026-12-20' })
+
+    function pagarLuzComCartao(result: { current: ReturnType<typeof useContas> }) {
+      const parcela = parcelasDaConta(luz, dadosIniciais(), '2026-12')[0]
+      return result.current.acoes.pagarComCartao(parcela, {
+        cartaoId: 'cartao-1',
+        vezes: 1,
+        totalNoCartao: 24100,
+        data: '2026-12-20',
+      })
+    }
+
+    it('pagarComCartao com a segunda gravação falhando recarrega da planilha', async () => {
+      const { result } = await renderPronto()
+      const naPlanilha = dadosIniciais({ contas: [compra, luz, parcial] })
+      vi.mocked(contasService.inserir).mockResolvedValueOnce(undefined).mockRejectedValueOnce(ERRO)
+      vi.mocked(contasService.lerTudo).mockResolvedValueOnce(naPlanilha)
+
+      await act(async () => {
+        await expect(pagarLuzComCartao(result)).rejects.toBe(ERRO)
+      })
+
+      expect(contasService.lerTudo).toHaveBeenCalledTimes(2)
+      expect(result.current.dados).toEqual(naPlanilha)
+    })
+
+    it('se a releitura também falha, volta aos dados de antes', async () => {
+      const dados = dadosIniciais()
+      const { result } = await renderPronto(dados)
+      vi.mocked(contasService.inserir).mockRejectedValueOnce(ERRO)
+      vi.mocked(contasService.lerTudo).mockRejectedValueOnce(new Error('sem rede'))
+
+      await act(async () => {
+        await expect(pagarLuzComCartao(result)).rejects.toBe(ERRO)
+      })
+
+      expect(result.current.dados).toEqual(dados)
+    })
+
+    it('falha de N com N+1 na fila: N+1 roda sobre os dados certos', async () => {
+      const { result } = await renderPronto()
+      const naPlanilha = dadosIniciais({ contas: [compra, luz, parcial] })
+      let falhar: (erro: Error) => void = () => undefined
+      vi.mocked(contasService.inserir)
+        .mockResolvedValueOnce(undefined)
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            falhar = reject
+          }),
+        )
+      vi.mocked(contasService.lerTudo).mockResolvedValueOnce(naPlanilha)
+
+      let n: Promise<void> = Promise.resolve()
+      let n1: Promise<unknown> = Promise.resolve()
+      act(() => {
+        n = pagarLuzComCartao(result)
+        n1 = result.current.acoes.salvarPessoa({ nome: 'Mãe' })
+      })
+      await waitFor(() => expect(contasService.inserir).toHaveBeenCalledTimes(2))
+
+      await act(async () => {
+        falhar(ERRO)
+        await expect(n).rejects.toBe(ERRO)
+        await n1
+      })
+
+      const dados = result.current.dados as DadosContas
+      expect(dados.contas.map((c) => c.id)).toEqual(['compra', 'luz', 'parcial'])
+      expect(dados.pagamentos).toEqual([])
+      expect(dados.pessoas.map((p) => p.nome)).toEqual(['Mãe'])
+    })
+
+    it('desfazer depois de outra ação não faz nada', async () => {
+      const pago = umPagamento({
+        id: 'pag-1',
+        alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 },
+      })
+      const { result } = await renderPronto(dadosIniciais({ pagamentos: [pago] }))
+      const parcela = parcelasDaConta(luz, dadosIniciais(), '2026-12')[0]
+
+      await act(() => result.current.acoes.desmarcarPagamento('pag-1'))
+      await act(() => result.current.acoes.pagarParcela(parcela, 24100, '2026-12-20'))
+      await act(() => result.current.desfazer())
+
+      expect(contasService.atualizar).toHaveBeenCalledTimes(1)
+      const ativos = result.current.dados?.pagamentos.filter((p) => !p.apagadoEm)
+      expect(ativos).toHaveLength(1)
+    })
+
+    it('trocar de planilha limpa os dados, recarrega e recusa ação pendente da antiga', async () => {
+      let planilhaAtual: SpreadsheetContextValue = PLANILHA_ATIVA
+      function wrapper({ children }: { children: ReactNode }) {
+        return (
+          <SessionContext.Provider value={SESSAO}>
+            <SpreadsheetContext.Provider value={planilhaAtual}>
+              <ContasProvider>{children}</ContasProvider>
+            </SpreadsheetContext.Provider>
+          </SessionContext.Provider>
+        )
+      }
+      vi.mocked(contasService.lerTudo).mockResolvedValueOnce(dadosIniciais())
+      const { result, rerender } = renderHook(() => useContas(), { wrapper })
+      await waitFor(() => expect(result.current.status).toBe('ready'))
+
+      let liberar: () => void = () => undefined
+      vi.mocked(contasService.inserir).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          liberar = resolve
+        }),
+      )
+      let n: Promise<unknown> = Promise.resolve()
+      let n1: Promise<unknown> = Promise.resolve()
+      act(() => {
+        n = result.current.acoes.salvarPessoa({ nome: 'Mãe' })
+        n1 = result.current.acoes.salvarPessoa({ nome: 'Pai' })
+      })
+      await waitFor(() => expect(contasService.inserir).toHaveBeenCalledTimes(1))
+
+      const outra: AppFile = { ...PLANILHA, id: 'planilha-2' }
+      planilhaAtual = { ...PLANILHA_ATIVA, active: outra, candidates: [outra] }
+      const dadosDaOutra = dadosVazios({ pessoas: [umaPessoa({ id: 'p2', nome: 'Vó' })] })
+      vi.mocked(contasService.lerTudo).mockResolvedValueOnce(dadosDaOutra)
+      rerender()
+
+      await waitFor(() => expect(result.current.status).toBe('loading'))
+      expect(result.current.dados).toBeNull()
+
+      await act(async () => {
+        liberar()
+        await n
+        await expect(n1).rejects.toThrow('A planilha mudou. Tente de novo.')
+      })
+      expect(contasService.inserir).toHaveBeenCalledTimes(1)
+
+      await waitFor(() => expect(result.current.status).toBe('ready'))
+      expect(contasService.lerTudo).toHaveBeenLastCalledWith('planilha-2')
+      expect(result.current.dados).toEqual(dadosDaOutra)
+    })
+
+    it('nova compra numa fatura paga é recusada', async () => {
+      const { result } = await renderPronto(
+        dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
+      )
+      // 20/11 é depois do fechamento de novembro (dia 3): cai na fatura 2026-12, paga.
+      const nova = { ...umaConta({ cartaoId: 'cartao-1', data: '2026-11-20' }), id: undefined }
+
+      await act(async () => {
+        await expect(result.current.acoes.salvarConta(nova)).rejects.toThrow(
+          'Essa compra já está numa fatura paga.',
+        )
+      })
+      expect(contasService.inserir).not.toHaveBeenCalled()
+    })
+
+    it('devolução com valor zero ou negativo é recusada', async () => {
+      const { result } = await renderPronto(
+        dadosIniciais({ pessoas: [umaPessoa()], movimentosDivida: [umMovimentoDivida()] }),
+      )
+
+      await act(async () => {
+        await expect(result.current.acoes.devolucao('pessoa-1', 0, '2026-12-20')).rejects.toThrow(
+          'O valor precisa ser maior que zero.',
+        )
+      })
+      expect(contasService.inserir).not.toHaveBeenCalled()
+    })
+
+    it('devolução ambígua pede a escolha da dívida', async () => {
+      const { result } = await renderPronto(
+        dadosIniciais({
+          pessoas: [umaPessoa()],
+          movimentosDivida: [
+            umMovimentoDivida({ id: 'm1', credor: 'lucas@x.com' }),
+            umMovimentoDivida({ id: 'm2', credor: EMAIL }),
+          ],
+        }),
+      )
+
+      await act(async () => {
+        await expect(
+          result.current.acoes.devolucao('pessoa-1', 1000, '2026-12-20'),
+        ).rejects.toThrow('Escolha a qual dívida essa devolução se refere.')
+      })
+    })
   })
 })

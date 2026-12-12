@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   aplicarPlano,
   editarRegra,
+  garantirFaturasPagasIntactas,
   garantirForaDeFaturaPaga,
 } from '@/shared/domain/contas/editar-regra'
 import { faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
@@ -500,6 +501,43 @@ describe('garantirForaDeFaturaPaga', () => {
     expect(() =>
       garantirForaDeFaturaPaga(comSerie, 'conta-2', 1, { apagadoEm: hoje }, 'todos', hoje),
     ).toThrow(MENSAGEM)
+  })
+
+  it('mover compra para dentro de fatura paga é recusado', () => {
+    // 05/01 é depois do fechamento (dia 3): fatura 2027-02, ainda não paga.
+    const outra = umaConta({ id: 'outra', data: '2027-01-05', cartaoId: 'cartao-1' })
+    const comOutra = dadosVazios({ ...dados, contas: [compra, outra] })
+    expect(() =>
+      garantirForaDeFaturaPaga(comOutra, 'outra', 1, { data: '2026-12-20' }, 'todos', hoje),
+    ).toThrow(MENSAGEM)
+    expect(() =>
+      garantirForaDeFaturaPaga(comOutra, 'outra', 1, { data: '2027-01-20' }, 'todos', hoje),
+    ).not.toThrow()
+  })
+
+  it('nova compra numa fatura paga é recusada', () => {
+    const nova = umaConta({ id: 'nova', data: '2026-12-20', cartaoId: 'cartao-1' })
+    const depois = aplicarPlano(dados, { inserir: { contas: [nova] }, atualizar: [] })
+    expect(() => garantirFaturasPagasIntactas(dados, depois, hoje)).toThrow(MENSAGEM)
+
+    const fora = umaConta({ id: 'nova', data: '2027-01-20', cartaoId: 'cartao-1' })
+    const depoisFora = aplicarPlano(dados, { inserir: { contas: [fora] }, atualizar: [] })
+    expect(() => garantirFaturasPagasIntactas(dados, depoisFora, hoje)).not.toThrow()
+  })
+
+  it('mudar só descrição, categoria, dono ou emprestado para continua liberado', () => {
+    for (const escopo of ['este', 'proximos', 'todos'] as const) {
+      expect(() =>
+        garantirForaDeFaturaPaga(
+          dados,
+          'conta-1',
+          1,
+          { descricao: 'Sofá', categoriaId: 'cat-x', dono: 'yasmin@x.com', emprestadoPara: 'p' },
+          escopo,
+          hoje,
+        ),
+      ).not.toThrow()
+    }
   })
 
   it('conta fora do cartão nunca é recusada', () => {
