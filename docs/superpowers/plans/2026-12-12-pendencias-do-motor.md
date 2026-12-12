@@ -1,0 +1,41 @@
+# Pendências do motor das contas (para o plano das telas)
+
+Itens pequenos que as revisões do motor deixaram para depois. Nenhum perde dado; a maioria
+só aparece com edição manual da planilha ou é decisão de tela.
+
+## Telas e ações
+
+- Apagar direto a compra "(pago com cartão)" deixa o pagamento original apontando para ela:
+  a parcela original fica "paga via cartão" valendo 0 e o gasto some. Bloquear esse apagar
+  ou apagar junto o pagamento de origem.
+- `validarMovimento` não confere `parcelas` (inteiro ≥ 1) nem `primeiroVencimento` no
+  empréstimo parcelado.
+- `validarConta` exige `parcelas`; uma linha de assinatura editada à mão com a célula vazia
+  não pode mais ser editada até preencher.
+- `FaturaDoMes.porDono` deixa de fora o emprestado entre o casal, enquanto o resumo atribui
+  a quem pegou emprestado: a tela da fatura deve usar a mesma regra do resumo.
+- `limiteDoCartao` ignora o item de ajuste ("Outros"/"Juros") de fatura não paga.
+- Estorno grande deixa "saiu" e categoria negativos numa visão: decidir como mostrar.
+- `Pagamento` com alvo `recebimento` não é usado ("Recebi" cria `Entrada`).
+- Ajuste do tipo juros usa a categoria fixa "Outros" (não existe categoria fixa "Juros").
+- Empréstimo `sentido: 'devem'` fora de cartão sai do caixa; a spec diz que esse cadastro
+  "não entra agora" — a tela decide se oferece.
+
+## Planilha
+
+- Aba renomeada ou apagada à mão numa planilha já v2 não se repara sozinha (erro até
+  restaurar).
+- Migração simultânea pelos dois pode duplicar as categorias padrão.
+- Cabeçalho duplicado, coluna sem cabeçalho ou aba com nome em outra caixa (só com edição
+  manual).
+- Centavos não são conferidos como inteiro na leitura.
+- `select` de planilha sem controle de pedido: troca rápida A→B pode terminar com A ativa
+  (corrigir junto com a tela de troca de planilha).
+- `create` reaproveita a primeira planilha própria encontrada, não a lembrada.
+- Ordenar a planilha à mão no instante de uma gravação pode levar a atualização para a
+  linha errada; `sheetId` velho (aba recriada) dá um erro antes de se acertar.
+
+## Testes
+
+- `dividirEmParcelas` com n = 1, n > total e n ≤ 0; `formatarReais(0)` e valores grandes.
+- Helper de teste com `diaFechamento = 1` geraria dia "00" (fora das configurações testadas).
