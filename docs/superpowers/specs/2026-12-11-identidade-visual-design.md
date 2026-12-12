@@ -252,6 +252,32 @@ Yasmin).
 - Pessoa que deve: total, "vence este mês", "Recebi de volta", compras emprestadas e
   devoluções.
 
+### Temas de cor (Lucas, 2026-12-12)
+
+O app tem **7 temas**, com **Coral como padrão**. Cada pessoa escolhe o seu em **Ajustes →
+Aparência** (prévia das ondas de cada tema; trocar anima as ondas para as cores novas). A
+escolha é **por pessoa** e fica salva na planilha (acompanha a pessoa em qualquer
+aparelho); o tema da Yasmin não muda o do Lucas. *(por pessoa: decisão do Claudio)*
+
+| Tema | Onda 1 (topo) | Onda 2 | Onda 3 | Onda 4 | Botão / texto forte |
+|---|---|---|---|---|---|
+| **Coral (padrão)** | `#E5604D` | `#EE8463` | `#F6B394` | `#FCE3DA` | `#2E3A59` |
+| Petróleo | `#0F4C5C` | `#2A7F8F` | `#7FB3BB` | `#D3E6E8` | `#0F4C5C` |
+| Verde floresta | `#2F5D3A` | `#5E8C5A` | `#9BBE92` | `#DCE8D6` | `#2F5D3A` |
+| Ameixa | `#4B2E5C` | `#8A5A9E` | `#C3A3D1` | `#ECE0F1` | `#4B2E5C` |
+| Grafite com lima | `#2B2D33` | `#4A4E58` | `#A9ADB6` | `#E3E4E7` | `#2B2D33` |
+| Índigo | `#2B2F7A` | `#4E55C2` | `#A7ACE6` | `#DFE1F6` | `#2B2F7A` |
+| Verde-água | `#2F8E82` | `#5BAFA3` | `#9FD3CB` | `#CFE8E4` | `#2F8E82` |
+
+- Fundo das telas segue o tom claro de cada tema (como nas prévias aprovadas: Coral
+  `#FBF7F5`; os demais, o off-white da própria prévia).
+- **Cores de situação continuam fixas** (vencida `#A63446`, paga `#3B8C6E`) em todos os
+  temas. Nos temas verdes, "paga" vem sempre com o ✓ e o texto "paga", para não depender
+  só da cor.
+- Implementação: as cores da marca viram variáveis CSS por tema (`data-tema` na raiz);
+  as ondas, o "+", botões e seletores leem essas variáveis — nada de hex fixo em
+  componente.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).
