@@ -7,6 +7,8 @@ import type {
   Empresa,
   Entrada,
   Pagamento,
+  MovimentoDivida,
+  Pessoa,
   Recebimento,
 } from '@/shared/domain/contas/types'
 
@@ -115,6 +117,15 @@ export function umaEntrada(mudancas: Partial<Entrada> = {}): Entrada {
   }
 }
 
+export function umaPessoa(mudancas: Partial<Pessoa> = {}): Pessoa {
+  return {
+    id: 'pessoa-1',
+    ...registro,
+    nome: 'Mãe',
+    ...mudancas,
+  }
+}
+
 export function umAjusteFatura(mudancas: Partial<AjusteFatura> = {}): AjusteFatura {
   return {
     id: 'ajuste-1',
@@ -147,6 +158,21 @@ export function umPagamentoDeFatura(mudancas: Partial<Pagamento> = {}): Pagament
     valor: 0,
     data: '2026-12-05',
     quem: 'lucas@x.com',
+    ...mudancas,
+  }
+}
+
+export function umMovimentoDivida(mudancas: Partial<MovimentoDivida> = {}): MovimentoDivida {
+  return {
+    id: 'movimento-1',
+    ...registro,
+    pessoaId: 'pessoa-1',
+    sentido: 'devem',
+    tipo: 'emprestimo',
+    valor: 10000,
+    data: '2026-12-05',
+    descricao: 'Dinheiro emprestado',
+    credor: 'lucas@x.com',
     ...mudancas,
   }
 }
