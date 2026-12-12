@@ -467,7 +467,8 @@ describe('saldoAcumulado', () => {
       { mes: '2026-07', saldoMes: 0 },
       { mes: '2026-08', saldoMes: 0 },
       { mes: '2026-09', saldoMes: 0 },
-      { mes: '2026-10', saldoMes: 99999 },
+      // antes de config.dataInicio: não conta no caixa
+      { mes: '2026-10', saldoMes: 0 },
       { mes: '2026-11', saldoMes: 100000 },
       { mes: '2026-12', saldoMes: -30000 },
     ])
@@ -543,6 +544,321 @@ describe('resumoDoMes — atenção', () => {
     expect(junto.atencao).toEqual([
       { tipo: 'conta-vencida', id: 'conta-v:1', valor: 24100, desde: '2026-12-11' },
       { tipo: 'fatura-vencida', id: 'cartao-1:2026-12', valor: 8000, desde: '2026-12-10' },
+    ])
+  })
+})
+
+function somarVisoes(valores: number[]): number {
+  return valores.reduce((a, b) => a + b, 0)
+}
+
+describe('resumoDoMes — visões por pessoa somam o casal', () => {
+  const VISOES = [LUCAS, YASMIN, 'junto']
+
+  it('empréstimo entre o casal é gasto de quem pegou emprestado, na competência e no caixa', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao({ id: 'cartao-y', dono: YASMIN })],
+      contas: [
+        umaConta({
+          id: 'c-emp',
+          valorTotal: 20000,
+          dono: YASMIN,
+          emprestadoPara: LUCAS,
+          data: '2026-11-20',
+          cartaoId: 'cartao-y',
+        }),
+        umaConta({ id: 'c-junto', valorTotal: 5000, data: '2026-11-20', cartaoId: 'cartao-y' }),
+        umaConta({
+          id: 'c-lucas',
+          valorTotal: 3000,
+          dono: LUCAS,
+          data: '2026-11-20',
+          cartaoId: 'cartao-y',
+        }),
+      ],
+      pagamentos: [
+        umPagamentoDeFatura({
+          alvo: { tipo: 'fatura', cartaoId: 'cartao-y', mes: '2026-12' },
+          valor: 28000,
+          data: '2026-12-10',
+        }),
+      ],
+    })
+
+    const casal = resumoDoMes(dados, '2026-12', 'casal', '2026-12-12')
+    expect(casal.quemGastou).toEqual({ [LUCAS]: 23000, junto: 5000 })
+    expect(casal.saiu).toBe(28000)
+    expect(resumoDoMes(dados, '2026-12', LUCAS, '2026-12-12').saiu).toBe(23000)
+    expect(resumoDoMes(dados, '2026-12', YASMIN, '2026-12-12').saiu).toBe(0)
+    expect(resumoDoMes(dados, '2026-12', 'junto', '2026-12-12').saiu).toBe(5000)
+  })
+
+  it('empréstimo para alguém de fora sai do caixa de quem emprestou e a devolução volta para ela', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa()],
+      categorias: [categoriaEmprestado],
+      cartoes: [umCartao({ id: 'cartao-y', dono: YASMIN })],
+      contas: [
+        umaConta({
+          id: 'c-mae',
+          valorTotal: 30000,
+          dono: YASMIN,
+          emprestadoPara: 'pessoa-1',
+          categoriaId: 'cat-emprestado',
+          data: '2026-12-11',
+          cartaoId: 'cartao-y',
+        }),
+      ],
+      pagamentos: [
+        umPagamentoDeFatura({
+          alvo: { tipo: 'fatura', cartaoId: 'cartao-y', mes: '2027-01' },
+          valor: 30000,
+          data: '2027-01-10',
+        }),
+      ],
+      movimentosDivida: [
+        umMovimentoDivida({
+          id: 'devolucao',
+          sentido: 'devem',
+          tipo: 'abatimento',
+          valor: 30000,
+          data: '2027-02-05',
+          credor: YASMIN,
+        }),
+      ],
+    })
+
+    const janeiro = resumoDoMes(dados, '2027-01', YASMIN, '2027-02-10')
+    expect(janeiro.saiu).toBe(30000)
+    expect(janeiro.quemGastou).toEqual({})
+    expect(janeiro.porCategoria).toEqual([])
+    expect(resumoDoMes(dados, '2027-01', LUCAS, '2027-02-10').saiu).toBe(0)
+    expect(resumoDoMes(dados, '2027-02', YASMIN, '2027-02-10').entrou).toBe(30000)
+  })
+
+  it('fatura paga antes de um lançamento: as partes são cortadas para somar o valor pago', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({
+          id: 'c-l',
+          valorTotal: 6000,
+          dono: LUCAS,
+          data: '2026-11-20',
+          cartaoId: 'cartao-1',
+        }),
+        umaConta({ id: 'c-j', valorTotal: 4000, data: '2026-11-20', cartaoId: 'cartao-1' }),
+        // lançada depois do pagamento
+        umaConta({
+          id: 'c-y',
+          valorTotal: 5000,
+          dono: YASMIN,
+          data: '2026-11-21',
+          cartaoId: 'cartao-1',
+        }),
+      ],
+      pagamentos: [
+        umPagamentoDeFatura({
+          alvo: { tipo: 'fatura', cartaoId: 'cartao-1', mes: '2026-12' },
+          valor: 10000,
+          data: '2026-12-10',
+        }),
+      ],
+    })
+
+    const saiu = (visao: string) => resumoDoMes(dados, '2026-12', visao, '2026-12-12').saiu
+    expect(saiu('casal')).toBe(10000)
+    expect(saiu(LUCAS)).toBe(4000)
+    expect(saiu('junto')).toBe(2667)
+    expect(saiu(YASMIN)).toBe(3333)
+  })
+
+  it('as três visões somam o casal', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa()],
+      categorias: [categoriaEmprestado],
+      cartoes: [umCartao({ id: 'cartao-y', dono: YASMIN })],
+      contas: [
+        // fatura de dezembro do cartão da Yasmin
+        umaConta({
+          id: 'c1',
+          valorTotal: 20000,
+          dono: YASMIN,
+          emprestadoPara: LUCAS,
+          data: '2026-11-20',
+          cartaoId: 'cartao-y',
+        }),
+        umaConta({ id: 'c2', valorTotal: 5000, data: '2026-11-20', cartaoId: 'cartao-y' }),
+        umaConta({
+          id: 'c3',
+          valorTotal: 3000,
+          dono: LUCAS,
+          data: '2026-11-20',
+          cartaoId: 'cartao-y',
+        }),
+        umaConta({
+          id: 'c4',
+          valorTotal: 4000,
+          dono: YASMIN,
+          emprestadoPara: 'pessoa-1',
+          categoriaId: 'cat-emprestado',
+          data: '2026-11-20',
+          cartaoId: 'cartao-y',
+        }),
+        // fora do cartão
+        umaConta({
+          id: 'n1',
+          valorTotal: 10000,
+          dono: YASMIN,
+          emprestadoPara: LUCAS,
+          data: '2026-12-05',
+        }),
+        umaConta({
+          id: 'n2',
+          valorTotal: 6000,
+          dono: LUCAS,
+          emprestadoPara: 'pessoa-1',
+          categoriaId: 'cat-emprestado',
+          data: '2026-12-06',
+        }),
+        umaConta({ id: 'n3', valorTotal: 8000, data: '2026-12-08' }),
+        umaConta({ id: 'n4', valorTotal: 5000, dono: YASMIN, data: '2026-12-09' }),
+      ],
+      ajustesFatura: [
+        // ajuste "Outros": 2000 a mais, do dono do cartão
+        umAjusteFatura({ cartaoId: 'cartao-y', mes: '2026-12', valorBanco: 34000, tipo: 'outros' }),
+      ],
+      pagamentos: [
+        // 500 de juros sobre o total de 34000
+        umPagamentoDeFatura({
+          id: 'pf',
+          alvo: { tipo: 'fatura', cartaoId: 'cartao-y', mes: '2026-12' },
+          valor: 34500,
+          data: '2026-12-10',
+        }),
+        umPagamento({
+          id: 'p1',
+          alvo: { tipo: 'parcela', contaId: 'n1', indice: 1 },
+          valor: 10000,
+          data: '2026-12-05',
+        }),
+        umPagamento({
+          id: 'p2',
+          alvo: { tipo: 'parcela', contaId: 'n2', indice: 1 },
+          valor: 6000,
+          data: '2026-12-06',
+        }),
+        umPagamento({
+          id: 'p3',
+          alvo: { tipo: 'parcela', contaId: 'n3', indice: 1 },
+          valor: 8300,
+          data: '2026-12-08',
+        }),
+        umPagamento({
+          id: 'p4',
+          alvo: { tipo: 'parcela', contaId: 'n4', indice: 1 },
+          valor: 0,
+          data: '2026-12-09',
+          viaCartaoContaId: 'gerada',
+          jurosMarcados: 200,
+        }),
+      ],
+      entradas: [
+        umaEntrada({ id: 'el', valor: 100000, dono: LUCAS }),
+        umaEntrada({ id: 'ey', valor: 80000, dono: YASMIN }),
+        umaEntrada({ id: 'ej', valor: 10000, dono: 'junto' }),
+      ],
+      movimentosDivida: [
+        umMovimentoDivida({
+          id: 'dev',
+          sentido: 'devem',
+          tipo: 'abatimento',
+          valor: 2000,
+          data: '2026-12-15',
+          credor: YASMIN,
+        }),
+        umMovimentoDivida({
+          id: 'aba',
+          sentido: 'devemos',
+          tipo: 'abatimento',
+          valor: 1500,
+          data: '2026-12-16',
+          credor: LUCAS,
+        }),
+      ],
+    })
+
+    const r = (visao: string) => resumoDoMes(dados, '2026-12', visao, '2026-12-20')
+    const casal = r('casal')
+    const visoes = VISOES.map(r)
+
+    expect(casal.saiu).toBe(60300)
+    expect(casal.entrou).toBe(192000)
+    expect(casal.juros.mes).toBe(1000)
+    expect(visoes.map((v) => v.saiu)).toEqual([40500, 6500, 13300])
+    expect(visoes.map((v) => v.entrou)).toEqual([100000, 82000, 10000])
+    expect(visoes.map((v) => v.juros.mes)).toEqual([0, 700, 300])
+    expect(somarVisoes(visoes.map((v) => v.saiu))).toBe(casal.saiu)
+    expect(somarVisoes(visoes.map((v) => v.entrou))).toBe(casal.entrou)
+    expect(somarVisoes(visoes.map((v) => v.juros.mes))).toBe(casal.juros.mes)
+    expect(casal.quemGastou).toEqual({ [LUCAS]: 34500, [YASMIN]: 2000, junto: 13000 })
+  })
+
+  it('fatura fechada a vencer aparece em atenção', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({ id: 'compra', valorTotal: 8000, data: '2026-12-01', cartaoId: 'cartao-1' }),
+      ],
+    })
+
+    expect(resumoDoMes(dados, '2026-12', 'casal', '2026-12-05').atencao).toEqual([
+      { tipo: 'fatura-a-vencer', id: 'cartao-1:2026-12', valor: 8000, desde: '2026-12-10' },
+    ])
+    expect(resumoDoMes(dados, '2026-12', 'junto', '2026-12-05').atencao).toHaveLength(1)
+    expect(resumoDoMes(dados, '2026-12', LUCAS, '2026-12-05').atencao).toEqual([])
+    // ainda aberta (antes do fechamento)
+    expect(resumoDoMes(dados, '2026-12', 'casal', '2026-12-02').atencao).toEqual([])
+  })
+
+  it('caixa só conta movimentos a partir de config.dataInicio', () => {
+    const dados = dadosVazios({
+      config: { saldoInicial: 100000, dataInicio: '2026-12-10' },
+      entradas: [
+        umaEntrada({ id: 'antes', valor: 50000, data: '2026-12-03' }),
+        umaEntrada({ id: 'depois', valor: 20000, data: '2026-12-15' }),
+      ],
+    })
+
+    const resumo = resumoDoMes(dados, '2026-12', 'casal', '2026-12-20')
+    expect(resumo.entrou).toBe(20000)
+    expect(resumo.saldoAcumulado).toBe(120000)
+    expect(saldoAcumulado(dados, '2026-12')).toBe(120000)
+  })
+
+  it('abatimento de dívida é gasto na categoria Dívidas de quem deve', () => {
+    const abatimento = umMovimentoDivida({
+      id: 'aba',
+      sentido: 'devemos',
+      tipo: 'abatimento',
+      valor: 10000,
+      data: '2026-12-10',
+      credor: LUCAS,
+    })
+    const comCategoria = dadosVazios({
+      pessoas: [umaPessoa()],
+      categorias: [umaCategoria({ id: 'cat-dividas', nome: 'Dívidas', fixa: 'dividas' })],
+      movimentosDivida: [abatimento],
+    })
+
+    const resumo = resumoDoMes(comCategoria, '2026-12', 'casal', '2026-12-12')
+    expect(resumo.quemGastou).toEqual({ [LUCAS]: 10000 })
+    expect(resumo.porCategoria).toEqual([{ categoriaId: 'cat-dividas', valor: 10000 }])
+    expect(resumoDoMes(comCategoria, '2026-12', YASMIN, '2026-12-12').quemGastou).toEqual({})
+
+    const semCategoria = dadosVazios({ pessoas: [umaPessoa()], movimentosDivida: [abatimento] })
+    expect(resumoDoMes(semCategoria, '2026-12', 'casal', '2026-12-12').porCategoria).toEqual([
+      { categoriaId: 'dividas', valor: 10000 },
     ])
   })
 })
