@@ -136,6 +136,59 @@ describe('faturaDoMes — ajuste', () => {
     expect(fatura.ajuste).toEqual({ tipo: 'juros', valor: 50000 })
     expect(fatura.juros).toBe(50000)
   })
+
+  it('ajuste apagado deixa a fatura só com o lançado', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({
+          id: 'compra-1',
+          cartaoId: 'cartao-1',
+          valorTotal: 500000,
+          data: '2026-12-01',
+        }),
+      ],
+      ajustesFatura: [
+        umAjusteFatura({ valorBanco: 900000, tipo: 'outros', apagadoEm: '2026-12-06' }),
+      ],
+    })
+    const fatura = faturaDoMes(dados, 'cartao-1', '2026-12', '2026-12-01')
+    expect(fatura.ajuste).toBeUndefined()
+    expect(fatura.total).toBe(500000)
+    expect(fatura.itens.some((i) => i.tipoItem === 'ajuste')).toBe(false)
+  })
+
+  it('apagar o ajuste mais novo volta para o anterior', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({
+          id: 'compra-1',
+          cartaoId: 'cartao-1',
+          valorTotal: 500000,
+          data: '2026-12-01',
+        }),
+      ],
+      ajustesFatura: [
+        umAjusteFatura({
+          id: 'ajuste-antigo',
+          valorBanco: 550000,
+          tipo: 'outros',
+          criadoEm: '2026-12-02',
+        }),
+        umAjusteFatura({
+          id: 'ajuste-novo',
+          valorBanco: 900000,
+          tipo: 'outros',
+          criadoEm: '2026-12-06',
+          apagadoEm: '2026-12-07',
+        }),
+      ],
+    })
+    const fatura = faturaDoMes(dados, 'cartao-1', '2026-12', '2026-12-01')
+    expect(fatura.ajuste).toEqual({ tipo: 'outros', valor: 50000 })
+    expect(fatura.total).toBe(550000)
+  })
 })
 
 describe('faturaDoMes — pagamento e estorno', () => {

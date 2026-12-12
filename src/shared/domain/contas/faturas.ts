@@ -56,11 +56,10 @@ function cartaoAtivo(dados: DadosContas, cartaoId: string): Cartao {
   return cartao
 }
 
-// Ajuste mais recente (por `criadoEm`) do cartão/mês. `apagadoEm` não é
-// considerado: o mais novo vence mesmo que tenha sido apagado.
+// Ajuste mais recente (por `criadoEm`) do cartão/mês, entre os não apagados.
 function ajusteDoMes(dados: DadosContas, cartaoId: string, mes: Mes): AjusteFatura | undefined {
   return dados.ajustesFatura
-    .filter((a) => a.cartaoId === cartaoId && a.mes === mes)
+    .filter((a) => ativo(a) && a.cartaoId === cartaoId && a.mes === mes)
     .reduce<AjusteFatura | undefined>(
       (maisNovo, a) => (maisNovo && maisNovo.criadoEm > a.criadoEm ? maisNovo : a),
       undefined,
