@@ -4,6 +4,8 @@ import type {
   Conta,
   DadosContas,
   Empresa,
+  Entrada,
+  Pagamento,
   Recebimento,
 } from '@/shared/domain/contas/types'
 
@@ -95,6 +97,31 @@ export function umRecebimento(mudancas: Partial<Recebimento> = {}): Recebimento 
     dono: 'lucas@x.com',
     categoriaId: 'cat-salario',
     desdeMes: '2026-12',
+    ...mudancas,
+  }
+}
+
+export function umaEntrada(mudancas: Partial<Entrada> = {}): Entrada {
+  return {
+    id: 'entrada-1',
+    ...registro,
+    descricao: 'Nota cliente',
+    valor: 100000,
+    data: '2026-12-10',
+    dono: 'lucas@x.com',
+    categoriaId: 'cat-vendas',
+    ...mudancas,
+  }
+}
+
+export function umPagamento(mudancas: Partial<Pagamento> = {}): Pagamento {
+  return {
+    id: 'pag-1',
+    ...registro,
+    alvo: { tipo: 'parcela', contaId: 'conta-1', indice: 1 },
+    valor: 10000,
+    data: '2026-12-11',
+    quem: 'lucas@x.com',
     ...mudancas,
   }
 }
