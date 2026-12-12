@@ -70,6 +70,7 @@ export type Conta = Registro & {
   origemId?: string
   empresaId?: string
   ehAjuste?: 'outros' | 'juros'
+  dia?: number
 }
 
 export type ExcecaoParcela = Registro & {
@@ -125,6 +126,7 @@ export type Recebimento = Registro & {
   /** Pausas: meses `desde` ≤ m < `ate` (sem `ate` = ainda pausado). */
   pausas?: { desde: Mes; ate?: Mes }[]
   encerradoDesde?: Mes
+  pausas?: { desde: Mes; ate?: Mes }[]
 }
 
 export type MovimentoDivida = Registro & {
@@ -156,6 +158,7 @@ export type Empresa = Registro & {
   /** Mudanças de valor do DAS a partir de um mês (vale a última com `desdeMes` ≤ mês). */
   historicoDas?: { desdeMes: Mes; valor: Centavos }[]
   limiteAnual?: Centavos
+  historicoDas?: { desdeMes: Mes; valor: Centavos }[]
 }
 
 export type EntregaDasn = Registro & {

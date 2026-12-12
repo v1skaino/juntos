@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { migrarParaV2 } from '@/shared/service/contas/migracao'
 import { configureGoogleApi } from '@/shared/service/instance'
 import { driveService } from '@/shared/service/drive/service'
+
+vi.mock('@/shared/service/contas/migracao', () => ({
+  migrarParaV2: vi.fn(),
+}))
 
 function makeResponse(body: unknown, status = 200): Response {
   return {
@@ -14,6 +19,7 @@ describe('driveService', () => {
   beforeEach(() => {
     configureGoogleApi({ getAccessToken: () => 'tok', onUnauthorized: () => undefined })
     vi.stubGlobal('fetch', vi.fn())
+    vi.mocked(migrarParaV2).mockReset().mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -63,15 +69,15 @@ describe('driveService', () => {
     expect(result).toEqual(file)
   })
 
-  it('createAppSpreadsheet cria o arquivo marcado e renomeia a primeira aba', async () => {
+  it('createAppSpreadsheet cria o arquivo só com a marca `app`, renomeia a primeira aba, garante a estrutura v2 e só então marca schemaVersion 2', async () => {
     const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
     vi.mocked(fetch)
       .mockResolvedValueOnce(makeResponse(file))
       .mockResolvedValueOnce(makeResponse({}))
 
-    const result = await driveService.createAppSpreadsheet()
+    const result = await driveService.createAppSpreadsheet('2026-12-12', 'lucas@x.com')
 
-    expect(result).toEqual(file)
+    expect(result).toEqual({ ...file, appProperties: { schemaVersion: '2' } })
     expect(fetch).toHaveBeenCalledTimes(2)
 
     const [createUrl, createInit] = vi.mocked(fetch).mock.calls[0]
@@ -82,7 +88,7 @@ describe('driveService', () => {
     expect(JSON.parse(createInit?.body as string)).toEqual({
       mimeType: 'application/vnd.google-apps.spreadsheet',
       name: 'Junto$',
-      appProperties: { app: 'junto', schemaVersion: '2' },
+      appProperties: { app: 'junto' },
     })
 
     const [renameUrl, renameInit] = vi.mocked(fetch).mock.calls[1]
@@ -98,6 +104,20 @@ describe('driveService', () => {
         },
       ],
     })
+
+    expect(migrarParaV2).toHaveBeenCalledWith('1', '2026-12-12', 'lucas@x.com')
+  })
+
+  it('se a migração da estrutura v2 falhar, rejeita e não finge schemaVersion 2', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(makeResponse(file))
+      .mockResolvedValueOnce(makeResponse({}))
+    vi.mocked(migrarParaV2).mockRejectedValueOnce(new Error('falha ao migrar'))
+
+    await expect(driveService.createAppSpreadsheet('2026-12-12', 'lucas@x.com')).rejects.toThrow(
+      'falha ao migrar',
+    )
   })
 
   it('falha ao renomear a aba apaga a planilha recém-criada e repassa o erro', async () => {
@@ -108,7 +128,9 @@ describe('driveService', () => {
       .mockRejectedValueOnce(new Error('rede'))
       .mockResolvedValueOnce(makeResponse(undefined, 204))
 
-    await expect(driveService.createAppSpreadsheet()).rejects.toMatchObject({
+    await expect(
+      driveService.createAppSpreadsheet('2026-12-12', 'lucas@x.com'),
+    ).rejects.toMatchObject({
       message: 'Não foi possível renomear a aba da planilha',
     })
 
@@ -128,7 +150,9 @@ describe('driveService', () => {
       .mockRejectedValueOnce(new Error('rede'))
       .mockRejectedValueOnce(new Error('rede também na exclusão'))
 
-    await expect(driveService.createAppSpreadsheet()).rejects.toMatchObject({
+    await expect(
+      driveService.createAppSpreadsheet('2026-12-12', 'lucas@x.com'),
+    ).rejects.toMatchObject({
       message: 'Não foi possível renomear a aba da planilha',
     })
 

@@ -1,5 +1,7 @@
 import { APP_MARK, SPREADSHEET_NAME, TEST_SHEET } from '@/shared/config/google/app-file'
 import type { AppFile } from '@/shared/config/google/app-file'
+import type { Data } from '@/shared/domain/contas/types'
+import { migrarParaV2 } from '@/shared/service/contas/migracao'
 import { sheetsService } from '@/shared/service/sheets/service'
 import { googleFetch } from '@/shared/service/instance'
 
@@ -67,7 +69,7 @@ export const driveService = {
     )
   },
 
-  async createAppSpreadsheet(): Promise<AppFile> {
+  async createAppSpreadsheet(hoje: Data, criadoPor: string): Promise<AppFile> {
     const file = await googleFetch<AppFile>(
       DRIVE_FILES_URL,
       'Não foi possível criar a planilha do Junto$',
@@ -77,7 +79,11 @@ export const driveService = {
         body: {
           mimeType: 'application/vnd.google-apps.spreadsheet',
           name: SPREADSHEET_NAME,
-          appProperties: APP_MARK,
+          // Marca só `app` na criação: `schemaVersion` só é escrito (por
+          // `migrarParaV2`, abaixo) depois que a estrutura v2 (abas,
+          // cabeçalhos, config e categorias) existir de verdade — nunca
+          // antes, para não ter uma planilha marcada "2" sem a estrutura.
+          appProperties: { app: APP_MARK.app },
         },
       },
     )
@@ -106,7 +112,12 @@ export const driveService = {
       throw err
     }
 
-    return file
+    await migrarParaV2(file.id, hoje, criadoPor)
+
+    return {
+      ...file,
+      appProperties: { ...file.appProperties, schemaVersion: APP_MARK.schemaVersion },
+    }
   },
 
   async shareWith(fileId: string, email: string): Promise<void> {

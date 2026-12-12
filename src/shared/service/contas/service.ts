@@ -1,6 +1,8 @@
 import type { Config, DadosContas } from '@/shared/domain/contas/types'
 import { ABAS, CHAVES_ABAS } from '@/shared/service/contas/abas'
-import { linhaParaObjeto, objetoParaLinha } from '@/shared/service/contas/linhas'
+import { garantirCabecalho, lerTabela } from '@/shared/service/contas/cabecalho'
+import { linhaParaObjeto, objetoParaLinha, valorParaCelula } from '@/shared/service/contas/linhas'
+import { colunaLetra, rangeDe } from '@/shared/service/contas/range'
 import { googleFetch } from '@/shared/service/instance'
 
 const SHEETS_BASE_URL = 'https://sheets.googleapis.com/v4/spreadsheets'
@@ -8,37 +10,16 @@ const SHEETS_BASE_URL = 'https://sheets.googleapis.com/v4/spreadsheets'
 const CONFIG_PADRAO: Config = { saldoInicial: 0, dataInicio: '' }
 
 type ValueRange = { values?: unknown[][] }
-
 type BatchGetResponse = { valueRanges?: ValueRange[] }
 
-type ValuesResponse = { values?: unknown[][] }
-
-// Letra de coluna do Sheets (A, B, ..., Z, AA, AB, ...) a partir de um
-// índice 0-based.
-function colunaLetra(indiceBase0: number): string {
-  let n = indiceBase0 + 1
-  let letra = ''
-  while (n > 0) {
-    const resto = (n - 1) % 26
-    letra = String.fromCharCode(65 + resto) + letra
-    n = Math.floor((n - 1) / 26)
-  }
-  return letra
-}
-
-async function lerAba(planilhaId: string, nome: string): Promise<unknown[][]> {
-  const resposta = await googleFetch<ValuesResponse>(
-    `${SHEETS_BASE_URL}/${planilhaId}/values/${encodeURIComponent(nome)}`,
-    `Não foi possível ler a aba "${nome}" da planilha`,
-    { query: { valueRenderOption: 'UNFORMATTED_VALUE' } },
-  )
-  return resposta.values ?? []
-}
-
+// Lê todas as abas numa só chamada (`values:batchGet`) e monta `DadosContas`
+// mapeando cada aba pelo seu próprio cabeçalho real (1ª linha devolvida),
+// nunca pela posição declarada em `ABAS`. Linhas sem `id` são ignoradas
+// (célula vazia nunca vira registro).
 async function lerTudo(planilhaId: string): Promise<DadosContas> {
-  const query = CHAVES_ABAS.map((chave) => `ranges=${encodeURIComponent(ABAS[chave].nome)}`).join(
-    '&',
-  )
+  const query = CHAVES_ABAS.map(
+    (chave) => `ranges=${encodeURIComponent(rangeDe(ABAS[chave].nome))}`,
+  ).join('&')
   const url = `${SHEETS_BASE_URL}/${planilhaId}/values:batchGet?${query}&majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE`
 
   const resposta = await googleFetch<BatchGetResponse>(
@@ -51,31 +32,41 @@ async function lerTudo(planilhaId: string): Promise<DadosContas> {
 
   CHAVES_ABAS.forEach((chave, indice) => {
     const definicao = ABAS[chave]
-    const linhas = valueRanges[indice]?.values ?? []
-    const objetos = linhas.slice(1).map((linha) => linhaParaObjeto(definicao.colunas, linha))
+    const linhasBrutas = valueRanges[indice]?.values ?? []
+    const [header, ...linhasDados] = linhasBrutas
+    const nomesHeader = (header ?? []).map((celula) => String(celula))
+    const objetos = linhasDados.map((linha) =>
+      linhaParaObjeto<Record<string, unknown>>(nomesHeader, definicao.colunas, linha),
+    )
 
     if (chave === 'config') {
-      dados.config = (objetos[0] as Config | undefined) ?? CONFIG_PADRAO
+      dados.config = (objetos[0] as unknown as Config | undefined) ?? CONFIG_PADRAO
     } else {
-      dados[chave] = objetos
+      dados[chave] = objetos.filter(
+        (objeto) => typeof objeto.id === 'string' && objeto.id.length > 0,
+      )
     }
   })
 
   return dados as unknown as DadosContas
 }
 
+// Garante o cabeçalho (acrescenta colunas que faltam, se for o caso) e
+// acrescenta as linhas com `values:append` — nunca sobrescreve: duas
+// chamadas seguidas só acrescentam linhas novas.
 async function inserir<K extends keyof DadosContas>(
   planilhaId: string,
   aba: K,
   itens: object[],
 ): Promise<void> {
   const definicao = ABAS[aba]
+  const header = await garantirCabecalho(planilhaId, aba)
   const linhas = itens.map((item) =>
-    objetoParaLinha(definicao.colunas, item as Record<string, unknown>),
+    objetoParaLinha(header, definicao.colunas, item as Record<string, unknown>),
   )
 
   await googleFetch<void>(
-    `${SHEETS_BASE_URL}/${planilhaId}/values/${encodeURIComponent(definicao.nome)}:append`,
+    `${SHEETS_BASE_URL}/${planilhaId}/values/${encodeURIComponent(rangeDe(definicao.nome))}:append`,
     `Não foi possível adicionar dados na aba "${definicao.nome}"`,
     {
       method: 'POST',
@@ -85,6 +76,14 @@ async function inserir<K extends keyof DadosContas>(
   )
 }
 
+// Acha a linha pelo `id` (coluna mapeada pelo cabeçalho real) e grava só as
+// células dos campos informados (`values:batchUpdate` com um range por
+// célula) — nunca a linha inteira, para duas edições concorrentes em
+// colunas diferentes não se atropelarem. Um campo presente em `campos` com
+// valor `undefined` limpa a célula (grava vazio); campos ausentes de
+// `campos` não são tocados. Se o cabeçalho não tiver alguma das colunas
+// necessárias (versão mais nova do código rodando numa planilha mais
+// antiga), acrescenta a coluna antes de gravar.
 async function atualizar<K extends keyof DadosContas>(
   planilhaId: string,
   aba: K,
@@ -92,29 +91,48 @@ async function atualizar<K extends keyof DadosContas>(
   campos: Record<string, unknown>,
 ): Promise<void> {
   const definicao = ABAS[aba]
-  const linhas = await lerAba(planilhaId, definicao.nome)
+  const { header: headerLido, linhas } = await lerTabela(planilhaId, definicao.nome)
+  let header = headerLido
 
-  const indiceLinha = linhas.findIndex((linha, indice) => indice > 0 && String(linha[0]) === id)
+  const camposChaves = Object.keys(campos)
+  const colunasFaltando = camposChaves.filter((nome) => !header.includes(nome))
+  if (colunasFaltando.length > 0) {
+    header = await garantirCabecalho(planilhaId, aba)
+  }
+
+  const idIndex = header.indexOf('id')
+  const indiceLinha = linhas.findIndex((linha) => idIndex !== -1 && String(linha[idIndex]) === id)
 
   if (indiceLinha === -1) {
     throw new Error(`Não foi possível atualizar: o id "${id}" não existe em "${definicao.nome}"`)
   }
 
-  const objetoAtual = linhaParaObjeto(definicao.colunas, linhas[indiceLinha])
+  const objetoAtual = linhaParaObjeto<Record<string, unknown>>(
+    header,
+    definicao.colunas,
+    linhas[indiceLinha],
+  )
   const objetoNovo = { ...objetoAtual, ...campos }
-  const novaLinha = objetoParaLinha(definicao.colunas, objetoNovo)
+  const tipos = new Map(definicao.colunas.map((coluna) => [coluna.nome, coluna.tipo]))
+  const numeroLinha = indiceLinha + 2 // +1 cabeçalho, +1 (1-based)
 
-  const numeroLinha = indiceLinha + 1
-  const ultimaColuna = colunaLetra(definicao.colunas.length - 1)
-  const range = `${definicao.nome}!A${numeroLinha}:${ultimaColuna}${numeroLinha}`
+  const data = camposChaves.map((nomeColuna) => {
+    const colIndex = header.indexOf(nomeColuna)
+    if (colIndex === -1) {
+      throw new Error(`Coluna "${nomeColuna}" não existe em "${definicao.nome}"`)
+    }
+    const tipo = tipos.get(nomeColuna) ?? 'texto'
+    const celula = valorParaCelula(objetoNovo[nomeColuna], tipo, nomeColuna)
+    const range = rangeDe(definicao.nome, `${colunaLetra(colIndex)}${numeroLinha}`)
+    return { range, values: [[celula]] }
+  })
 
   await googleFetch<void>(
-    `${SHEETS_BASE_URL}/${planilhaId}/values/${encodeURIComponent(range)}`,
+    `${SHEETS_BASE_URL}/${planilhaId}/values:batchUpdate`,
     `Não foi possível atualizar o registro em "${definicao.nome}"`,
     {
-      method: 'PUT',
-      query: { valueInputOption: 'RAW' },
-      body: { values: [novaLinha] },
+      method: 'POST',
+      body: { valueInputOption: 'RAW', data },
     },
   )
 }

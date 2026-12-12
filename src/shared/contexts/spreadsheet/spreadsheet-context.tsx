@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { APP_MARK } from '@/shared/config/google/app-file'
 import type { AppFile } from '@/shared/config/google/app-file'
 import { SessionStatus } from '@/shared/contexts/session/types'
 import { useSession } from '@/shared/hooks/use-session'
 import { migrarParaV2 } from '@/shared/service/contas/migracao'
 import { driveService } from '@/shared/service/drive/service'
+import { hojeLocal } from '@/shared/utils/hoje-local'
 import { resolveActiveSpreadsheet } from '@/shared/utils/resolve-active-spreadsheet'
 import { safeStorage } from '@/shared/utils/safe-storage'
 import { SpreadsheetContext } from './context'
@@ -40,6 +42,25 @@ function readRememberedSpreadsheetId(): string | null {
   }
 }
 
+// Garante a estrutura v2 (abas, cabeçalhos, config, categorias) antes de a
+// planilha ser considerada ativa. `migrarParaV2` só grava `schemaVersion`
+// '2' no Drive depois de garantir tudo (ver `migracao.ts` e
+// `driveService.createAppSpreadsheet`), então essa marca é um sinal
+// confiável de "estrutura completa, nada a fazer" — evita rodar a
+// garantia/migração de novo em toda seleção da mesma planilha já pronta.
+async function garantirPlanilhaAtiva(file: AppFile, criadoPor: string): Promise<AppFile> {
+  if (file.appProperties?.schemaVersion === APP_MARK.schemaVersion) {
+    return file
+  }
+
+  await migrarParaV2(file.id, hojeLocal(), criadoPor)
+
+  return {
+    ...file,
+    appProperties: { ...file.appProperties, schemaVersion: APP_MARK.schemaVersion },
+  }
+}
+
 function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
   const { status: sessionStatus, user } = useSession()
 
@@ -47,6 +68,13 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
   const [active, setActive] = useState<AppFile | null>(null)
   const [candidates, setCandidates] = useState<AppFile[]>([])
   const [error, setError] = useState<string | null>(null)
+
+  // Lido de dentro dos callbacks via ref (não como dependência direta) para
+  // eles não precisarem ser recriados a cada render quando o e-mail muda.
+  const criadoPorRef = useRef(user?.email ?? 'junto')
+  useEffect(() => {
+    criadoPorRef.current = user?.email ?? 'junto'
+  }, [user])
 
   // Enquanto `false`, ainda não houve nenhuma resolução (nem sucesso nem
   // erro): uma recarga mostra `loading` porque não há nada para mostrar
@@ -96,7 +124,15 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
         setActive(null)
         setCandidates([])
       } else if (resolution.kind === 'single') {
-        setActive(resolution.file)
+        // A planilha só é considerada ativa — e o provider só reporta
+        // `ready` — depois de garantir a estrutura v2: nenhum dado é usado
+        // antes da migração terminar. Erro aqui cai no `catch` abaixo
+        // (status `error`); tentar de novo é chamar `refresh`.
+        const planilhaAtiva = await garantirPlanilhaAtiva(resolution.file, criadoPorRef.current)
+        if (!isMountedRef.current || requestIdRef.current !== requestId) {
+          return
+        }
+        setActive(planilhaAtiva)
         setCandidates(files)
       } else {
         setActive(null)
@@ -137,35 +173,74 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
     }
   }, [sessionStatus, load])
 
-  const select = useCallback(
-    (file: AppFile) => {
-      rememberActiveSpreadsheet(file.id)
-      setActive(file)
+  const select = useCallback(async (file: AppFile) => {
+    rememberActiveSpreadsheet(file.id)
 
-      // Planilha ainda na v1 (criada antes das abas de regras/eventos):
-      // migra para v2 em segundo plano, sem bloquear a ativação — a tela
-      // usa a planilha normalmente enquanto isso (as abas que faltam só
-      // importam para quem já lê/grava regras e eventos, Tarefas futuras).
-      if (file.appProperties?.schemaVersion === '1') {
-        void migrarParaV2(file.id, new Date().toISOString(), user?.email ?? 'junto').catch(
-          (err) => {
-            console.warn('Não foi possível migrar a planilha para a v2', err)
-          },
-        )
-      }
-    },
-    [user],
-  )
+    try {
+      // Mesma garantia do `load`: a planilha escolhida só vira `active`
+      // depois de ter estrutura v2 completa.
+      const planilhaAtiva = await garantirPlanilhaAtiva(file, criadoPorRef.current)
+      if (!isMountedRef.current) return
+
+      setActive(planilhaAtiva)
+      setError(null)
+      setStatus('ready')
+    } catch (err) {
+      if (!isMountedRef.current) return
+
+      setError(
+        err instanceof Error ? err.message : 'Não foi possível preparar a planilha selecionada',
+      )
+      setStatus('error')
+    }
+  }, [])
+
+  // Guarda de chamada em andamento: uma segunda chamada a `create()` feita
+  // enquanto a primeira ainda não terminou devolve a MESMA promise (não só
+  // um botão desabilitado) — nunca cria duas planilhas por um duplo clique
+  // ou corrida de efeitos.
+  const criacaoEmAndamentoRef = useRef<Promise<void> | null>(null)
 
   // Não grava erro de criação no `error` do contexto: esse campo é só para
   // falhas de carregamento (`load`). Quem chama `create` (o hook da página)
   // é responsável por tratar e mostrar o próprio erro da ação, perto do
-  // botão que a disparou — por isso aqui só repassa.
-  const create = useCallback(async () => {
-    const file = await driveService.createAppSpreadsheet()
-    rememberActiveSpreadsheet(file.id)
-    setActive(file)
-    setCandidates((previous) => [...previous, file])
+  // botão que a disparou — por isso aqui só repassa (nenhum `catch` nesta
+  // função).
+  const create = useCallback((): Promise<void> => {
+    if (criacaoEmAndamentoRef.current) {
+      return criacaoEmAndamentoRef.current
+    }
+
+    const promise = (async () => {
+      // Confere de novo, bem antes de criar: se já existe uma planilha
+      // marcada do usuário no Drive (ex.: criada numa aba/dispositivo
+      // concorrente), ativa ela em vez de criar outra.
+      const existentes = await driveService.findAppFiles()
+      const minhaExistente = existentes.find((candidata) => candidata.ownedByMe)
+
+      const file = minhaExistente
+        ? await garantirPlanilhaAtiva(minhaExistente, criadoPorRef.current)
+        : await driveService.createAppSpreadsheet(hojeLocal(), criadoPorRef.current)
+
+      rememberActiveSpreadsheet(file.id)
+      setActive(file)
+      setCandidates((previous) =>
+        previous.some((candidata) => candidata.id === file.id) ? previous : [...previous, file],
+      )
+    })()
+
+    criacaoEmAndamentoRef.current = promise
+    // `.finally()` só limpa a guarda; o erro de verdade continua saindo pela
+    // `promise` original devolvida abaixo — por isso essa 2ª cadeia (que o
+    // `.finally` encadeia) tem seu próprio `.catch` vazio, só para não
+    // sobrar uma rejeição sem handler quando `create()` falha.
+    promise
+      .finally(() => {
+        criacaoEmAndamentoRef.current = null
+      })
+      .catch(() => undefined)
+
+    return promise
   }, [])
 
   const refresh = useCallback(() => load(), [load])

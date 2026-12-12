@@ -86,7 +86,7 @@ export function usePlanilhaPage(): UsePlanilhaPage {
         return
       }
 
-      select(file)
+      await select(file)
       await refresh()
     } catch (err) {
       setError(

@@ -7,7 +7,7 @@ export type SpreadsheetContextValue = {
   active: AppFile | null
   candidates: AppFile[]
   error: string | null
-  select(file: AppFile): void
+  select(file: AppFile): Promise<void>
   create(): Promise<void>
   refresh(): Promise<void>
 }

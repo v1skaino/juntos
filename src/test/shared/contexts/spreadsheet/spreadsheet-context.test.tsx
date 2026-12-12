@@ -44,6 +44,12 @@ function makeSessionValue(
   }
 }
 
+// Depois de ativada (migrada/garantida), uma planilha sempre reflete
+// `schemaVersion` '2' localmente — ver `garantirPlanilhaAtiva`.
+function comSchemaV2(file: AppFile): AppFile {
+  return { ...file, appProperties: { ...file.appProperties, schemaVersion: '2' } }
+}
+
 function renderSpreadsheet(sessionValue: SessionContextValue) {
   function wrapper({ children }: { children: ReactNode }) {
     return (
@@ -66,7 +72,7 @@ describe('SpreadsheetProvider', () => {
     vi.mocked(migrarParaV2).mockReset().mockResolvedValue(undefined)
   })
 
-  it('carrega as planilhas marcadas ao montar e ativa a única encontrada', async () => {
+  it('carrega as planilhas marcadas ao montar, migra (ainda na v1/sem marca) e ativa a única encontrada', async () => {
     const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
     vi.mocked(driveService.findAppFiles).mockResolvedValue([file])
 
@@ -77,7 +83,8 @@ describe('SpreadsheetProvider', () => {
     })
 
     expect(result.current.status).toBe('ready')
-    expect(result.current.active).toEqual(file)
+    expect(result.current.active).toEqual(comSchemaV2(file))
+    expect(migrarParaV2).toHaveBeenCalledWith('1', expect.any(String), 'junto')
   })
 
   it('continua funcionando quando o localStorage lança: select ativa a planilha mesmo assim', async () => {
@@ -93,11 +100,11 @@ describe('SpreadsheetProvider', () => {
 
     const file = { id: '2', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
 
-    act(() => {
-      result.current.select(file)
+    await act(async () => {
+      await result.current.select(file)
     })
 
-    expect(result.current.active).toEqual(file)
+    expect(result.current.active).toEqual(comSchemaV2(file))
   })
 
   it('recarrega as planilhas quando a sessão volta a SignedIn', async () => {
@@ -145,7 +152,7 @@ describe('SpreadsheetProvider', () => {
     })
 
     expect(result.current.status).toBe('ready')
-    expect(result.current.active).toEqual(file)
+    expect(result.current.active).toEqual(comSchemaV2(file))
 
     // Uma recarga (ex.: `refresh`, ou a sessão voltando a `SignedIn`) ainda
     // não terminou — fica pendente de propósito, simulando uma busca em
@@ -165,7 +172,7 @@ describe('SpreadsheetProvider', () => {
     // Enquanto a recarga está pendente, a tela atual não é desmontada: o
     // status não volta para `loading` e a planilha ativa continua a mesma.
     expect(result.current.status).toBe('ready')
-    expect(result.current.active).toEqual(file)
+    expect(result.current.active).toEqual(comSchemaV2(file))
 
     await act(async () => {
       resolveReload([file])
@@ -173,7 +180,7 @@ describe('SpreadsheetProvider', () => {
     })
 
     expect(result.current.status).toBe('ready')
-    expect(result.current.active).toEqual(file)
+    expect(result.current.active).toEqual(comSchemaV2(file))
   })
 
   it('uma resposta de load antiga não sobrescreve uma mais nova', async () => {
@@ -231,7 +238,7 @@ describe('SpreadsheetProvider', () => {
     // O resultado precisa refletir a resposta mais nova (B): a mais velha
     // (A), que chegou depois mas corresponde a uma chamada anterior, não
     // pode sobrescrevê-lo.
-    expect(result.current.active).toEqual(fileB)
+    expect(result.current.active).toEqual(comSchemaV2(fileB))
   })
 
   it('create não grava erro no contexto: a falha é só repassada', async () => {
@@ -271,11 +278,10 @@ describe('SpreadsheetProvider', () => {
     }
 
     await act(async () => {
-      result.current.select(file)
-      await Promise.resolve()
+      await result.current.select(file)
     })
 
-    expect(result.current.active).toEqual(file)
+    expect(result.current.active).toEqual(comSchemaV2(file))
     expect(migrarParaV2).toHaveBeenCalledWith('v1', expect.any(String), 'lucas@x.com')
   })
 
@@ -299,11 +305,149 @@ describe('SpreadsheetProvider', () => {
     }
 
     await act(async () => {
-      result.current.select(file)
-      await Promise.resolve()
+      await result.current.select(file)
     })
 
     expect(result.current.active).toEqual(file)
     expect(migrarParaV2).not.toHaveBeenCalled()
+  })
+
+  it('migração que falha no load: status vira error com mensagem, planilha não usada ainda', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(driveService.findAppFiles).mockResolvedValue([file])
+    vi.mocked(migrarParaV2).mockRejectedValueOnce(new Error('falha ao migrar'))
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('error')
+    expect(result.current.error).toBe('falha ao migrar')
+    expect(result.current.active).toBeNull()
+  })
+
+  it('dado não é usado antes da migração terminar: active fica null e status loading enquanto a migração está pendente', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(driveService.findAppFiles).mockResolvedValue([file])
+
+    let resolveMigracao: () => void = () => {}
+    vi.mocked(migrarParaV2).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveMigracao = resolve
+        }),
+    )
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('loading')
+    expect(result.current.active).toBeNull()
+
+    await act(async () => {
+      resolveMigracao()
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('ready')
+    expect(result.current.active).toEqual(comSchemaV2(file))
+  })
+
+  it('retry via refresh depois de uma migração que falhou', async () => {
+    const file = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(driveService.findAppFiles).mockResolvedValue([file])
+    vi.mocked(migrarParaV2).mockRejectedValueOnce(new Error('falha ao migrar'))
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(result.current.status).toBe('error')
+
+    vi.mocked(migrarParaV2).mockResolvedValueOnce(undefined)
+
+    await act(async () => {
+      await result.current.refresh()
+    })
+
+    expect(result.current.status).toBe('ready')
+    expect(result.current.active).toEqual(comSchemaV2(file))
+  })
+
+  it('criar duas vezes seguidas cria uma planilha só (mesma promise devolvida)', async () => {
+    const file = {
+      id: '1',
+      name: 'Junto$',
+      ownedByMe: true,
+      modifiedTime: 't',
+      appProperties: { app: 'junto', schemaVersion: '2' },
+    }
+    let resolveCreate: (file: AppFile) => void = () => {}
+    vi.mocked(driveService.createAppSpreadsheet).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve
+        }),
+    )
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    let primeira!: Promise<void>
+    let segunda!: Promise<void>
+    act(() => {
+      primeira = result.current.create()
+      segunda = result.current.create()
+    })
+
+    expect(primeira).toBe(segunda)
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(driveService.createAppSpreadsheet).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolveCreate(file)
+      await primeira
+    })
+
+    expect(result.current.active).toEqual(file)
+  })
+
+  it('criar quando já existe uma planilha sua ativa a existente em vez de criar outra', async () => {
+    const existente = {
+      id: 'existe',
+      name: 'Junto$',
+      ownedByMe: true,
+      modifiedTime: 't',
+      appProperties: { app: 'junto', schemaVersion: '2' },
+    }
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    vi.mocked(driveService.findAppFiles).mockResolvedValueOnce([existente])
+
+    await act(async () => {
+      await result.current.create()
+    })
+
+    expect(driveService.createAppSpreadsheet).not.toHaveBeenCalled()
+    expect(result.current.active).toEqual(existente)
   })
 })

@@ -1,6 +1,8 @@
-import type { Categoria, DadosContas } from '@/shared/domain/contas/types'
-import { ABAS, CHAVES_ABAS } from '@/shared/service/contas/abas'
-import { contasService } from '@/shared/service/contas/service'
+import { APP_MARK } from '@/shared/config/google/app-file'
+import type { Categoria, Data, DadosContas } from '@/shared/domain/contas/types'
+import { ABAS, CHAVES_ABAS, nomesColunas } from '@/shared/service/contas/abas'
+import { objetoParaLinha } from '@/shared/service/contas/linhas'
+import { colunaLetra, rangeDe } from '@/shared/service/contas/range'
 import { googleFetch } from '@/shared/service/instance'
 
 const SHEETS_BASE_URL = 'https://sheets.googleapis.com/v4/spreadsheets'
@@ -47,7 +49,7 @@ const FIXA_POR_NOME: Record<string, Categoria['fixa']> = {
 function criarCategoria(
   nome: string,
   tipo: Categoria['tipo'],
-  agora: string,
+  hoje: Data,
   criadoPor: string,
 ): Categoria {
   const fixa = FIXA_POR_NOME[nome]
@@ -57,15 +59,15 @@ function criarCategoria(
     tipo,
     escondida: false,
     ...(fixa ? { fixa } : {}),
-    criadoEm: agora,
+    criadoEm: hoje,
     criadoPor,
   }
 }
 
-function categoriasPadrao(agora: string, criadoPor: string): Categoria[] {
+function categoriasPadrao(hoje: Data, criadoPor: string): Categoria[] {
   return [
-    ...CATEGORIAS_GASTO.map((nome) => criarCategoria(nome, 'gasto', agora, criadoPor)),
-    ...CATEGORIAS_ENTRADA.map((nome) => criarCategoria(nome, 'entrada', agora, criadoPor)),
+    ...CATEGORIAS_GASTO.map((nome) => criarCategoria(nome, 'gasto', hoje, criadoPor)),
+    ...CATEGORIAS_ENTRADA.map((nome) => criarCategoria(nome, 'entrada', hoje, criadoPor)),
   ]
 }
 
@@ -94,27 +96,28 @@ async function criarAbas(planilhaId: string, chaves: (keyof DadosContas)[]): Pro
   )
 }
 
-async function escreverCabecalhos(
+// Lê as duas primeiras linhas (cabeçalho + 1ª linha de dados, se houver) de
+// todas as abas numa só chamada: a 1ª decide se falta cabeçalho (ou alguma
+// coluna nova); a 2ª, se falta semear `config`/`categorias`.
+async function lerPrimeirasLinhas(
   planilhaId: string,
   chaves: (keyof DadosContas)[],
-  agora: string,
-): Promise<void> {
-  const data = chaves.map((chave) => {
-    const definicao = ABAS[chave]
-    if (chave === 'config') {
-      return { range: definicao.nome, values: [definicao.colunas, [0, agora.slice(0, 10)]] }
-    }
-    return { range: definicao.nome, values: [definicao.colunas] }
-  })
+): Promise<Record<string, unknown[][]>> {
+  const query = chaves
+    .map((chave) => `ranges=${encodeURIComponent(rangeDe(ABAS[chave].nome, '1:2'))}`)
+    .join('&')
+  const url = `${SHEETS_BASE_URL}/${planilhaId}/values:batchGet?${query}&majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE`
 
-  await googleFetch<void>(
-    `${SHEETS_BASE_URL}/${planilhaId}/values:batchUpdate`,
-    'Não foi possível escrever o cabeçalho das abas novas',
-    {
-      method: 'POST',
-      body: { valueInputOption: 'RAW', data },
-    },
+  const resposta = await googleFetch<{ valueRanges?: { values?: unknown[][] }[] }>(
+    url,
+    'Não foi possível ler o estado atual das abas',
   )
+
+  const mapa: Record<string, unknown[][]> = {}
+  chaves.forEach((chave, indice) => {
+    mapa[chave] = resposta.valueRanges?.[indice]?.values ?? []
+  })
+  return mapa
 }
 
 async function marcarSchemaVersion2(planilhaId: string): Promise<void> {
@@ -123,20 +126,21 @@ async function marcarSchemaVersion2(planilhaId: string): Promise<void> {
     'Não foi possível atualizar a versão da planilha no Drive',
     {
       method: 'PATCH',
-      body: { appProperties: { schemaVersion: '2' } },
+      body: { appProperties: { schemaVersion: APP_MARK.schemaVersion } },
     },
   )
 }
 
-// Migração da planilha v1 (só a aba `teste`) para a v2 (regras + eventos).
-// Idempotente: só cria as abas que faltam e só semeia `config`/`categorias`
-// quando essas abas são criadas agora (rodar de novo não duplica nada);
-// sempre sobe `schemaVersion` para `'2'` no Drive, mesmo sem nada para
-// migrar (cobre o caso de uma tentativa anterior que criou as abas mas
-// falhou antes do PATCH).
+// Migração/garantia da estrutura v2 (regras + eventos). Idempotente e
+// baseada no conteúdo real de cada aba — nunca confia numa flag: cria as
+// abas que faltam, acrescenta (nunca reordena) as colunas que faltam no
+// cabeçalho de cada aba, semeia `config` só se não tiver linha de dados,
+// semeia as categorias padrão só se `categorias` não tiver nenhuma linha, e
+// só então sobe `schemaVersion` para `'2'` no Drive — a última coisa que
+// esta função faz, depois de tudo verificado/gravado.
 export async function migrarParaV2(
   planilhaId: string,
-  agora: string,
+  hoje: Data,
   criadoPor: string,
 ): Promise<void> {
   const titulosExistentes = await listarAbasExistentes(planilhaId)
@@ -144,11 +148,80 @@ export async function migrarParaV2(
 
   if (abasFaltando.length > 0) {
     await criarAbas(planilhaId, abasFaltando)
-    await escreverCabecalhos(planilhaId, abasFaltando, agora)
+  }
 
-    if (abasFaltando.includes('categorias')) {
-      await contasService.inserir(planilhaId, 'categorias', categoriasPadrao(agora, criadoPor))
+  const primeirasLinhas = await lerPrimeirasLinhas(planilhaId, CHAVES_ABAS)
+
+  const escritasCabecalho: { range: string; values: unknown[][] }[] = []
+  const cabecalhoFinal: Record<string, string[]> = {}
+  let configTemDados = false
+  let categoriasTemDados = false
+
+  CHAVES_ABAS.forEach((chave) => {
+    const definicao = ABAS[chave]
+    const colunasEsperadas = nomesColunas(definicao)
+    const linhas = primeirasLinhas[chave] ?? []
+    const atual = (linhas[0] ?? []).map((celula) => String(celula))
+
+    if (atual.length === 0) {
+      escritasCabecalho.push({ range: rangeDe(definicao.nome, 'A1'), values: [colunasEsperadas] })
+      cabecalhoFinal[chave] = colunasEsperadas
+    } else {
+      const faltando = colunasEsperadas.filter((nome) => !atual.includes(nome))
+      if (faltando.length > 0) {
+        const colunaInicial = colunaLetra(atual.length)
+        escritasCabecalho.push({
+          range: rangeDe(definicao.nome, `${colunaInicial}1`),
+          values: [faltando],
+        })
+      }
+      cabecalhoFinal[chave] = [...atual, ...faltando]
     }
+
+    if (chave === 'config') {
+      configTemDados = Boolean(linhas[1] && linhas[1].length > 0)
+    }
+    if (chave === 'categorias') {
+      categoriasTemDados = Boolean(linhas[1] && linhas[1].length > 0)
+    }
+  })
+
+  if (escritasCabecalho.length > 0) {
+    await googleFetch<void>(
+      `${SHEETS_BASE_URL}/${planilhaId}/values:batchUpdate`,
+      'Não foi possível escrever o cabeçalho das abas',
+      {
+        method: 'POST',
+        body: { valueInputOption: 'RAW', data: escritasCabecalho },
+      },
+    )
+  }
+
+  if (!configTemDados) {
+    const linha = objetoParaLinha(cabecalhoFinal.config, ABAS.config.colunas, {
+      saldoInicial: 0,
+      dataInicio: hoje,
+    })
+    await googleFetch<void>(
+      `${SHEETS_BASE_URL}/${planilhaId}/values/${encodeURIComponent(rangeDe(ABAS.config.nome, 'A2'))}`,
+      'Não foi possível gravar a configuração inicial',
+      { method: 'PUT', query: { valueInputOption: 'RAW' }, body: { values: [linha] } },
+    )
+  }
+
+  if (!categoriasTemDados) {
+    const linhas = categoriasPadrao(hoje, criadoPor).map((categoria) =>
+      objetoParaLinha(cabecalhoFinal.categorias, ABAS.categorias.colunas, categoria),
+    )
+    await googleFetch<void>(
+      `${SHEETS_BASE_URL}/${planilhaId}/values/${encodeURIComponent(rangeDe(ABAS.categorias.nome))}:append`,
+      'Não foi possível semear as categorias padrão',
+      {
+        method: 'POST',
+        query: { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' },
+        body: { values: linhas },
+      },
+    )
   }
 
   await marcarSchemaVersion2(planilhaId)
