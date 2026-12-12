@@ -1,4 +1,5 @@
 import type {
+  AjusteFatura,
   Cartao,
   Categoria,
   Conta,
@@ -114,6 +115,18 @@ export function umaEntrada(mudancas: Partial<Entrada> = {}): Entrada {
   }
 }
 
+export function umAjusteFatura(mudancas: Partial<AjusteFatura> = {}): AjusteFatura {
+  return {
+    id: 'ajuste-1',
+    ...registro,
+    cartaoId: 'cartao-1',
+    mes: '2026-12',
+    valorBanco: 900000,
+    tipo: 'outros',
+    ...mudancas,
+  }
+}
+
 export function umPagamento(mudancas: Partial<Pagamento> = {}): Pagamento {
   return {
     id: 'pag-1',
@@ -121,6 +134,18 @@ export function umPagamento(mudancas: Partial<Pagamento> = {}): Pagamento {
     alvo: { tipo: 'parcela', contaId: 'conta-1', indice: 1 },
     valor: 10000,
     data: '2026-12-11',
+    quem: 'lucas@x.com',
+    ...mudancas,
+  }
+}
+
+export function umPagamentoDeFatura(mudancas: Partial<Pagamento> = {}): Pagamento {
+  return {
+    id: 'pagamento-1',
+    ...registro,
+    alvo: { tipo: 'fatura', cartaoId: 'cartao-1', mes: '2026-12' },
+    valor: 0,
+    data: '2026-12-05',
     quem: 'lucas@x.com',
     ...mudancas,
   }
