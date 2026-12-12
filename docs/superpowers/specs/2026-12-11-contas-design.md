@@ -125,8 +125,12 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 
 ### Dívidas sem data ("a perder de vista") — decidido com o Lucas
 
-- Cadastro: credor/descrição (ex.: "Pai"), **valor total**, dono, categoria (nova
-  categoria **Dívidas**). Sem vencimento, sem parcelas.
+- **Uma dívida por pessoa** (as mesmas pessoas do "Emprestado para"). Cadastro do
+  primeiro empréstimo: valor, com quem (pessoa), para quê, data, dono. Categoria
+  **Dívidas**. Sem vencimento, sem parcelas.
+- **Cumulativa**: novo empréstimo da mesma pessoa soma à dívida existente ("Aumentar
+  dívida", ou o "+" avisando "Você já tem uma dívida com {pessoa}. Somar a ela?"). Cada
+  empréstimo é uma linha (descrição, data, valor); abatimentos descontam do total.
 - **Abater**: qualquer valor, na data informada (padrão hoje), quando quiser. Cada
   abatimento é **gasto no mês em que foi feito** e sai do saldo.
 - Mostra "Falta R$ X de R$ Y", barra de progresso e histórico dos abatimentos. **Nunca

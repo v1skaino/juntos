@@ -237,6 +237,21 @@ pergunta depois do "Salvar", mostrando o que mudou: **Só este mês / Este e os 
 Todos os meses**. "Todos" nunca altera pagamentos já registrados (valor pago continua);
 nome, categoria e dono mudam em tudo. Conta à vista não pergunta.
 
+### Dívidas — aprovado em 2026-12-11
+
+Protótipo: `docs/prototipos/dividas.html` (aba Dívidas, dívida com o Pai, abater, Mãe da
+Yasmin).
+
+- Aba Dívidas (em Contas): topo "Vocês devem" e "Devem pra vocês"; grupos "Vocês devem"
+  (falta X de Y, barra verde de progresso, último abatimento) e "Devem pra vocês" (total,
+  "R$ X este mês", para quem deve); quitadas no fim.
+- Dívida por dentro: falta pagar em destaque, barra, "Abater" e "Aumentar dívida",
+  histórico (empréstimos com descrição e data, abatimentos em verde).
+- Abater: valor grande, data, confirmação "depois disso, falta X; conta como gasto de
+  {mês}".
+- Pessoa que deve: total, "vence este mês", "Recebi de volta", compras emprestadas e
+  devoluções.
+
 ## Deixado para quem construir
 
 - Geração dos PNGs a partir do SVG (script existente do PWA ou novo).
