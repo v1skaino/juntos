@@ -6,6 +6,7 @@ import type {
   DadosContas,
   Empresa,
   Entrada,
+  ExcecaoParcela,
   Pagamento,
   MovimentoDivida,
   Pessoa,
@@ -173,6 +174,16 @@ export function umMovimentoDivida(mudancas: Partial<MovimentoDivida> = {}): Movi
     data: '2026-12-05',
     descricao: 'Dinheiro emprestado',
     credor: 'lucas@x.com',
+    ...mudancas,
+  }
+}
+
+export function umaExcecao(mudancas: Partial<ExcecaoParcela> = {}): ExcecaoParcela {
+  return {
+    id: 'excecao-1',
+    ...registro,
+    contaId: 'conta-1',
+    indice: 1,
     ...mudancas,
   }
 }
