@@ -99,6 +99,29 @@ describe('estadoDaParcela', () => {
     expect(estado.status).toBe('paga')
   })
 
+  it('parcela de cartão com fatura fechada (sem pagamento) fica aberta', () => {
+    // Cartão padrão: fecha dia 3, vence dia 10.
+    const dados = dadosVazios({ cartoes: [umCartao()] })
+    const parcelaDoCartao: Parcela = {
+      ...parcela,
+      cartaoId: 'cartao-1',
+      mesFatura: '2026-12',
+    }
+    const estado = estadoDaParcela(parcelaDoCartao, dados, '2026-12-05')
+    expect(estado.status).toBe('aberta')
+  })
+
+  it('parcela de cartão com fatura vencida (sem pagamento) fica vencida', () => {
+    const dados = dadosVazios({ cartoes: [umCartao()] })
+    const parcelaDoCartao: Parcela = {
+      ...parcela,
+      cartaoId: 'cartao-1',
+      mesFatura: '2026-12',
+    }
+    const estado = estadoDaParcela(parcelaDoCartao, dados, '2026-12-11')
+    expect(estado.status).toBe('vencida')
+  })
+
   it('se tem mais de um pagamento ativo na mesma parcela, usa o mais novo', () => {
     const dados = dadosVazios({
       pagamentos: [
@@ -135,6 +158,7 @@ describe('planoPagarComCartao', () => {
     expect(plano.juros).toBe(8000)
     expect(plano.conta).toMatchObject({
       descricao: 'Armário (pago com cartão)',
+      tipo: 'parcelada',
       valorTotal: 108000,
       parcelas: 3,
       cartaoId: 'cartao-1',
@@ -160,12 +184,27 @@ describe('planoPagarComCartao', () => {
     )
     expect(plano.juros).toBe(0)
     expect(plano.pagamento.jurosMarcados).toBe(0)
+    expect(plano.conta.tipo).toBe('avista')
   })
 })
 
 describe('desmarcarPagamento', () => {
-  it('desmarcar pagamento via cartão apaga a compra gerada', () => {
+  it('desmarcar pagamento via cartão apaga a compra gerada (fatura ainda não paga)', () => {
+    // Cartão padrão: fecha dia 3, vence dia 10. Compra em '2026-12-01' cai na
+    // fatura '2026-12'; sem pagamento dela, não está paga.
     const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({
+          id: 'conta-cartao-1',
+          descricao: 'Armário (pago com cartão)',
+          tipo: 'avista',
+          valorTotal: 10000,
+          parcelas: 1,
+          cartaoId: 'cartao-1',
+          data: '2026-12-01',
+        }),
+      ],
       pagamentos: [umPagamento({ id: 'pag-1', viaCartaoContaId: 'conta-cartao-1' })],
     })
     const plano = desmarcarPagamento(dados, 'pag-1', agora())
@@ -175,6 +214,38 @@ describe('desmarcarPagamento', () => {
         { aba: 'contas', id: 'conta-cartao-1', campos: { apagadoEm: '2026-12-12' } },
       ],
     })
+  })
+
+  it('desmarcar pagamento via cartão com a fatura já paga é recusado', () => {
+    // Conta de R$ 100 paga com cartão em 1x; a fatura de 2027-01 (onde a
+    // compra cai) já foi paga com R$ 100 — apagar a compra agora deixaria a
+    // fatura com total 0 e viraria juros fantasma no pagamento dela.
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({
+          id: 'conta-cartao-1',
+          descricao: 'Armário (pago com cartão)',
+          tipo: 'avista',
+          valorTotal: 10000,
+          parcelas: 1,
+          cartaoId: 'cartao-1',
+          data: '2027-01-01',
+        }),
+      ],
+      pagamentos: [
+        umPagamento({ id: 'pag-1', viaCartaoContaId: 'conta-cartao-1' }),
+        umPagamentoDeFatura({
+          id: 'pagamento-fatura-1',
+          alvo: { tipo: 'fatura', cartaoId: 'cartao-1', mes: '2027-01' },
+          valor: 10000,
+        }),
+      ],
+    })
+
+    expect(() => desmarcarPagamento(dados, 'pag-1', agora())).toThrow(
+      'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.',
+    )
   })
 
   it('desmarcar pagamento comum só apaga o pagamento', () => {

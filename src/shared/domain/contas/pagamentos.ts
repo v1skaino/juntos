@@ -2,10 +2,10 @@
 // (gastos)" (pagar, pagar com cartão) em
 // docs/superpowers/specs/2026-12-11-contas-design.md.
 
-import { compararDatas } from '@/shared/domain/contas/datas'
+import { compararDatas, mesDe } from '@/shared/domain/contas/datas'
 import type { Agora, PlanoDeEscrita } from '@/shared/domain/contas/editar-regra'
 import { faturaDoMes } from '@/shared/domain/contas/faturas'
-import type { Parcela } from '@/shared/domain/contas/ocorrencias'
+import { parcelasDaConta, type Parcela } from '@/shared/domain/contas/ocorrencias'
 import type { Centavos, Conta, DadosContas, Data, Pagamento } from '@/shared/domain/contas/types'
 
 export type EstadoDaParcela = {
@@ -61,6 +61,7 @@ export function jurosEDesconto(
 export function estadoDaParcela(parcela: Parcela, dados: DadosContas, hoje: Data): EstadoDaParcela {
   if (parcela.cartaoId && parcela.mesFatura) {
     const fatura = faturaDoMes(dados, parcela.cartaoId, parcela.mesFatura, hoje)
+    // 'fechada' colapsa para 'aberta' porque o enum de Parcela não tem 'fechada'.
     const status: EstadoDaParcela['status'] =
       fatura.status === 'paga' ? 'paga' : fatura.status === 'vencida' ? 'vencida' : 'aberta'
     return {
@@ -109,7 +110,7 @@ export function planoPagarComCartao(
     criadoEm: agora.hoje,
     criadoPor: agora.quem,
     descricao: `${conta.descricao} (pago com cartão)`,
-    tipo: 'parcelada',
+    tipo: opcoes.vezes === 1 ? 'avista' : 'parcelada',
     valorTotal: opcoes.totalNoCartao,
     parcelas: opcoes.vezes,
     jaPagas: 0,
@@ -134,8 +135,22 @@ export function planoPagarComCartao(
   return { conta: novaConta, pagamento, juros }
 }
 
+// Se alguma parcela da conta gerada por "pagar com cartão" já está numa
+// fatura paga: apagar a compra agora reduziria o total lançado daquela
+// fatura, fazendo o pagamento dela (que não muda) virar juros fantasma.
+function compraJaEstaEmFaturaPaga(dados: DadosContas, conta: Conta, agora: Agora): boolean {
+  return parcelasDaConta(conta, dados, mesDe(agora.hoje)).some(
+    (p) =>
+      p.cartaoId &&
+      p.mesFatura &&
+      faturaDoMes(dados, p.cartaoId, p.mesFatura, agora.hoje).status === 'paga',
+  )
+}
+
 // Desmarcar um pagamento: apaga o pagamento e, se ele foi feito "com
-// cartão", apaga também a compra gerada naquele cartão.
+// cartão", apaga também a compra gerada naquele cartão — a não ser que essa
+// compra já esteja numa fatura paga (aí é preciso desmarcar a fatura
+// primeiro).
 export function desmarcarPagamento(
   dados: DadosContas,
   pagamentoId: string,
@@ -143,6 +158,15 @@ export function desmarcarPagamento(
 ): { atualizar: PlanoDeEscrita['atualizar'] } {
   const pagamento = dados.pagamentos.find((p) => p.id === pagamentoId && ativo(p))
   if (!pagamento) throw new Error(`Pagamento ${pagamentoId} não encontrado`)
+
+  if (pagamento.viaCartaoContaId) {
+    const contaGerada = dados.contas.find((c) => c.id === pagamento.viaCartaoContaId && ativo(c))
+    if (contaGerada && compraJaEstaEmFaturaPaga(dados, contaGerada, agora)) {
+      throw new Error(
+        'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.',
+      )
+    }
+  }
 
   const atualizar: PlanoDeEscrita['atualizar'] = [
     { aba: 'pagamentos', id: pagamentoId, campos: { apagadoEm: agora.hoje } },
