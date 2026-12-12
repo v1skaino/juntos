@@ -135,6 +135,24 @@ describe('dasDoAno e impostosDoAno', () => {
     expect(impostos.juros).toBe(0)
   })
 
+  it('DAS pago a menos soma só o valor pago', () => {
+    const empresa = umaEmpresa({ dasValor: 8000, dasDia: 20, dasDesde: '2026-01' })
+    const base = dadosVazios({
+      empresas: [empresa],
+      config: { saldoInicial: 0, dataInicio: '2026-01-01' },
+    })
+    const pagamento = pagamentoDoDas(base, '2026-03', 1000)
+    const dados = { ...base, pagamentos: [pagamento] }
+
+    expect(
+      dasDoAno(dados, 'emp-1', 2026, '2026-12-01').find((m) => m.mes === '2026-03')?.status,
+    ).toBe('pago')
+
+    const impostos = impostosDoAno(dados, 'emp-1', 2026, '2026-12-01')
+    expect(impostos.pago).toBe(1000)
+    expect(impostos.juros).toBe(0)
+  })
+
   it('DAS do mês atual antes do dia 20 é aberto e depois é vencido', () => {
     const empresa = umaEmpresa({ dasValor: 8000, dasDia: 20, dasDesde: '2026-01' })
     const dados = dadosVazios({
@@ -212,5 +230,18 @@ describe('dasnPendentes', () => {
     const dados = dadosVazios({ empresas: [empresa] })
 
     expect(dasnPendentes(dados, '2027-06-01')).toEqual([])
+  })
+
+  it('DASN de dois anos sem entrega aparecem as duas', () => {
+    const empresa = umaEmpresa({ dasDesde: '2025-01' })
+    const dados = dadosVazios({
+      empresas: [empresa],
+      config: { saldoInicial: 0, dataInicio: '2025-01-01' },
+    })
+
+    expect(dasnPendentes(dados, '2027-03-01')).toEqual([
+      { empresaId: 'emp-1', ano: 2025 },
+      { empresaId: 'emp-1', ano: 2026 },
+    ])
   })
 })

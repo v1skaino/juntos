@@ -112,8 +112,9 @@ export function dasDoAno(
   return detalhesDasDoAno(dados, empresaId, ano, hoje).map(({ mes, status }) => ({ mes, status }))
 }
 
-// Total pago em DAS no ano e juros pagos por atraso (valor pago acima do
-// DAS daquele mês).
+// Total pago em DAS no ano (valor efetivamente pago; sem juros embutido) e
+// juros pagos por atraso (valor pago acima do DAS daquele mês). Juntos,
+// `pago + juros` é o dinheiro realmente desembolsado.
 export function impostosDoAno(
   dados: DadosContas,
   empresaId: string,
@@ -121,27 +122,36 @@ export function impostosDoAno(
   hoje: Data,
 ): { pago: Centavos; juros: Centavos } {
   return detalhesDasDoAno(dados, empresaId, ano, hoje).reduce(
-    (acc, { status, valorDas, totalPago }) => ({
-      pago: acc.pago + (status === 'pago' || status === 'pago-com-juros' ? valorDas : 0),
-      juros: acc.juros + (status === 'pago-com-juros' ? totalPago - valorDas : 0),
-    }),
+    (acc, { status, valorDas, totalPago }) => {
+      if (status === 'pago') return { pago: acc.pago + totalPago, juros: acc.juros }
+      if (status === 'pago-com-juros') {
+        return { pago: acc.pago + valorDas, juros: acc.juros + (totalPago - valorDas) }
+      }
+      return acc
+    },
     { pago: 0, juros: 0 },
   )
 }
 
-// Empresas com a DASN do ano anterior ainda não entregue, a partir de 1º
-// de janeiro do ano seguinte ao declarado.
+// Empresas com DASN de algum ano anterior ainda não entregue, de
+// `max(ano de dasDesde, ano de config.dataInicio)` até o ano anterior ao de
+// `hoje`, do mais antigo ao mais recente (uma empresa pode acumular mais de
+// um ano pendente).
 export function dasnPendentes(
   dados: DadosContas,
   hoje: Data,
 ): { empresaId: string; ano: number }[] {
   const anoAnterior = Number(hoje.slice(0, 4)) - 1
-  return dados.empresas
-    .filter(ativo)
-    .filter((e) => anoAnterior >= Number(e.dasDesde.slice(0, 4)))
-    .filter(
-      (e) =>
-        !dados.entregasDasn.some((d) => ativo(d) && d.empresaId === e.id && d.ano === anoAnterior),
-    )
-    .map((e) => ({ empresaId: e.id, ano: anoAnterior }))
+  const anoInicioConfig = Number(dados.config.dataInicio.slice(0, 4))
+  return dados.empresas.filter(ativo).flatMap((e) => {
+    const anoInicio = Math.max(Number(e.dasDesde.slice(0, 4)), anoInicioConfig)
+    const anosPendentes: number[] = []
+    for (let ano = anoInicio; ano <= anoAnterior; ano++) {
+      const entregue = dados.entregasDasn.some(
+        (d) => ativo(d) && d.empresaId === e.id && d.ano === ano,
+      )
+      if (!entregue) anosPendentes.push(ano)
+    }
+    return anosPendentes.map((ano) => ({ empresaId: e.id, ano }))
+  })
 }
