@@ -145,8 +145,10 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 
 - Para cada pessoa existe **uma conta** em cada sentido ("vocês devem a ela" / "ela deve a
   vocês"), juntando dois tipos de item:
-  - **Com data**: parcelas de compras "Emprestado para" (e, se houver, parcelamentos
-    combinados). Vencem junto da fatura/data; se passar sem pagar, **atrasado** (vinho).
+  - **Com data**: parcelas de compras "Emprestado para" e **empréstimos parcelados
+    combinados** (ex.: "Mãe da Yasmin: R$ 500 em 3x, todo dia 10" — cadastrados na dívida
+    com número de parcelas e 1º vencimento; o valor é dividido como nas contas). Vencem na
+    data; aparecem todo mês "a receber"/"a pagar"; se passar sem pagar, **atrasado**.
   - **Sem data** (cumulativo): empréstimos avulsos; pagos quando der, nunca atrasam.
 - Tela da pessoa: total, **"Este mês"** (itens com data no mês) e **"Sem data"**.
 - **Pagamento/devolução**: por padrão o valor quita **primeiro o com data do mês** e o
