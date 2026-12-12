@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { editarRegra } from '@/shared/domain/contas/editar-regra'
+import {
+  aplicarPlano,
+  editarRegra,
+  garantirForaDeFaturaPaga,
+} from '@/shared/domain/contas/editar-regra'
 import { faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
 import { parcelasDaConta } from '@/shared/domain/contas/ocorrencias'
 import type { Conta, ExcecaoParcela, Pagamento } from '@/shared/domain/contas/types'
@@ -8,6 +12,7 @@ import {
   umaConta,
   umaEmpresa,
   umCartao,
+  umPagamentoDeFatura,
 } from '@/test/shared/domain/contas/dados-de-teste'
 
 function agora() {
@@ -433,5 +438,96 @@ describe('editarRegra: DAS', () => {
         },
       ],
     })
+  })
+})
+
+describe('garantirForaDeFaturaPaga', () => {
+  const MENSAGEM = 'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'
+  // Compra em 11/12 (depois do fechamento, dia 3), 3x: faturas 2027-01, 02 e 03.
+  const compra = umaConta({
+    tipo: 'parcelada',
+    valorTotal: 30000,
+    parcelas: 3,
+    data: '2026-12-11',
+    cartaoId: 'cartao-1',
+  })
+  const dados = dadosVazios({
+    cartoes: [umCartao()],
+    contas: [compra],
+    pagamentos: [
+      umPagamentoDeFatura({
+        alvo: { tipo: 'fatura', cartaoId: 'cartao-1', mes: '2027-01' },
+        valor: 10000,
+        data: '2027-01-08',
+      }),
+    ],
+  })
+  const hoje = '2027-01-12'
+
+  it('só esta: recusa a parcela da fatura paga e libera as outras', () => {
+    expect(() =>
+      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { valorTotal: 5000 }, 'este', hoje),
+    ).toThrow(MENSAGEM)
+    expect(() =>
+      garantirForaDeFaturaPaga(dados, 'conta-1', 2, { valorTotal: 5000 }, 'este', hoje),
+    ).not.toThrow()
+  })
+
+  it('esta e as próximas: recusa a partir da parcela paga, libera depois dela', () => {
+    expect(() =>
+      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { apagadoEm: hoje }, 'proximos', hoje),
+    ).toThrow(MENSAGEM)
+    expect(() =>
+      garantirForaDeFaturaPaga(dados, 'conta-1', 2, { apagadoEm: hoje }, 'proximos', hoje),
+    ).not.toThrow()
+  })
+
+  it('todas: apagar ou mudar valor recusa; mudar só a descrição libera', () => {
+    expect(() =>
+      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { apagadoEm: hoje }, 'todos', hoje),
+    ).toThrow(MENSAGEM)
+    expect(() =>
+      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { valorTotal: 1 }, 'todos', hoje),
+    ).toThrow(MENSAGEM)
+    expect(() =>
+      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { descricao: 'Sofá' }, 'todos', hoje),
+    ).not.toThrow()
+  })
+
+  it('todas: apagar recusa quando outra regra da série tem fatura paga', () => {
+    const continuacao = umaConta({ id: 'conta-2', origemId: 'conta-1', data: '2027-03-01' })
+    const comSerie = dadosVazios({ ...dados, contas: [compra, continuacao] })
+    expect(() =>
+      garantirForaDeFaturaPaga(comSerie, 'conta-2', 1, { apagadoEm: hoje }, 'todos', hoje),
+    ).toThrow(MENSAGEM)
+  })
+
+  it('conta fora do cartão nunca é recusada', () => {
+    const semCartao = dadosVazios({ contas: [umaConta()] })
+    expect(() =>
+      garantirForaDeFaturaPaga(semCartao, 'conta-1', 1, { apagadoEm: hoje }, 'todos', hoje),
+    ).not.toThrow()
+  })
+})
+
+describe('aplicarPlano', () => {
+  it('insere os itens novos e atualiza campos, limpando os undefined', () => {
+    const conta = umaConta({ ateMes: '2027-05' })
+    const dados = dadosVazios({ contas: [conta] })
+    const nova = umaConta({ id: 'conta-2' })
+
+    const resultado = aplicarPlano(dados, {
+      inserir: { contas: [nova] },
+      atualizar: [
+        { aba: 'contas', id: 'conta-1', campos: { descricao: 'Sofá', ateMes: undefined } },
+      ],
+    })
+
+    expect(resultado.contas).toHaveLength(2)
+    expect(resultado.contas[0]).toEqual({ ...umaConta(), descricao: 'Sofá' })
+    expect('ateMes' in resultado.contas[0]).toBe(false)
+    expect(resultado.contas[1]).toBe(nova)
+    // não muda o original
+    expect(dados.contas).toEqual([conta])
   })
 })

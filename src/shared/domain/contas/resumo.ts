@@ -534,7 +534,7 @@ function atencaoDoMes(ctx: Contexto, mes: Mes, visao: Visao): ItemAtencao[] {
       )
       return {
         tipo: 'devolucao-atrasada' as const,
-        id: c.pessoaId,
+        id: `${c.pessoaId}:${c.credor}`,
         valor: c.atrasado,
         desde: maisAntigo?.vencimento ?? hoje,
       }

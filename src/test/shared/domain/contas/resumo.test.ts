@@ -537,7 +537,7 @@ describe('resumoDoMes — atenção', () => {
       { tipo: 'conta-vencida', id: 'conta-v:1', valor: 24100, desde: '2026-12-11' },
       { tipo: 'fatura-vencida', id: 'cartao-1:2026-12', valor: 11000, desde: '2026-12-10' },
       { tipo: 'recebimento-atrasado', id: 'rec-1:2026-12', valor: 150000, desde: '2026-12-05' },
-      { tipo: 'devolucao-atrasada', id: 'pessoa-1', valor: 3000, desde: '2026-12-10' },
+      { tipo: 'devolucao-atrasada', id: `pessoa-1:${LUCAS}`, valor: 3000, desde: '2026-12-10' },
     ])
 
     const junto = resumoDoMes(dados, '2026-12', 'junto', '2026-12-20')
@@ -545,6 +545,31 @@ describe('resumoDoMes — atenção', () => {
       { tipo: 'conta-vencida', id: 'conta-v:1', valor: 24100, desde: '2026-12-11' },
       { tipo: 'fatura-vencida', id: 'cartao-1:2026-12', valor: 8000, desde: '2026-12-10' },
     ])
+  })
+
+  it('devolução atrasada para cada um do casal tem ids diferentes', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa()],
+      movimentosDivida: [
+        umMovimentoDivida({
+          id: 'mov-l',
+          credor: LUCAS,
+          parcelas: 1,
+          primeiroVencimento: '2026-12-05',
+        }),
+        umMovimentoDivida({
+          id: 'mov-y',
+          credor: YASMIN,
+          parcelas: 1,
+          primeiroVencimento: '2026-12-06',
+        }),
+      ],
+    })
+
+    const ids = resumoDoMes(dados, '2026-12', 'casal', '2026-12-20')
+      .atencao.filter((a) => a.tipo === 'devolucao-atrasada')
+      .map((a) => a.id)
+    expect(ids).toEqual([`pessoa-1:${LUCAS}`, `pessoa-1:${YASMIN}`])
   })
 })
 
