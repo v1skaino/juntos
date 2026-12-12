@@ -91,8 +91,11 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
   da fatura. **Não existe pagamento parcial de fatura** (decisão do Lucas: não costumam
   fazer; se acontecer, o resto é lançado como uma conta nova). O app não aceita pagar
   fatura com valor menor que o total.
-- Compra lançada numa fatura **já paga** conta como paga por aquele pagamento (o valor
-  pago é a verdade; primeiro reduz o "Outros" se houver). *(decisão do Claudio)*
+- Compra lançada numa fatura **já paga** só é aceita se couber no "Outros" do ajuste
+  (reduz a diferença); fora isso o app recusa e pede para desmarcar o pagamento da fatura
+  antes. O mesmo vale para editar, apagar ou mover compra, mudar os dias do cartão, ajustar
+  a fatura ou pagar algo com cartão numa fatura já paga. *(decisão do Claudio, revista na
+  implementação: aceitar deixava o total da fatura diferente do valor pago)*
 - **Estorno/crédito**: item de valor negativo numa fatura. *(decisão do Claudio)*
 - Cartão com compras não pode ser apagado; pode ser **arquivado** (some dos cadastros
   novos, histórico fica).
@@ -153,8 +156,9 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
     data; aparecem todo mês "a receber"/"a pagar"; se passar sem pagar, **atrasado**.
   - **Sem data** (cumulativo): empréstimos avulsos; pagos quando der, nunca atrasam.
 - Tela da pessoa: total, **"Este mês"** (itens com data no mês) e **"Sem data"**.
-- **Pagamento/devolução**: por padrão o valor quita **primeiro o com data do mês** e o
-  resto abate o **sem data**; o usuário pode escolher onde abater antes de confirmar.
+- **Pagamento/devolução**: por padrão o valor quita **primeiro o com data atrasado**
+  (mais antigo primeiro), depois **o do mês**, depois os **com data futuros**, e só o resto
+  abate o **sem data** *(ordem revista pelo Claudio na implementação)*; o usuário pode escolher onde abater antes de confirmar.
   Pagamento menor que a parcela do mês deixa o restante em aberto (atrasa após o
   vencimento).
 - Vale nos dois sentidos (ex.: dívida com o Pai também pode ter itens com data).
@@ -208,7 +212,9 @@ Lucas entra na fatura e no limite do cartão do Lucas, mas conta como gasto junt
 
 - **Empresa própria**: nome, dono, CNPJ (opcional), **imposto mensal (DAS)** com valor e
   dia de vencimento, **limite anual opcional** (valor digitado pelo usuário).
-- **Notas**: são as entradas/recebimentos marcados "com nota" daquela empresa. Tela da
+- **Notas**: são as entradas/recebimentos ligados àquela empresa (o número da nota é
+  opcional; tudo que entra pela empresa conta no limite). *(revisto pelo Claudio na
+  implementação)* Tela da
   empresa: total **mês a mês** (gráfico de barras) e **total do ano**, com o limite anual
   se houver ("R$ 62.000 de R$ X, 77%").
 - **DAS**: aparece todo mês como conta a pagar (categoria Impostos, dono = dono da
