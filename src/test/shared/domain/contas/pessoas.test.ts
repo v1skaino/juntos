@@ -403,6 +403,113 @@ describe('alocarDevolucao', () => {
     })
   })
 
+  it('sobra depois do mês quita as parcelas futuras e não deixa o sem data negativo', () => {
+    // 3x R$ 100 emprestados (dez, jan, fev) e R$ 300 devolvidos em dezembro.
+    const base = dadosVazios({
+      pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],
+      contas: [
+        umaConta({
+          id: 'conta-3x',
+          tipo: 'parcelada',
+          valorTotal: 30000,
+          parcelas: 3,
+          data: '2026-12-15',
+          dono: 'lucas@x.com',
+          emprestadoPara: 'pessoa-mae',
+        }),
+      ],
+    })
+
+    const [conta] = contasPorPessoa(base, '2026-12', '2026-12-20')
+    const alocacao = alocarDevolucao(conta, 30000, '2026-12')
+    expect(alocacao).toEqual({
+      semData: 0,
+      comData: [
+        { contaId: 'conta-3x', indice: 1, valor: 10000 },
+        { contaId: 'conta-3x', indice: 2, valor: 10000 },
+        { contaId: 'conta-3x', indice: 3, valor: 10000 },
+      ],
+    })
+
+    const depois = dadosVazios({
+      ...base,
+      movimentosDivida: [
+        umMovimentoDivida({
+          id: 'mov-devolucao',
+          pessoaId: 'pessoa-mae',
+          tipo: 'abatimento',
+          valor: 30000,
+          data: '2026-12-20',
+          alocacao,
+        }),
+      ],
+    })
+    const [emMarco] = contasPorPessoa(depois, '2027-03', '2027-03-20')
+    expect(emMarco.semData).toBe(0)
+    expect(emMarco.atrasado).toBe(0)
+    expect(emMarco.quitada).toBe(true)
+  })
+
+  it('ordem: atrasado, do mês, futuras (mais antigas primeiro) e só então o sem data', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],
+      contas: [
+        umaConta({
+          id: 'conta-3x',
+          tipo: 'parcelada',
+          valorTotal: 30000,
+          parcelas: 3,
+          data: '2026-11-15',
+          dono: 'lucas@x.com',
+          emprestadoPara: 'pessoa-mae',
+        }),
+      ],
+      config: { saldoInicial: 0, dataInicio: '2026-01-01' },
+      movimentosDivida: [
+        umMovimentoDivida({ id: 'mov-avulso', pessoaId: 'pessoa-mae', valor: 5000 }),
+      ],
+    })
+
+    const [conta] = contasPorPessoa(dados, '2026-12', '2026-12-20')
+    expect(alocarDevolucao(conta, 32000, '2026-12')).toEqual({
+      semData: 2000,
+      comData: [
+        { contaId: 'conta-3x', indice: 1, valor: 10000 },
+        { contaId: 'conta-3x', indice: 2, valor: 10000 },
+        { contaId: 'conta-3x', indice: 3, valor: 10000 },
+      ],
+    })
+  })
+
+  it('escolha com o mesmo item repetido soma as partes antes de comparar', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],
+      contas: [
+        umaConta({
+          id: 'conta-geladeira',
+          valorTotal: 30000,
+          data: '2026-12-15',
+          dono: 'lucas@x.com',
+          emprestadoPara: 'pessoa-mae',
+        }),
+      ],
+      movimentosDivida: [
+        umMovimentoDivida({ id: 'mov-avulso', pessoaId: 'pessoa-mae', valor: 50000 }),
+      ],
+    })
+
+    const [conta] = contasPorPessoa(dados, '2026-12', '2026-12-05')
+    expect(() =>
+      alocarDevolucao(conta, 40000, '2026-12', {
+        semData: 0,
+        comData: [
+          { contaId: 'conta-geladeira', indice: 1, valor: 20000 },
+          { contaId: 'conta-geladeira', indice: 1, valor: 20000 },
+        ],
+      }),
+    ).toThrow('A divisão passa do que falta.')
+  })
+
   it('escolha que não fecha é recusada', () => {
     const dados = dadosVazios({
       pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],

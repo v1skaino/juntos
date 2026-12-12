@@ -52,7 +52,8 @@ function criarCategoria(
   hoje: Data,
   criadoPor: string,
 ): Categoria {
-  const fixa = FIXA_POR_NOME[nome]
+  // Só categorias de gasto são fixas (a entrada "Outros" é uma categoria comum).
+  const fixa = tipo === 'gasto' ? FIXA_POR_NOME[nome] : undefined
   return {
     id: crypto.randomUUID(),
     nome,

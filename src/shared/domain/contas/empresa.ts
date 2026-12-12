@@ -3,6 +3,7 @@
 
 import { mesDe, somarMeses } from '@/shared/domain/contas/datas'
 import { ocorrenciasDoMes, PREFIXO_DAS, type Parcela } from '@/shared/domain/contas/ocorrencias'
+import { estadoDaParcela } from '@/shared/domain/contas/pagamentos'
 import type { Centavos, DadosContas, Data, Mes } from '@/shared/domain/contas/types'
 
 export type StatusDas =
@@ -17,9 +18,10 @@ function mesesDoAno(ano: number): Mes[] {
   return Array.from({ length: 12 }, (_, i) => somarMeses(`${ano}-01`, i))
 }
 
-// Soma das entradas com nota fiscal da empresa, por mês e no ano, mais o
-// percentual do limite anual (quando houver). "Nota" = entrada com
-// `numeroNota`; sem nota não entra na soma.
+// Soma das entradas da empresa, por mês e no ano, mais o percentual do
+// limite anual (quando houver). Toda entrada com `empresaId` conta (inclusive
+// as geradas por "Recebi"): o limite do MEI é sobre o faturamento, então é
+// mais seguro contar tudo; `numeroNota` é só informação.
 export function notasDoAno(
   dados: DadosContas,
   empresaId: string,
@@ -33,7 +35,7 @@ export function notasDoAno(
   const empresa = dados.empresas.find((e) => e.id === empresaId)
   const porMes = mesesDoAno(ano).map((mes) => {
     const valor = dados.entradas
-      .filter((e) => ativo(e) && e.empresaId === empresaId && e.numeroNota && mesDe(e.data) === mes)
+      .filter((e) => ativo(e) && e.empresaId === empresaId && mesDe(e.data) === mes)
       .reduce((soma, e) => soma + e.valor, 0)
     return { mes, valor }
   })
@@ -53,8 +55,9 @@ export function notasDoAno(
 type DetalheDas = {
   mes: Mes
   status: StatusDas
-  valorDas: Centavos
-  totalPago: Centavos
+  /** Valor do DAS efetivamente pago (sem juros). */
+  pago: Centavos
+  juros: Centavos
 }
 
 // Ocorrência do DAS da empresa em `mes` (já com o valor e o dia certos,
@@ -63,24 +66,29 @@ function ocorrenciaDasDoMes(dados: DadosContas, empresaId: string, mes: Mes): Pa
   return ocorrenciasDoMes(dados, mes).find((p) => p.contaId === PREFIXO_DAS + empresaId)
 }
 
-// Soma dos pagamentos cuja `alvo` aponta para a parcela do DAS (ignora
-// `apagadoEm`: decisão enquanto a Tarefa 5 de pagamentos não existe).
-function totalPagoDaParcela(dados: DadosContas, parcela: Parcela): Centavos {
-  return dados.pagamentos
-    .filter(
-      (p) =>
-        p.alvo.tipo === 'parcela' &&
-        p.alvo.contaId === parcela.contaId &&
-        p.alvo.indice === parcela.indice,
-    )
-    .reduce((soma, p) => soma + p.valor, 0)
-}
-
-function statusDoMes(parcela: Parcela | undefined, totalPago: Centavos, hoje: Data): StatusDas {
-  if (!parcela || parcela.anteriorAoInicio) return 'antes-da-empresa'
-  if (totalPago > 0) return totalPago > parcela.valor ? 'pago-com-juros' : 'pago'
-  if (mesDe(hoje) < parcela.mesCompetencia) return 'futuro'
-  return hoje <= parcela.vencimento ? 'aberto' : 'vencido'
+// Status, valor pago e juros do DAS de um mês, pela mesma regra das outras
+// contas (`estadoDaParcela`: vale o pagamento mais novo não apagado; pago
+// com cartão conta como pago, com os juros marcados naquele momento).
+function detalheDoMes(
+  dados: DadosContas,
+  mes: Mes,
+  parcela: Parcela | undefined,
+  hoje: Data,
+): DetalheDas {
+  if (!parcela || parcela.anteriorAoInicio) {
+    return { mes, status: 'antes-da-empresa', pago: 0, juros: 0 }
+  }
+  const estado = estadoDaParcela(parcela, dados, hoje)
+  if (estado.pagamento) {
+    const pago =
+      estado.status === 'paga-via-cartao' ? parcela.valor : estado.pagamento.valor - estado.juros
+    const status: StatusDas = estado.juros > 0 ? 'pago-com-juros' : 'pago'
+    return { mes, status, pago, juros: estado.juros }
+  }
+  let status: StatusDas
+  if (mesDe(hoje) < parcela.mesCompetencia) status = 'futuro'
+  else status = hoje <= parcela.vencimento ? 'aberto' : 'vencido'
+  return { mes, status, pago: 0, juros: 0 }
 }
 
 function detalhesDasDoAno(
@@ -89,16 +97,9 @@ function detalhesDasDoAno(
   ano: number,
   hoje: Data,
 ): DetalheDas[] {
-  return mesesDoAno(ano).map((mes) => {
-    const parcela = ocorrenciaDasDoMes(dados, empresaId, mes)
-    const totalPago = parcela ? totalPagoDaParcela(dados, parcela) : 0
-    return {
-      mes,
-      status: statusDoMes(parcela, totalPago, hoje),
-      valorDas: parcela?.valor ?? 0,
-      totalPago,
-    }
-  })
+  return mesesDoAno(ano).map((mes) =>
+    detalheDoMes(dados, mes, ocorrenciaDasDoMes(dados, empresaId, mes), hoje),
+  )
 }
 
 // Status do DAS em cada mês do ano: pago (com ou sem juros), aberto,
@@ -112,9 +113,9 @@ export function dasDoAno(
   return detalhesDasDoAno(dados, empresaId, ano, hoje).map(({ mes, status }) => ({ mes, status }))
 }
 
-// Total pago em DAS no ano (valor efetivamente pago; sem juros embutido) e
-// juros pagos por atraso (valor pago acima do DAS daquele mês). Juntos,
-// `pago + juros` é o dinheiro realmente desembolsado.
+// Total pago em DAS no ano (valor do DAS pago; sem juros embutido) e juros
+// (valor pago acima do DAS daquele mês, ou os juros marcados ao pagar com
+// cartão).
 export function impostosDoAno(
   dados: DadosContas,
   empresaId: string,
@@ -122,13 +123,7 @@ export function impostosDoAno(
   hoje: Data,
 ): { pago: Centavos; juros: Centavos } {
   return detalhesDasDoAno(dados, empresaId, ano, hoje).reduce(
-    (acc, { status, valorDas, totalPago }) => {
-      if (status === 'pago') return { pago: acc.pago + totalPago, juros: acc.juros }
-      if (status === 'pago-com-juros') {
-        return { pago: acc.pago + valorDas, juros: acc.juros + (totalPago - valorDas) }
-      }
-      return acc
-    },
+    (acc, { pago, juros }) => ({ pago: acc.pago + pago, juros: acc.juros + juros }),
     { pago: 0, juros: 0 },
   )
 }

@@ -245,7 +245,8 @@ type Caixa = {
 // Caixa do mês por dono: entra = entradas + devoluções recebidas (credor);
 // sai = parcelas pagas fora de cartão (via cartão = 0) + faturas pagas,
 // separadas pelos itens (cortadas ao valor pago; o que foi pago acima do
-// total é do dono do cartão) + abatimentos de dívidas (credor).
+// total é do dono do cartão) + abatimentos de dívidas (credor) + dinheiro
+// emprestado a alguém de fora (credor).
 function caixaDoMes(ctx: Contexto, mes: Mes): Caixa {
   const { dados } = ctx
   const entrou: PorDono = new Map()
@@ -257,6 +258,13 @@ function caixaDoMes(ctx: Contexto, mes: Mes): Caixa {
   }
   for (const m of abatimentosComFora(ctx, mes)) {
     acumular(m.sentido === 'devem' ? entrou : saiu, m.credor, m.valor)
+  }
+  // Dinheiro que emprestamos a alguém de fora sai do caixa de quem emprestou
+  // (a devolução entra de volta); "aumento de dívida" (`devemos`) não mexe.
+  for (const m of dados.movimentosDivida) {
+    if (!ativo(m) || m.tipo !== 'emprestimo' || m.sentido !== 'devem') continue
+    if (!noCaixaDoMes(ctx, m.data, mes) || ehDoCasal(dados, m.pessoaId)) continue
+    acumular(saiu, m.credor, m.valor)
   }
 
   for (const p of ctx.pagamentos) {

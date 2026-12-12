@@ -131,6 +131,52 @@ describe('resumoDoMes — saldo (caixa)', () => {
     expect(resumo.saldoMes).toBe(-10000)
   })
 
+  it('dinheiro emprestado a alguém de fora sai do saldo do credor no mês da data', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa({ id: 'pessoa-pai', nome: 'Pai' })],
+      movimentosDivida: [
+        umMovimentoDivida({
+          id: 'mov-emprestei',
+          pessoaId: 'pessoa-pai',
+          sentido: 'devem',
+          tipo: 'emprestimo',
+          valor: 50000,
+          data: '2026-12-05',
+          credor: LUCAS,
+        }),
+        umMovimentoDivida({
+          id: 'mov-emprestei-parcelado',
+          pessoaId: 'pessoa-pai',
+          sentido: 'devem',
+          tipo: 'emprestimo',
+          valor: 30000,
+          data: '2026-12-06',
+          credor: LUCAS,
+          parcelas: 3,
+          primeiroVencimento: '2027-01-10',
+        }),
+        // Empréstimo entre o casal não mexe no saldo.
+        umMovimentoDivida({
+          id: 'mov-casal',
+          pessoaId: YASMIN,
+          sentido: 'devem',
+          tipo: 'emprestimo',
+          valor: 7000,
+          data: '2026-12-07',
+          credor: LUCAS,
+        }),
+      ],
+    })
+
+    const dezembro = resumoDoMes(dados, '2026-12', 'casal', '2026-12-12')
+    expect(dezembro.saiu).toBe(80000)
+    expect(dezembro.saldoMes).toBe(-80000)
+    expect(dezembro.porCategoria).toEqual([])
+    expect(resumoDoMes(dados, '2026-12', LUCAS, '2026-12-12').saiu).toBe(80000)
+    expect(resumoDoMes(dados, '2026-12', YASMIN, '2026-12-12').saiu).toBe(0)
+    expect(resumoDoMes(dados, '2027-01', 'casal', '2027-01-12').saiu).toBe(0)
+  })
+
   it('acerto entre o casal não mexe no saldo', () => {
     const dados = dadosVazios({
       movimentosDivida: [

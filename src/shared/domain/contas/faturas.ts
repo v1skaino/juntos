@@ -89,7 +89,10 @@ function itemDoAjuste(
   valor: Centavos,
   vencimento: Data,
 ): ItemFatura {
-  const categoriaOutros = dados.categorias.find((c) => c.fixa === 'outros' && ativo(c))
+  // Planilhas antigas têm a entrada "Outros" também marcada como fixa.
+  const categoriaOutros = dados.categorias.find(
+    (c) => c.fixa === 'outros' && c.tipo === 'gasto' && ativo(c),
+  )
   const conta: Conta = {
     id: `ajuste:${ajuste.id}`,
     criadoEm: ajuste.criadoEm,

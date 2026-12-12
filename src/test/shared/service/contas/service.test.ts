@@ -288,6 +288,14 @@ describe('contasService', () => {
       await contasService.gravarPlanoAtomico('planilha-e', { inserir: {}, atualizar: [] })
       expect(fetch).not.toHaveBeenCalled()
     })
+
+    it('plano só com atualizações sem campos não chama a API', async () => {
+      await contasService.gravarPlanoAtomico('planilha-f', {
+        inserir: { contas: [] },
+        atualizar: [{ aba: 'contas', id: 'conta-1', campos: {} }],
+      })
+      expect(fetch).not.toHaveBeenCalled()
+    })
   })
 
   describe('salvarConfig', () => {

@@ -103,7 +103,7 @@ function planoVazio(plano: PlanoDeEscrita): boolean {
   const insere = Object.entries(plano.inserir).some(
     ([aba, itens]) => aba !== 'config' && Array.isArray(itens) && itens.length > 0,
   )
-  return !insere && plano.atualizar.length === 0
+  return !insere && plano.atualizar.every((a) => Object.keys(a.campos).length === 0)
 }
 
 // Cria (sem `id`) ou atualiza só os campos que mudaram de um registro.

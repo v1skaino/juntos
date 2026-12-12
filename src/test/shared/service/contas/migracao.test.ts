@@ -95,6 +95,12 @@ describe('migrarParaV2', () => {
     expect(nomes).toContain('Moradia')
     expect(nomes).toContain('Salário')
     expect(nomes.filter((n: string) => n === 'Outros')).toHaveLength(2)
+    // Só o "Outros" de gasto é a categoria fixa (o de entrada não).
+    const outros = categoriasBody.values.filter((linha: unknown[]) => linha[1] === 'Outros')
+    expect(outros.map((linha: unknown[]) => [linha[2], linha[4]])).toEqual([
+      ['gasto', 'outros'],
+      ['entrada', ''],
+    ])
 
     const [driveUrl, driveInit] = vi.mocked(fetch).mock.calls[6]
     expect(driveUrl as string).toBe('https://www.googleapis.com/drive/v3/files/planilha-1')

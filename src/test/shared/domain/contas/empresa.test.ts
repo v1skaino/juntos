@@ -55,7 +55,7 @@ describe('notasDoAno', () => {
     expect(resultado.percentualLimite).toBe(60)
   })
 
-  it('entrada sem nota não entra', () => {
+  it('entrada sem empresa não entra', () => {
     const dados = dadosVazios({
       empresas: [umaEmpresa()],
       entradas: [
@@ -66,13 +66,31 @@ describe('notasDoAno', () => {
           valor: 10000,
           data: '2026-12-05',
         }),
-        umaEntrada({ id: 'e2', empresaId: 'emp-1', valor: 99999, data: '2026-12-06' }),
+        umaEntrada({ id: 'e2', valor: 99999, data: '2026-12-06' }),
       ],
     })
 
     const resultado = notasDoAno(dados, 'emp-1', 2026)
 
     expect(resultado.total).toBe(10000)
+  })
+
+  it('Recebi com empresa (sem número de nota) entra nas notas', () => {
+    const dados = dadosVazios({
+      empresas: [umaEmpresa()],
+      entradas: [
+        umaEntrada({
+          id: 'e1',
+          empresaId: 'emp-1',
+          valor: 150000,
+          data: '2026-12-05',
+          recebimentoId: 'rec-1',
+          mesRecebimento: '2026-12',
+        }),
+      ],
+    })
+
+    expect(notasDoAno(dados, 'emp-1', 2026).total).toBe(150000)
   })
 
   it('entrada de outra empresa não entra', () => {
@@ -115,6 +133,72 @@ describe('dasDoAno e impostosDoAno', () => {
     const impostos = impostosDoAno(dados, 'emp-1', 2026, '2026-12-01')
     expect(impostos.juros).toBe(320)
     expect(impostos.pago).toBe(8000)
+  })
+
+  it('DAS desmarcado não conta como pago', () => {
+    const empresa = umaEmpresa({ dasValor: 8000, dasDia: 20, dasDesde: '2026-01' })
+    const base = dadosVazios({
+      empresas: [empresa],
+      config: { saldoInicial: 0, dataInicio: '2026-01-01' },
+    })
+    const pagamento = { ...pagamentoDoDas(base, '2026-03', 8000), apagadoEm: '2026-03-26' }
+    const dados = { ...base, pagamentos: [pagamento] }
+
+    expect(
+      dasDoAno(dados, 'emp-1', 2026, '2026-12-01').find((m) => m.mes === '2026-03')?.status,
+    ).toBe('vencido')
+    expect(impostosDoAno(dados, 'emp-1', 2026, '2026-12-01')).toEqual({ pago: 0, juros: 0 })
+  })
+
+  it('desmarcar e pagar de novo vale só o pagamento mais novo (sem juros fantasma)', () => {
+    const empresa = umaEmpresa({ dasValor: 8000, dasDia: 20, dasDesde: '2026-01' })
+    const base = dadosVazios({
+      empresas: [empresa],
+      config: { saldoInicial: 0, dataInicio: '2026-01-01' },
+    })
+    const antigo = {
+      ...pagamentoDoDas(base, '2026-03', 8000),
+      id: 'pag-antigo',
+      criadoEm: '2026-03-25',
+      apagadoEm: '2026-03-26',
+    }
+    const novo = {
+      ...pagamentoDoDas(base, '2026-03', 8000),
+      id: 'pag-novo',
+      criadoEm: '2026-03-26',
+    }
+    const dados = { ...base, pagamentos: [antigo, novo] }
+
+    expect(
+      dasDoAno(dados, 'emp-1', 2026, '2026-12-01').find((m) => m.mes === '2026-03')?.status,
+    ).toBe('pago')
+    expect(impostosDoAno(dados, 'emp-1', 2026, '2026-12-01')).toEqual({ pago: 8000, juros: 0 })
+  })
+
+  it('DAS pago com cartão conta como pago, com os juros marcados', () => {
+    const empresa = umaEmpresa({ dasValor: 8000, dasDia: 20, dasDesde: '2026-01' })
+    const base = dadosVazios({
+      empresas: [empresa],
+      config: { saldoInicial: 0, dataInicio: '2026-01-01' },
+    })
+    const semJuros = {
+      ...pagamentoDoDas(base, '2026-03', 0),
+      id: 'pag-cartao-1',
+      viaCartaoContaId: 'compra-cartao-1',
+      jurosMarcados: 0,
+    }
+    const comJuros = {
+      ...pagamentoDoDas(base, '2026-04', 0),
+      id: 'pag-cartao-2',
+      viaCartaoContaId: 'compra-cartao-2',
+      jurosMarcados: 500,
+    }
+    const dados = { ...base, pagamentos: [semJuros, comJuros] }
+
+    const meses = dasDoAno(dados, 'emp-1', 2026, '2026-12-01')
+    expect(meses.find((m) => m.mes === '2026-03')?.status).toBe('pago')
+    expect(meses.find((m) => m.mes === '2026-04')?.status).toBe('pago-com-juros')
+    expect(impostosDoAno(dados, 'emp-1', 2026, '2026-12-01')).toEqual({ pago: 16000, juros: 500 })
   })
 
   it('DAS pago no valor exato vira pago, sem juros', () => {

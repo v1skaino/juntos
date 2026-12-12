@@ -8,6 +8,7 @@ import {
 import {
   dadosVazios,
   umAjusteFatura,
+  umaCategoria,
   umaConta,
   umCartao,
   umPagamentoDeFatura,
@@ -65,6 +66,20 @@ describe('faturaDoMes — ajuste', () => {
     expect(fatura.somaLancada).toBe(500000)
     expect(fatura.ajuste).toEqual({ tipo: 'outros', valor: 400000 })
     expect(fatura.total).toBe(900000)
+  })
+
+  it('a diferença usa a categoria Outros de gasto, nunca a de entrada', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      categorias: [
+        umaCategoria({ id: 'outros-entrada', nome: 'Outros', tipo: 'entrada', fixa: 'outros' }),
+        umaCategoria({ id: 'outros-gasto', nome: 'Outros', tipo: 'gasto', fixa: 'outros' }),
+      ],
+      ajustesFatura: [umAjusteFatura({ valorBanco: 900000, tipo: 'outros' })],
+    })
+    const fatura = faturaDoMes(dados, 'cartao-1', '2026-12', '2026-12-01')
+    const item = fatura.itens.find((i) => i.tipoItem === 'ajuste')
+    expect(item?.conta.categoriaId).toBe('outros-gasto')
   })
 
   it('lançar compra depois do ajuste reduz Outros para R$ 3.000 e o total continua R$ 9.000', () => {

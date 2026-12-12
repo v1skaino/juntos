@@ -104,7 +104,10 @@ async function gravarPlanoAtomico(planilhaId: string, plano: PlanoDeEscrita): Pr
     (entrada): entrada is [keyof DadosContas, Record<string, unknown>[]] =>
       entrada[0] !== 'config' && Array.isArray(entrada[1]) && entrada[1].length > 0,
   )
-  const atualizacoes = plano.atualizar.filter((a) => a.aba !== 'config')
+  // Atualização sem campos não vira request nenhum: não lê nem chama a API.
+  const atualizacoes = plano.atualizar.filter(
+    (a) => a.aba !== 'config' && Object.keys(a.campos).length > 0,
+  )
   if (insercoes.length === 0 && atualizacoes.length === 0) return
 
   const abas = [...new Set([...insercoes.map(([aba]) => aba), ...atualizacoes.map((a) => a.aba)])]

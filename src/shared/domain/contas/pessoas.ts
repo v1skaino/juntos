@@ -200,7 +200,15 @@ function validarEscolha(conta: ContaPessoa, valor: Centavos, escolha: EscolhaDev
   if (escolha.semData > conta.semData) {
     throw new Error('A divisão passa do que falta.')
   }
+  // O mesmo item pode vir em mais de uma linha: soma as partes antes de
+  // comparar com o que falta nele.
+  const porItem = new Map<string, { contaId: string; indice: number; valor: Centavos }>()
   for (const c of escolha.comData) {
+    const chave = `${c.contaId}|${c.indice}`
+    const atual = porItem.get(chave)
+    porItem.set(chave, { ...c, valor: (atual?.valor ?? 0) + c.valor })
+  }
+  for (const c of porItem.values()) {
     const item = conta.itensComData.find((i) => i.contaId === c.contaId && i.indice === c.indice)
     if (!item || c.valor > emAberto(item, item.pago)) {
       throw new Error('A divisão passa do que falta.')
@@ -210,9 +218,11 @@ function validarEscolha(conta: ContaPessoa, valor: Centavos, escolha: EscolhaDev
 
 // Devolução/pagamento de uma conta por pessoa: por padrão, quita primeiro os
 // itens com data já atrasados (meses anteriores a `mes`, mais antigos
-// primeiro), depois os itens com data do próprio `mes` (mais antigos
-// primeiro), e o resto abate o sem data; com `escolha`, usa a divisão
-// informada pelo usuário (validada contra o que ainda falta).
+// primeiro), depois os itens com data do próprio `mes`, depois os itens com
+// data futuros (mais antigos primeiro), e só o resto abate o sem data — que
+// assim nunca passa do que falta nele (o valor já não passa do total); com
+// `escolha`, usa a divisão informada pelo usuário (validada contra o que
+// ainda falta).
 export function alocarDevolucao(
   conta: ContaPessoa,
   valor: Centavos,
@@ -232,11 +242,12 @@ export function alocarDevolucao(
     compararDatas(a.vencimento, b.vencimento)
   const atrasados = conta.itensComData.filter((i) => i.mesCompetencia < mes).sort(porVencimento)
   const doMes = conta.itensComData.filter((i) => i.mesCompetencia === mes).sort(porVencimento)
+  const futuros = conta.itensComData.filter((i) => i.mesCompetencia > mes).sort(porVencimento)
 
   let restante = valor
   const comData: { contaId: string; indice: number; valor: Centavos }[] = []
 
-  for (const item of [...atrasados, ...doMes]) {
+  for (const item of [...atrasados, ...doMes, ...futuros]) {
     if (restante <= 0) break
     const faltante = emAberto(item, item.pago)
     if (faltante <= 0) continue
