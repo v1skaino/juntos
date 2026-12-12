@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PlanoDeEscrita } from '@/shared/domain/contas/editar-regra'
+import type { Cartao } from '@/shared/domain/contas/types'
 import { ABAS, CHAVES_ABAS, nomesColunas } from '@/shared/service/contas/abas'
 import { rangeDe } from '@/shared/service/contas/range'
 import { contasService } from '@/shared/service/contas/service'
@@ -98,231 +100,196 @@ describe('contasService', () => {
     })
   })
 
-  describe('inserir', () => {
-    it('garante o cabeçalho e usa append na aba certa, na ordem do cabeçalho real', async () => {
-      // cabeçalho já existe e está completo: `garantirCabecalho` só lê, não escreve.
-      vi.mocked(fetch)
-        .mockResolvedValueOnce(makeResponse({ values: [nomesColunas(ABAS.cartoes)] }))
-        .mockResolvedValueOnce(makeResponse({}))
+  describe('gravarPlanoAtomico', () => {
+    const HEADER_CONTAS = nomesColunas(ABAS.contas)
+    const HEADER_CARTOES = nomesColunas(ABAS.cartoes)
 
-      await contasService.inserir('planilha-1', 'cartoes', [
-        {
-          id: 'card-1',
-          apelido: 'Nubank',
-          cor: '#000',
-          dono: 'lucas@x.com',
-          diaFechamento: 20,
-          diaVencimento: 5,
-          limite: 500000,
-          criadoEm: '2026-01-01T00:00:00.000Z',
-          criadoPor: 'lucas@x.com',
+    function linhaConta(id: string): unknown[] {
+      return HEADER_CONTAS.map((nome) => (nome === 'id' ? id : ''))
+    }
+
+    type Abas = Record<string, { sheetId: number; header: string[]; linhas?: unknown[][] }>
+
+    // Responde cada chamada pela URL: cabeçalho (`!1:1`), aba inteira,
+    // metadados (`fields=`) e o `:batchUpdate`.
+    function rotear(abas: Abas, metadados: string[] = Object.keys(abas)) {
+      vi.mocked(fetch).mockImplementation(async (entrada, init) => {
+        const url = decodeURIComponent(String(entrada))
+        if (url.includes(':batchUpdate')) return makeResponse({})
+        if (url.includes('fields=')) {
+          return makeResponse({
+            sheets: metadados.map((title) => ({
+              properties: { title, sheetId: abas[title]?.sheetId ?? 99 },
+            })),
+          })
+        }
+        for (const [nome, aba] of Object.entries(abas)) {
+          if (url.includes(`${rangeDe(nome, '1:1')}`)) return makeResponse({ values: [aba.header] })
+          if (url.includes(`/values/${rangeDe(nome)}`)) {
+            return makeResponse({ values: [aba.header, ...(aba.linhas ?? [])] })
+          }
+        }
+        throw new Error(`chamada inesperada: ${init?.method ?? 'GET'} ${url}`)
+      })
+    }
+
+    function chamadasBatchUpdate() {
+      return vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes(':batchUpdate'))
+    }
+
+    it('grava tudo num único batchUpdate: appendCells e updateCells nas linhas achadas pelo id', async () => {
+      rotear({
+        Cartões: { sheetId: 11, header: HEADER_CARTOES },
+        Contas: {
+          sheetId: 22,
+          header: HEADER_CONTAS,
+          linhas: [linhaConta('c1'), linhaConta('c2')],
         },
-      ])
-
-      expect(fetch).toHaveBeenCalledTimes(2)
-      const [url, init] = vi.mocked(fetch).mock.calls[1]
-      const requestUrl = new URL(url as string)
-
-      expect(requestUrl.pathname).toBe(
-        `/v4/spreadsheets/planilha-1/values/${encodeURIComponent(rangeDe('Cartões'))}:append`,
-      )
-      expect(requestUrl.searchParams.get('valueInputOption')).toBe('RAW')
-      expect(requestUrl.searchParams.get('insertDataOption')).toBe('INSERT_ROWS')
-      expect(init?.method).toBe('POST')
-
-      const body = JSON.parse(init?.body as string)
-      expect(body.values).toEqual([
-        [
-          'card-1',
-          'Nubank',
-          '#000',
-          '',
-          'lucas@x.com',
-          20,
-          5,
-          500000,
-          '',
-          '2026-01-01T00:00:00.000Z',
-          'lucas@x.com',
-          '',
-        ],
-      ])
-    })
-
-    it('dois inserir seguidos não se sobrescrevem (append)', async () => {
-      vi.mocked(fetch).mockResolvedValue(makeResponse({ values: [nomesColunas(ABAS.pessoas)] }))
-
-      await contasService.inserir('planilha-1', 'pessoas', [
-        { id: 'p1', nome: 'Lucas', criadoEm: 't', criadoPor: 'lucas@x.com' },
-      ])
-      await contasService.inserir('planilha-1', 'pessoas', [
-        { id: 'p2', nome: 'Yasmin', criadoEm: 't', criadoPor: 'lucas@x.com' },
-      ])
-
-      expect(fetch).toHaveBeenCalledTimes(4)
-      const appendCalls = vi
-        .mocked(fetch)
-        .mock.calls.filter(([url]) => (url as string).includes(':append'))
-      expect(appendCalls).toHaveLength(2)
-
-      const firstBody = JSON.parse(appendCalls[0][1]?.body as string)
-      const secondBody = JSON.parse(appendCalls[1][1]?.body as string)
-      expect(firstBody.values[0][0]).toBe('p1')
-      expect(secondBody.values[0][0]).toBe('p2')
-    })
-  })
-
-  describe('atualizar', () => {
-    it('acha a linha pelo id e grava só as células que mudaram (values:batchUpdate)', async () => {
-      vi.mocked(fetch)
-        .mockResolvedValueOnce(
-          makeResponse({
-            values: [
-              ['id', 'nome', 'arquivadaEm', 'criadoEm', 'criadoPor', 'apagadoEm'],
-              ['p1', 'Lucas', '', 't', 'lucas@x.com', ''],
-              ['p2', 'Yasmin', '', 't', 'lucas@x.com', ''],
-            ],
-          }),
-        )
-        .mockResolvedValueOnce(makeResponse({}))
-
-      await contasService.atualizar('planilha-1', 'pessoas', 'p2', { nome: 'Yasmin Viscaino' })
-
-      expect(fetch).toHaveBeenCalledTimes(2)
-
-      const [getUrl] = vi.mocked(fetch).mock.calls[0]
-      expect(getUrl as string).toContain(encodeURIComponent(rangeDe('Pessoas')))
-
-      const [putUrl, putInit] = vi.mocked(fetch).mock.calls[1]
-      expect(putUrl as string).toBe(
-        'https://sheets.googleapis.com/v4/spreadsheets/planilha-1/values:batchUpdate',
-      )
-      expect(putInit?.method).toBe('POST')
-
-      const body = JSON.parse(putInit?.body as string)
-      expect(body.valueInputOption).toBe('RAW')
-      // só a célula do campo alterado (coluna `nome`, linha 3 — header + p1 + p2)
-      expect(body.data).toEqual([
-        { range: rangeDe('Pessoas', 'B3'), values: [['Yasmin Viscaino']] },
-      ])
-    })
-
-    it('grava só os campos informados, mesmo quando mais de um muda', async () => {
-      vi.mocked(fetch)
-        .mockResolvedValueOnce(
-          makeResponse({
-            values: [
-              ['id', 'nome', 'arquivadaEm', 'criadoEm', 'criadoPor', 'apagadoEm'],
-              ['p1', 'Lucas', '', 't', 'lucas@x.com', ''],
-            ],
-          }),
-        )
-        .mockResolvedValueOnce(makeResponse({}))
-
-      await contasService.atualizar('planilha-1', 'pessoas', 'p1', {
-        nome: 'Lucas V.',
-        arquivadaEm: '2026-05-01',
       })
 
-      const [, putInit] = vi.mocked(fetch).mock.calls[1]
-      const body = JSON.parse(putInit?.body as string)
-      expect(body.data).toEqual(
-        expect.arrayContaining([
-          { range: rangeDe('Pessoas', 'B2'), values: [['Lucas V.']] },
-          { range: rangeDe('Pessoas', 'C2'), values: [['2026-05-01']] },
-        ]),
-      )
-      expect(body.data).toHaveLength(2)
-    })
-
-    it('campo undefined limpa a célula (grava vazio); campos ausentes não são tocados', async () => {
-      vi.mocked(fetch)
-        .mockResolvedValueOnce(
-          makeResponse({
-            values: [
-              ['id', 'nome', 'arquivadaEm', 'criadoEm', 'criadoPor', 'apagadoEm'],
-              ['p1', 'Lucas', '2026-01-01', 't', 'lucas@x.com', ''],
-            ],
-          }),
-        )
-        .mockResolvedValueOnce(makeResponse({}))
-
-      await contasService.atualizar('planilha-1', 'pessoas', 'p1', { arquivadaEm: undefined })
-
-      expect(fetch).toHaveBeenCalledTimes(2)
-      const [, putInit] = vi.mocked(fetch).mock.calls[1]
-      const body = JSON.parse(putInit?.body as string)
-      expect(body.data).toEqual([{ range: rangeDe('Pessoas', 'C2'), values: [['']] }])
-    })
-
-    it('id inexistente lança erro', async () => {
-      vi.mocked(fetch).mockResolvedValueOnce(
-        makeResponse({
-          values: [
-            ['id', 'nome', 'arquivadaEm', 'criadoEm', 'criadoPor', 'apagadoEm'],
-            ['p1', 'Lucas', '', 't', 'lucas@x.com', ''],
+      await contasService.gravarPlanoAtomico('planilha-a', {
+        inserir: {
+          cartoes: [
+            {
+              id: 'card-1',
+              apelido: 'Nubank',
+              cor: '#000',
+              dono: 'lucas@x.com',
+              diaFechamento: 20,
+              diaVencimento: 5,
+              limite: 500000,
+              criadoEm: '2026-01-01',
+              criadoPor: 'lucas@x.com',
+            },
           ],
-        }),
+        },
+        atualizar: [
+          {
+            aba: 'contas',
+            id: 'c2',
+            campos: { descricao: 'Sofá', valoresParcelas: [100, 200], ateMes: undefined },
+          },
+        ],
+      })
+
+      const batches = chamadasBatchUpdate()
+      expect(batches).toHaveLength(1)
+      const [url, init] = batches[0]
+      expect(String(url)).toBe(
+        'https://sheets.googleapis.com/v4/spreadsheets/planilha-a:batchUpdate',
       )
+      expect(init?.method).toBe('POST')
+      // nenhuma escrita fora do batchUpdate
+      expect(
+        vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method && i.method !== 'GET'),
+      ).toHaveLength(1)
+
+      const { requests } = JSON.parse(init?.body as string)
+      const texto = (v: string) => ({ userEnteredValue: { stringValue: v } })
+      const numero = (v: number) => ({ userEnteredValue: { numberValue: v } })
+      expect(requests).toContainEqual({
+        appendCells: {
+          sheetId: 11,
+          fields: 'userEnteredValue',
+          rows: [
+            {
+              values: [
+                texto('card-1'),
+                texto('Nubank'),
+                texto('#000'),
+                {},
+                texto('lucas@x.com'),
+                numero(20),
+                numero(5),
+                numero(500000),
+                {},
+                texto('2026-01-01'),
+                texto('lucas@x.com'),
+                {},
+              ],
+            },
+          ],
+        },
+      })
+
+      const celula = (coluna: string, valor: object) => ({
+        updateCells: {
+          range: {
+            sheetId: 22,
+            startRowIndex: 2,
+            endRowIndex: 3,
+            startColumnIndex: HEADER_CONTAS.indexOf(coluna),
+            endColumnIndex: HEADER_CONTAS.indexOf(coluna) + 1,
+          },
+          rows: [{ values: [valor] }],
+          fields: 'userEnteredValue',
+        },
+      })
+      expect(requests).toContainEqual(celula('descricao', texto('Sofá')))
+      expect(requests).toContainEqual(celula('valoresParcelas', texto('[100,200]')))
+      // undefined limpa a célula
+      expect(requests).toContainEqual(celula('ateMes', {}))
+      expect(requests).toHaveLength(4)
+    })
+
+    it('id inexistente lança erro sem gravar nada', async () => {
+      rotear({ Contas: { sheetId: 22, header: HEADER_CONTAS, linhas: [linhaConta('c1')] } })
 
       await expect(
-        contasService.atualizar('planilha-1', 'pessoas', 'nao-existe', { nome: 'X' }),
-      ).rejects.toThrow()
-      expect(fetch).toHaveBeenCalledTimes(1)
+        contasService.gravarPlanoAtomico('planilha-b', {
+          inserir: {},
+          atualizar: [{ aba: 'contas', id: 'nao-existe', campos: { descricao: 'x' } }],
+        }),
+      ).rejects.toThrow('o id "nao-existe" não existe em "Contas"')
+      expect(chamadasBatchUpdate()).toHaveLength(0)
     })
 
-    it('cabeçalho sem a coluna necessária: acrescenta a coluna antes de gravar', async () => {
-      vi.mocked(fetch)
-        // lerTabela: cabeçalho ainda não tem `arquivadaEm`
-        .mockResolvedValueOnce(
-          makeResponse({
-            values: [
-              ['id', 'nome', 'criadoEm', 'criadoPor', 'apagadoEm'],
-              ['p1', 'Lucas', 't', 'lucas@x.com', ''],
-            ],
-          }),
-        )
-        // garantirCabecalho: relê o cabeçalho
-        .mockResolvedValueOnce(
-          makeResponse({ values: [['id', 'nome', 'criadoEm', 'criadoPor', 'apagadoEm']] }),
-        )
-        // garantirCabecalho: escreve a coluna que falta
-        .mockResolvedValueOnce(makeResponse({}))
-        // grava a célula
-        .mockResolvedValueOnce(makeResponse({}))
+    it('centavos não inteiro lança erro sem gravar nada', async () => {
+      rotear({ Contas: { sheetId: 22, header: HEADER_CONTAS, linhas: [linhaConta('c1')] } })
 
-      await contasService.atualizar('planilha-1', 'pessoas', 'p1', { arquivadaEm: '2026-05-01' })
-
-      expect(fetch).toHaveBeenCalledTimes(4)
-      const [, putInit] = vi.mocked(fetch).mock.calls[3]
-      const body = JSON.parse(putInit?.body as string)
-      // `arquivadaEm` virou a 6ª coluna (F), linha 2
-      expect(body.data).toEqual([{ range: rangeDe('Pessoas', 'F2'), values: [['2026-05-01']] }])
+      await expect(
+        contasService.gravarPlanoAtomico('planilha-c', {
+          inserir: {},
+          atualizar: [{ aba: 'contas', id: 'c1', campos: { valorTotal: 10.5 } }],
+        }),
+      ).rejects.toThrow('centavos inteiro')
+      expect(chamadasBatchUpdate()).toHaveLength(0)
     })
-  })
 
-  describe('apagar', () => {
-    it('marca apagadoEm na linha encontrada', async () => {
-      vi.mocked(fetch)
-        .mockResolvedValueOnce(
-          makeResponse({
-            values: [
-              ['id', 'nome', 'arquivadaEm', 'criadoEm', 'criadoPor', 'apagadoEm'],
-              ['p1', 'Lucas', '', 't', 'lucas@x.com', ''],
-            ],
-          }),
-        )
-        .mockResolvedValueOnce(makeResponse({}))
+    it('guarda os ids das abas por planilha e busca de novo quando falta uma aba', async () => {
+      const abas: Abas = {
+        Contas: { sheetId: 22, header: HEADER_CONTAS, linhas: [linhaConta('c1')] },
+        Cartões: { sheetId: 11, header: HEADER_CARTOES },
+      }
+      const plano = (aba: 'contas' | 'cartoes'): PlanoDeEscrita =>
+        aba === 'contas'
+          ? { inserir: {}, atualizar: [{ aba, id: 'c1', campos: { descricao: 'x' } }] }
+          : {
+              inserir: { cartoes: [{ id: 'k', criadoEm: 't', criadoPor: 'l' } as Cartao] },
+              atualizar: [],
+            }
+      const buscasDeMetadados = () =>
+        vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('fields=')).length
 
-      await contasService.apagar('planilha-1', 'pessoas', 'p1', '2026-05-01T00:00:00.000Z')
+      rotear(abas, ['Contas'])
+      await contasService.gravarPlanoAtomico('planilha-d', plano('contas'))
+      await contasService.gravarPlanoAtomico('planilha-d', plano('contas'))
+      expect(buscasDeMetadados()).toBe(1)
 
-      const [, putInit] = vi.mocked(fetch).mock.calls[1]
-      const body = JSON.parse(putInit?.body as string)
-      expect(body.data).toEqual([
-        { range: rangeDe('Pessoas', 'F2'), values: [['2026-05-01T00:00:00.000Z']] },
-      ])
+      // aba criada depois: não está no cache, busca de novo
+      rotear(abas, ['Contas', 'Cartões'])
+      await contasService.gravarPlanoAtomico('planilha-d', plano('cartoes'))
+      expect(buscasDeMetadados()).toBe(2)
+      const { requests } = JSON.parse(chamadasBatchUpdate().at(-1)?.[1]?.body as string)
+      expect(requests[0].appendCells.sheetId).toBe(11)
+    })
+
+    it('plano vazio não chama a API', async () => {
+      await contasService.gravarPlanoAtomico('planilha-e', { inserir: {}, atualizar: [] })
+      expect(fetch).not.toHaveBeenCalled()
     })
   })
+
   describe('salvarConfig', () => {
     it('grava a linha da configuração (A2) na ordem do cabeçalho real', async () => {
       vi.mocked(fetch)

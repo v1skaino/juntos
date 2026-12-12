@@ -8,6 +8,7 @@ import { SessionStatus } from '@/shared/contexts/session/types'
 import type { SessionContextValue } from '@/shared/contexts/session/types'
 import { SpreadsheetContext } from '@/shared/contexts/spreadsheet/context'
 import type { SpreadsheetContextValue } from '@/shared/contexts/spreadsheet/types'
+import type { PlanoDeEscrita } from '@/shared/domain/contas/editar-regra'
 import { parcelasDaConta } from '@/shared/domain/contas/ocorrencias'
 import type { DadosContas } from '@/shared/domain/contas/types'
 import { useContas } from '@/shared/hooks/use-contas'
@@ -25,9 +26,7 @@ import {
 vi.mock('@/shared/service/contas/service', () => ({
   contasService: {
     lerTudo: vi.fn(),
-    inserir: vi.fn(),
-    atualizar: vi.fn(),
-    apagar: vi.fn(),
+    gravarPlanoAtomico: vi.fn(),
     salvarConfig: vi.fn(),
   },
 }))
@@ -85,6 +84,20 @@ function renderContas() {
   return renderHook(() => useContas(), { wrapper })
 }
 
+const gravar = () => vi.mocked(contasService.gravarPlanoAtomico)
+
+function planosGravados(): PlanoDeEscrita[] {
+  return gravar().mock.calls.map(([, plano]) => plano)
+}
+
+function inseridos(aba: keyof DadosContas): unknown[] {
+  return planosGravados().flatMap((p) => (p.inserir[aba] as unknown[] | undefined) ?? [])
+}
+
+function atualizacoes(): PlanoDeEscrita['atualizar'] {
+  return planosGravados().flatMap((p) => p.atualizar)
+}
+
 async function renderPronto(dados: DadosContas = dadosIniciais()) {
   vi.mocked(contasService.lerTudo).mockResolvedValue(dados)
   const hook = renderContas()
@@ -94,8 +107,7 @@ async function renderPronto(dados: DadosContas = dadosIniciais()) {
 
 describe('ContasProvider', () => {
   beforeEach(() => {
-    vi.mocked(contasService.inserir).mockReset().mockResolvedValue(undefined)
-    vi.mocked(contasService.atualizar).mockReset().mockResolvedValue(undefined)
+    gravar().mockReset().mockResolvedValue(undefined)
     vi.mocked(contasService.salvarConfig).mockReset().mockResolvedValue(undefined)
     vi.mocked(contasService.lerTudo).mockReset()
   })
@@ -131,7 +143,7 @@ describe('ContasProvider', () => {
       ).rejects.toThrow('O valor pago não pode ser menor que o total da fatura')
     })
 
-    expect(contasService.inserir).not.toHaveBeenCalled()
+    expect(gravar()).not.toHaveBeenCalled()
     expect(result.current.dados?.pagamentos).toEqual([])
   })
 
@@ -140,7 +152,7 @@ describe('ContasProvider', () => {
 
     await act(() => result.current.acoes.pagarFatura('cartao-1', '2026-12', 10000, '2026-12-20'))
 
-    expect(contasService.inserir).toHaveBeenCalledWith('planilha-1', 'pagamentos', [
+    expect(inseridos('pagamentos')).toEqual([
       expect.objectContaining({
         alvo: { tipo: 'fatura', cartaoId: 'cartao-1', mes: '2026-12' },
         valor: 10000,
@@ -163,10 +175,10 @@ describe('ContasProvider', () => {
       }),
     )
 
-    expect(contasService.inserir).toHaveBeenCalledWith('planilha-1', 'contas', [
+    expect(inseridos('contas')).toEqual([
       expect.objectContaining({ cartaoId: 'cartao-1', valorTotal: 26000, parcelas: 2 }),
     ])
-    expect(contasService.inserir).toHaveBeenCalledWith('planilha-1', 'pagamentos', [
+    expect(inseridos('pagamentos')).toEqual([
       expect.objectContaining({
         alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 },
         valor: 0,
@@ -186,7 +198,7 @@ describe('ContasProvider', () => {
     const dados = dadosIniciais()
     const { result } = await renderPronto(dados)
     let liberar: (erro: Error) => void = () => undefined
-    vi.mocked(contasService.inserir).mockReturnValueOnce(
+    gravar().mockReturnValueOnce(
       new Promise((_, reject) => {
         liberar = reject
       }),
@@ -214,17 +226,19 @@ describe('ContasProvider', () => {
     vi.useFakeTimers()
 
     await act(() => result.current.acoes.apagarConta('luz'))
-    expect(contasService.atualizar).toHaveBeenCalledWith('planilha-1', 'contas', 'luz', {
-      apagadoEm: '2026-12-20',
+    expect(gravar()).toHaveBeenCalledWith('planilha-1', {
+      inserir: {},
+      atualizar: [{ aba: 'contas', id: 'luz', campos: { apagadoEm: '2026-12-20' } }],
     })
     expect(result.current.dados?.contas.find((c) => c.id === 'luz')?.apagadoEm).toBe('2026-12-20')
 
     await act(() => vi.advanceTimersByTimeAsync(9000))
     await act(() => result.current.desfazer())
 
-    expect(contasService.atualizar).toHaveBeenLastCalledWith('planilha-1', 'contas', 'luz', {
-      apagadoEm: undefined,
-    })
+    expect(planosGravados().at(-1)?.atualizar).toEqual([
+      { aba: 'contas', id: 'luz', campos: { apagadoEm: undefined } },
+    ])
+    expect('apagadoEm' in (planosGravados().at(-1)?.atualizar[0].campos ?? {})).toBe(true)
     expect(result.current.dados).toEqual(dados)
   })
 
@@ -236,7 +250,7 @@ describe('ContasProvider', () => {
     await act(() => vi.advanceTimersByTimeAsync(10001))
     await act(() => result.current.desfazer())
 
-    expect(contasService.atualizar).toHaveBeenCalledTimes(1)
+    expect(gravar()).toHaveBeenCalledTimes(1)
     expect(result.current.dados?.contas.find((c) => c.id === 'luz')?.apagadoEm).toBe('2026-12-20')
   })
 
@@ -250,12 +264,9 @@ describe('ContasProvider', () => {
 
     await act(() => result.current.desfazer())
 
-    expect(contasService.atualizar).toHaveBeenLastCalledWith(
-      'planilha-1',
-      'excecoes',
-      excecao?.id,
-      { apagadoEm: '2026-12-20' },
-    )
+    expect(planosGravados().at(-1)?.atualizar).toEqual([
+      { aba: 'excecoes', id: excecao?.id, campos: { apagadoEm: '2026-12-20' } },
+    ])
     expect(result.current.dados?.excecoes[0].apagadoEm).toBe('2026-12-20')
   })
 
@@ -288,10 +299,9 @@ describe('ContasProvider', () => {
       await result.current.acoes.salvarCartao({ ...umCartao(), apelido: 'Roxo' })
     })
 
-    expect(contasService.atualizar).toHaveBeenCalledWith('planilha-1', 'cartoes', 'cartao-1', {
-      apelido: 'Roxo',
-      final4: undefined,
-    })
+    expect(atualizacoes()).toEqual([
+      { aba: 'cartoes', id: 'cartao-1', campos: { apelido: 'Roxo', final4: undefined } },
+    ])
     expect(result.current.dados?.cartoes[0]).toEqual({ ...umCartao(), apelido: 'Roxo' })
   })
 
@@ -300,7 +310,7 @@ describe('ContasProvider', () => {
 
     await act(() => result.current.acoes.salvarConta({ ...luz, valorTotal: 30000 }, 'este', 1))
 
-    expect(contasService.inserir).toHaveBeenCalledWith('planilha-1', 'excecoes', [
+    expect(inseridos('excecoes')).toEqual([
       expect.objectContaining({ contaId: 'luz', indice: 1, valor: 30000 }),
     ])
     expect(result.current.dados?.excecoes).toHaveLength(1)
@@ -316,7 +326,7 @@ describe('ContasProvider', () => {
         result.current.acoes.salvarConta({ ...compra, valorTotal: 5000 }),
       ).rejects.toThrow('Essa compra já está numa fatura paga.')
     })
-    expect(contasService.atualizar).not.toHaveBeenCalled()
+    expect(gravar()).not.toHaveBeenCalled()
   })
 
   it('apagar compra com fatura paga é recusado sem gravar', async () => {
@@ -329,14 +339,14 @@ describe('ContasProvider', () => {
         'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.',
       )
     })
-    expect(contasService.atualizar).not.toHaveBeenCalled()
+    expect(gravar()).not.toHaveBeenCalled()
   })
 
   it('duas ações seguidas gravam uma depois da outra', async () => {
     const dados = dadosIniciais()
     const { result } = await renderPronto(dados)
     let liberar: () => void = () => undefined
-    vi.mocked(contasService.inserir).mockReturnValueOnce(
+    gravar().mockReturnValueOnce(
       new Promise<void>((resolve) => {
         liberar = resolve
       }),
@@ -348,16 +358,16 @@ describe('ContasProvider', () => {
       primeira = result.current.acoes.salvarPessoa({ nome: 'Mãe' })
       segunda = result.current.acoes.salvarPessoa({ nome: 'Pai' })
     })
-    await waitFor(() => expect(contasService.inserir).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(gravar()).toHaveBeenCalledTimes(1))
     await act(() => Promise.resolve())
-    expect(contasService.inserir).toHaveBeenCalledTimes(1)
+    expect(gravar()).toHaveBeenCalledTimes(1)
 
     await act(async () => {
       liberar()
       await primeira
       await segunda
     })
-    expect(contasService.inserir).toHaveBeenCalledTimes(2)
+    expect(gravar()).toHaveBeenCalledTimes(2)
     expect(result.current.dados?.pessoas.map((p) => p.nome)).toEqual(['Mãe', 'Pai'])
   })
 
@@ -366,7 +376,7 @@ describe('ContasProvider', () => {
 
     await act(() => result.current.acoes.salvarTema('floresta'))
 
-    expect(contasService.inserir).toHaveBeenCalledWith('planilha-1', 'preferencias', [
+    expect(inseridos('preferencias')).toEqual([
       expect.objectContaining({ email: EMAIL, tema: 'floresta' }),
     ])
   })
@@ -399,10 +409,11 @@ describe('ContasProvider', () => {
       })
     }
 
-    it('pagarComCartao com a segunda gravação falhando recarrega da planilha', async () => {
+    it('pagarComCartao com a gravação falhando recarrega da planilha', async () => {
       const { result } = await renderPronto()
+      // o que a planilha tiver de verdade (ex.: outra pessoa gravou algo)
       const naPlanilha = dadosIniciais({ contas: [compra, luz, parcial] })
-      vi.mocked(contasService.inserir).mockResolvedValueOnce(undefined).mockRejectedValueOnce(ERRO)
+      gravar().mockRejectedValueOnce(ERRO)
       vi.mocked(contasService.lerTudo).mockResolvedValueOnce(naPlanilha)
 
       await act(async () => {
@@ -416,7 +427,7 @@ describe('ContasProvider', () => {
     it('se a releitura também falha, volta aos dados de antes', async () => {
       const dados = dadosIniciais()
       const { result } = await renderPronto(dados)
-      vi.mocked(contasService.inserir).mockRejectedValueOnce(ERRO)
+      gravar().mockRejectedValueOnce(ERRO)
       vi.mocked(contasService.lerTudo).mockRejectedValueOnce(new Error('sem rede'))
 
       await act(async () => {
@@ -430,13 +441,11 @@ describe('ContasProvider', () => {
       const { result } = await renderPronto()
       const naPlanilha = dadosIniciais({ contas: [compra, luz, parcial] })
       let falhar: (erro: Error) => void = () => undefined
-      vi.mocked(contasService.inserir)
-        .mockResolvedValueOnce(undefined)
-        .mockReturnValueOnce(
-          new Promise((_, reject) => {
-            falhar = reject
-          }),
-        )
+      gravar().mockReturnValueOnce(
+        new Promise((_, reject) => {
+          falhar = reject
+        }),
+      )
       vi.mocked(contasService.lerTudo).mockResolvedValueOnce(naPlanilha)
 
       let n: Promise<void> = Promise.resolve()
@@ -445,7 +454,7 @@ describe('ContasProvider', () => {
         n = pagarLuzComCartao(result)
         n1 = result.current.acoes.salvarPessoa({ nome: 'Mãe' })
       })
-      await waitFor(() => expect(contasService.inserir).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(gravar()).toHaveBeenCalledTimes(1))
 
       await act(async () => {
         falhar(ERRO)
@@ -471,7 +480,7 @@ describe('ContasProvider', () => {
       await act(() => result.current.acoes.pagarParcela(parcela, 24100, '2026-12-20'))
       await act(() => result.current.desfazer())
 
-      expect(contasService.atualizar).toHaveBeenCalledTimes(1)
+      expect(gravar()).toHaveBeenCalledTimes(2)
       const ativos = result.current.dados?.pagamentos.filter((p) => !p.apagadoEm)
       expect(ativos).toHaveLength(1)
     })
@@ -492,7 +501,7 @@ describe('ContasProvider', () => {
       await waitFor(() => expect(result.current.status).toBe('ready'))
 
       let liberar: () => void = () => undefined
-      vi.mocked(contasService.inserir).mockReturnValueOnce(
+      gravar().mockReturnValueOnce(
         new Promise<void>((resolve) => {
           liberar = resolve
         }),
@@ -503,7 +512,7 @@ describe('ContasProvider', () => {
         n = result.current.acoes.salvarPessoa({ nome: 'Mãe' })
         n1 = result.current.acoes.salvarPessoa({ nome: 'Pai' })
       })
-      await waitFor(() => expect(contasService.inserir).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(gravar()).toHaveBeenCalledTimes(1))
 
       const outra: AppFile = { ...PLANILHA, id: 'planilha-2' }
       planilhaAtual = { ...PLANILHA_ATIVA, active: outra, candidates: [outra] }
@@ -519,7 +528,7 @@ describe('ContasProvider', () => {
         await n
         await expect(n1).rejects.toThrow('A planilha mudou. Tente de novo.')
       })
-      expect(contasService.inserir).toHaveBeenCalledTimes(1)
+      expect(gravar()).toHaveBeenCalledTimes(1)
 
       await waitFor(() => expect(result.current.status).toBe('ready'))
       expect(contasService.lerTudo).toHaveBeenLastCalledWith('planilha-2')
@@ -538,7 +547,7 @@ describe('ContasProvider', () => {
           'Essa compra já está numa fatura paga.',
         )
       })
-      expect(contasService.inserir).not.toHaveBeenCalled()
+      expect(gravar()).not.toHaveBeenCalled()
     })
 
     it('devolução com valor zero ou negativo é recusada', async () => {
@@ -551,7 +560,7 @@ describe('ContasProvider', () => {
           'O valor precisa ser maior que zero.',
         )
       })
-      expect(contasService.inserir).not.toHaveBeenCalled()
+      expect(gravar()).not.toHaveBeenCalled()
     })
 
     it('devolução ambígua pede a escolha da dívida', async () => {
@@ -570,6 +579,111 @@ describe('ContasProvider', () => {
           result.current.acoes.devolucao('pessoa-1', 1000, '2026-12-20'),
         ).rejects.toThrow('Escolha a qual dívida essa devolução se refere.')
       })
+    })
+  })
+
+  describe('fix round 2', () => {
+    it('editar esta e as próximas com falha não deixa nada gravado', async () => {
+      const parcelada = umaConta({
+        id: 'sofa',
+        tipo: 'parcelada',
+        valorTotal: 30000,
+        parcelas: 3,
+        data: '2026-12-15',
+      })
+      const pago = umPagamento({
+        id: 'pag-3',
+        alvo: { tipo: 'parcela', contaId: 'sofa', indice: 3 },
+      })
+      const dados = dadosIniciais({ contas: [compra, luz, parcelada], pagamentos: [pago] })
+      const { result } = await renderPronto(dados)
+      const ERRO = new Error('Não foi possível salvar as mudanças na planilha')
+      gravar().mockRejectedValueOnce(ERRO)
+      vi.mocked(contasService.lerTudo).mockResolvedValueOnce(dados)
+
+      await act(async () => {
+        await expect(
+          result.current.acoes.salvarConta({ ...parcelada, descricao: 'Sofá novo' }, 'proximos', 2),
+        ).rejects.toBe(ERRO)
+      })
+
+      // uma única gravação com o plano inteiro (nova regra + fim da antiga +
+      // pagamento reapontado): o Sheets aplica tudo ou nada
+      expect(gravar()).toHaveBeenCalledTimes(1)
+      const plano = planosGravados()[0]
+      expect(plano.inserir.contas).toHaveLength(1)
+      expect(plano.atualizar).toEqual(
+        expect.arrayContaining([
+          { aba: 'contas', id: 'sofa', campos: { ateMes: '2026-12' } },
+          expect.objectContaining({ aba: 'pagamentos', id: 'pag-3' }),
+        ]),
+      )
+      expect(contasService.lerTudo).toHaveBeenCalledTimes(2)
+      expect(result.current.dados).toEqual(dados)
+    })
+
+    it('pagar com cartão numa data de fatura já paga é recusado', async () => {
+      const { result } = await renderPronto(
+        dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
+      )
+      const parcela = parcelasDaConta(luz, dadosIniciais(), '2026-12')[0]
+
+      await act(async () => {
+        await expect(
+          // 20/11 cai na fatura 2026-12, já paga
+          result.current.acoes.pagarComCartao(parcela, {
+            cartaoId: 'cartao-1',
+            vezes: 1,
+            totalNoCartao: 24100,
+            data: '2026-11-20',
+          }),
+        ).rejects.toThrow('Essa compra já está numa fatura paga.')
+      })
+      expect(gravar()).not.toHaveBeenCalled()
+    })
+
+    it('ação sem mudança não grava nem esquece o desfazer pendente', async () => {
+      const dados = dadosIniciais({ cartoes: [umCartao()] })
+      const { result } = await renderPronto(dados)
+
+      await act(() => result.current.acoes.apagarConta('luz'))
+      await act(async () => {
+        await result.current.acoes.salvarCartao(umCartao())
+      })
+      expect(gravar()).toHaveBeenCalledTimes(1)
+
+      await act(() => result.current.desfazer())
+      expect(gravar()).toHaveBeenCalledTimes(2)
+      expect(result.current.dados).toEqual(dados)
+    })
+
+    it('falha ao carregar a planilha nova: ação na fila diz que os dados não carregaram', async () => {
+      let planilhaAtual: SpreadsheetContextValue = PLANILHA_ATIVA
+      function wrapper({ children }: { children: ReactNode }) {
+        return (
+          <SessionContext.Provider value={SESSAO}>
+            <SpreadsheetContext.Provider value={planilhaAtual}>
+              <ContasProvider>{children}</ContasProvider>
+            </SpreadsheetContext.Provider>
+          </SessionContext.Provider>
+        )
+      }
+      vi.mocked(contasService.lerTudo).mockResolvedValueOnce(dadosIniciais())
+      const { result, rerender } = renderHook(() => useContas(), { wrapper })
+      await waitFor(() => expect(result.current.status).toBe('ready'))
+
+      const outra: AppFile = { ...PLANILHA, id: 'planilha-2' }
+      planilhaAtual = { ...PLANILHA_ATIVA, active: outra, candidates: [outra] }
+      vi.mocked(contasService.lerTudo).mockRejectedValueOnce(new Error('sem rede'))
+      rerender()
+      await waitFor(() => expect(result.current.status).toBe('error'))
+
+      await act(async () => {
+        await expect(result.current.acoes.salvarPessoa({ nome: 'Mãe' })).rejects.toThrow(
+          'Os dados das contas ainda não carregaram.',
+        )
+      })
+      expect(gravar()).not.toHaveBeenCalled()
     })
   })
 })

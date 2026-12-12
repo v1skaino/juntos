@@ -380,23 +380,6 @@ export function garantirFaturasPagasIntactas(
   }
 }
 
-// Atalho de `garantirFaturasPagasIntactas` para a edição de uma regra:
-// monta o plano de `editarRegra` (sem gravar nada) e compara.
-export function garantirForaDeFaturaPaga(
-  dados: DadosContas,
-  contaId: string,
-  indice: number,
-  mudancas: Partial<Conta>,
-  escopo: EscopoEdicao,
-  hoje: Data,
-): void {
-  if (!contasComDas(dados).some((c) => c.id === contaId)) return
-  let n = 0
-  const agora: Agora = { id: () => `simulacao-${++n}`, hoje, quem: '' }
-  const plano = editarRegra(dados, contaId, indice, mudancas, escopo, agora)
-  garantirFaturasPagasIntactas(dados, aplicarPlano(dados, plano), hoje)
-}
-
 // Aplica um plano de escrita a uma cópia de `dados` (o que a planilha vai
 // ficar depois de gravado): acrescenta os itens de `inserir` e mescla os
 // `campos` de `atualizar`, removendo os que vierem `undefined` (célula

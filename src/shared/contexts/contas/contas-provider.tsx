@@ -99,16 +99,11 @@ function planoInverso(anterior: DadosContas, plano: PlanoDeEscrita, hoje: string
   return { inserir: {}, atualizar }
 }
 
-// Grava primeiro as atualizações e só depois os itens novos: a maioria das
-// falhas acontece antes de qualquer linha nova ser criada.
-async function gravarPlano(planilhaId: string, plano: PlanoDeEscrita): Promise<void> {
-  for (const { aba, id, campos } of plano.atualizar) {
-    await contasService.atualizar(planilhaId, aba, id, campos as Record<string, unknown>)
-  }
-  for (const [aba, itens] of Object.entries(plano.inserir)) {
-    if (aba === 'config' || !Array.isArray(itens) || itens.length === 0) continue
-    await contasService.inserir(planilhaId, aba as AbaDeRegistros, itens as object[])
-  }
+function planoVazio(plano: PlanoDeEscrita): boolean {
+  const insere = Object.entries(plano.inserir).some(
+    ([aba, itens]) => aba !== 'config' && Array.isArray(itens) && itens.length > 0,
+  )
+  return !insere && plano.atualizar.length === 0
 }
 
 // Cria (sem `id`) ou atualiza só os campos que mudaram de um registro.
@@ -202,13 +197,17 @@ function ContasProvider({ children }: ContasProviderProps) {
         const agora: Agora = { hoje: hojeLocal(), quem: quemRef.current, id: novoId }
         const { plano, config, resultado, exclusao } = montar(anterior, agora)
 
+        // Nada a gravar: não mexe nos dados nem no "desfazer" pendente.
+        if (planoVazio(plano) && !config) return resultado as T
+
         const aplicado = aplicarPlano(anterior, plano)
         definirDados(config ? { ...aplicado, config } : aplicado)
         try {
-          await gravarPlano(id, plano)
+          // O plano inteiro numa só chamada atômica (tudo ou nada).
+          if (!planoVazio(plano)) await contasService.gravarPlanoAtomico(id, plano)
           if (config) await contasService.salvarConfig(id, config)
         } catch (err) {
-          // Parte do plano pode ter sido gravada: a planilha é a verdade.
+          // A planilha é a verdade (outra pessoa pode ter gravado algo).
           let depoisDaFalha = anterior
           try {
             depoisDaFalha = await contasService.lerTudo(id)
@@ -254,6 +253,9 @@ function ContasProvider({ children }: ContasProviderProps) {
           setStatus('ready')
         } catch (err) {
           if (planilhaRef.current !== id) return
+          // Falhou a primeira leitura desta planilha: nenhum dado em memória
+          // é dela, então ações na fila caem em "ainda não carregaram".
+          if (planilhaDosDadosRef.current !== id) planilhaDosDadosRef.current = null
           setError(err instanceof Error ? err.message : 'Não foi possível carregar as contas')
           // Com dados já carregados, uma recarga que falha mantém a tela.
           if (!dadosRef.current) setStatus('error')
@@ -369,13 +371,13 @@ function ContasProvider({ children }: ContasProviderProps) {
         executar<void>((d, agora) => {
           const conta = contasComDas(d).find((c) => c.id === parcela.contaId)
           if (!conta) throw new Error(`Conta ${parcela.contaId} não encontrada`)
-          const plano = planoPagarComCartao(parcela, conta, opcoes, agora)
-          return {
-            plano: {
-              inserir: { contas: [plano.conta], pagamentos: [plano.pagamento] },
-              atualizar: [],
-            },
+          const gerado = planoPagarComCartao(parcela, conta, opcoes, agora)
+          const plano: PlanoDeEscrita = {
+            inserir: { contas: [gerado.conta], pagamentos: [gerado.pagamento] },
+            atualizar: [],
           }
+          garantirFaturasPagasIntactas(d, aplicarPlano(d, plano), agora.hoje)
+          return { plano }
         }),
 
       desmarcarPagamento: (id) =>

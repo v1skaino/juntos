@@ -3,11 +3,11 @@ import {
   aplicarPlano,
   editarRegra,
   garantirFaturasPagasIntactas,
-  garantirForaDeFaturaPaga,
+  type EscopoEdicao,
 } from '@/shared/domain/contas/editar-regra'
 import { faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
 import { parcelasDaConta } from '@/shared/domain/contas/ocorrencias'
-import type { Conta, ExcecaoParcela, Pagamento } from '@/shared/domain/contas/types'
+import type { Conta, DadosContas, ExcecaoParcela, Pagamento } from '@/shared/domain/contas/types'
 import {
   dadosVazios,
   umaConta,
@@ -442,7 +442,21 @@ describe('editarRegra: DAS', () => {
   })
 })
 
-describe('garantirForaDeFaturaPaga', () => {
+// Monta o plano de `editarRegra`, aplica em memória e confere as faturas
+// pagas (o que o provider faz antes de gravar uma edição).
+function editarEConferir(
+  dados: DadosContas,
+  contaId: string,
+  indice: number,
+  mudancas: Partial<Conta>,
+  escopo: EscopoEdicao,
+  hoje: string,
+): void {
+  const plano = editarRegra(dados, contaId, indice, mudancas, escopo, { ...agora(), hoje })
+  garantirFaturasPagasIntactas(dados, aplicarPlano(dados, plano), hoje)
+}
+
+describe('garantirFaturasPagasIntactas', () => {
   const MENSAGEM = 'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'
   // Compra em 11/12 (depois do fechamento, dia 3), 3x: faturas 2027-01, 02 e 03.
   const compra = umaConta({
@@ -466,32 +480,32 @@ describe('garantirForaDeFaturaPaga', () => {
   const hoje = '2027-01-12'
 
   it('só esta: recusa a parcela da fatura paga e libera as outras', () => {
+    expect(() => editarEConferir(dados, 'conta-1', 1, { valorTotal: 5000 }, 'este', hoje)).toThrow(
+      MENSAGEM,
+    )
     expect(() =>
-      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { valorTotal: 5000 }, 'este', hoje),
-    ).toThrow(MENSAGEM)
-    expect(() =>
-      garantirForaDeFaturaPaga(dados, 'conta-1', 2, { valorTotal: 5000 }, 'este', hoje),
+      editarEConferir(dados, 'conta-1', 2, { valorTotal: 5000 }, 'este', hoje),
     ).not.toThrow()
   })
 
   it('esta e as próximas: recusa a partir da parcela paga, libera depois dela', () => {
     expect(() =>
-      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { apagadoEm: hoje }, 'proximos', hoje),
+      editarEConferir(dados, 'conta-1', 1, { apagadoEm: hoje }, 'proximos', hoje),
     ).toThrow(MENSAGEM)
     expect(() =>
-      garantirForaDeFaturaPaga(dados, 'conta-1', 2, { apagadoEm: hoje }, 'proximos', hoje),
+      editarEConferir(dados, 'conta-1', 2, { apagadoEm: hoje }, 'proximos', hoje),
     ).not.toThrow()
   })
 
   it('todas: apagar ou mudar valor recusa; mudar só a descrição libera', () => {
+    expect(() => editarEConferir(dados, 'conta-1', 1, { apagadoEm: hoje }, 'todos', hoje)).toThrow(
+      MENSAGEM,
+    )
+    expect(() => editarEConferir(dados, 'conta-1', 1, { valorTotal: 1 }, 'todos', hoje)).toThrow(
+      MENSAGEM,
+    )
     expect(() =>
-      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { apagadoEm: hoje }, 'todos', hoje),
-    ).toThrow(MENSAGEM)
-    expect(() =>
-      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { valorTotal: 1 }, 'todos', hoje),
-    ).toThrow(MENSAGEM)
-    expect(() =>
-      garantirForaDeFaturaPaga(dados, 'conta-1', 1, { descricao: 'Sofá' }, 'todos', hoje),
+      editarEConferir(dados, 'conta-1', 1, { descricao: 'Sofá' }, 'todos', hoje),
     ).not.toThrow()
   })
 
@@ -499,7 +513,7 @@ describe('garantirForaDeFaturaPaga', () => {
     const continuacao = umaConta({ id: 'conta-2', origemId: 'conta-1', data: '2027-03-01' })
     const comSerie = dadosVazios({ ...dados, contas: [compra, continuacao] })
     expect(() =>
-      garantirForaDeFaturaPaga(comSerie, 'conta-2', 1, { apagadoEm: hoje }, 'todos', hoje),
+      editarEConferir(comSerie, 'conta-2', 1, { apagadoEm: hoje }, 'todos', hoje),
     ).toThrow(MENSAGEM)
   })
 
@@ -508,10 +522,10 @@ describe('garantirForaDeFaturaPaga', () => {
     const outra = umaConta({ id: 'outra', data: '2027-01-05', cartaoId: 'cartao-1' })
     const comOutra = dadosVazios({ ...dados, contas: [compra, outra] })
     expect(() =>
-      garantirForaDeFaturaPaga(comOutra, 'outra', 1, { data: '2026-12-20' }, 'todos', hoje),
+      editarEConferir(comOutra, 'outra', 1, { data: '2026-12-20' }, 'todos', hoje),
     ).toThrow(MENSAGEM)
     expect(() =>
-      garantirForaDeFaturaPaga(comOutra, 'outra', 1, { data: '2027-01-20' }, 'todos', hoje),
+      editarEConferir(comOutra, 'outra', 1, { data: '2027-01-20' }, 'todos', hoje),
     ).not.toThrow()
   })
 
@@ -528,7 +542,7 @@ describe('garantirForaDeFaturaPaga', () => {
   it('mudar só descrição, categoria, dono ou emprestado para continua liberado', () => {
     for (const escopo of ['este', 'proximos', 'todos'] as const) {
       expect(() =>
-        garantirForaDeFaturaPaga(
+        editarEConferir(
           dados,
           'conta-1',
           1,
@@ -543,7 +557,7 @@ describe('garantirForaDeFaturaPaga', () => {
   it('conta fora do cartão nunca é recusada', () => {
     const semCartao = dadosVazios({ contas: [umaConta()] })
     expect(() =>
-      garantirForaDeFaturaPaga(semCartao, 'conta-1', 1, { apagadoEm: hoje }, 'todos', hoje),
+      editarEConferir(semCartao, 'conta-1', 1, { apagadoEm: hoje }, 'todos', hoje),
     ).not.toThrow()
   })
 })
