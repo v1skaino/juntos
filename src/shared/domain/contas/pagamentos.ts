@@ -2,10 +2,10 @@
 // (gastos)" (pagar, pagar com cartão) em
 // docs/superpowers/specs/2026-12-11-contas-design.md.
 
-import { compararDatas, mesDe } from '@/shared/domain/contas/datas'
+import { compararDatas, mesDe, somarMeses } from '@/shared/domain/contas/datas'
 import type { Agora, PlanoDeEscrita } from '@/shared/domain/contas/editar-regra'
 import { faturaDoMes } from '@/shared/domain/contas/faturas'
-import { parcelasDaConta, type Parcela } from '@/shared/domain/contas/ocorrencias'
+import { contasComDas, parcelasDaConta, type Parcela } from '@/shared/domain/contas/ocorrencias'
 import type { Centavos, Conta, DadosContas, Data, Pagamento } from '@/shared/domain/contas/types'
 
 export type EstadoDaParcela = {
@@ -92,7 +92,8 @@ export function estadoDaParcela(parcela: Parcela, dados: DadosContas, hoje: Data
   return { status: 'paga', pagamento, juros, desconto }
 }
 
-// Plano de "pagar com cartão": a parcela original vale zero no saldo (o
+// Plano de "pagar com cartão" (só parcela fora de cartão; vezes inteiro ≥ 1
+// e total no cartão > 0): a parcela original vale zero no saldo (o
 // pagamento marca isso e aponta `viaCartaoContaId`); cria-se uma compra nova
 // no cartão escolhido, mesma categoria e dono da conta original; os juros
 // (total no cartão − valor da parcela, nunca negativo) são só uma marcação,
@@ -103,6 +104,13 @@ export function planoPagarComCartao(
   opcoes: { cartaoId: string; vezes: number; totalNoCartao: Centavos; data: Data },
   agora: Agora,
 ): { conta: Conta; pagamento: Pagamento; juros: Centavos } {
+  if (parcela.cartaoId) throw new Error('Essa conta já está no cartão.')
+  if (!Number.isInteger(opcoes.vezes) || opcoes.vezes < 1) {
+    throw new Error('O número de vezes precisa ser um número inteiro maior que zero.')
+  }
+  if (opcoes.totalNoCartao <= 0) {
+    throw new Error('O total no cartão precisa ser maior que zero.')
+  }
   const juros = Math.max(0, opcoes.totalNoCartao - parcela.valor)
 
   const novaConta: Conta = {
@@ -180,4 +188,36 @@ export function desmarcarPagamento(
   }
 
   return { atualizar }
+}
+
+// A parcela `indice` da conta `contaId` existe em `dados` (conta ativa, não
+// removida por exceção nem cortada pelo fim da regra)?
+function parcelaExiste(dados: DadosContas, contaId: string, indice: number): boolean {
+  const conta = contasComDas(dados).find((c) => c.id === contaId && ativo(c))
+  if (!conta) return false
+  // Folga de 2 meses: compra no cartão pode cair na fatura seguinte.
+  const horizonte = somarMeses(mesDe(conta.data), indice + 2)
+  return parcelasDaConta(conta, dados, horizonte).some((p) => p.indice === indice)
+}
+
+// Ao apagar uma conta (em qualquer escopo): os pagamentos ativos das
+// parcelas que existiam `antes` e deixam de existir `depois` também são
+// apagados, no mesmo plano — apagar a conta tira do caixa o que foi pago por
+// ela de forma explícita e igual em todo escopo (e o "desfazer" volta os
+// dois juntos), sem pagamento solto apontando para parcela que não existe.
+export function pagamentosDeParcelasApagadas(
+  antes: DadosContas,
+  depois: DadosContas,
+  hoje: Data,
+): PlanoDeEscrita['atualizar'] {
+  return antes.pagamentos
+    .filter(
+      (p): p is Pagamento & { alvo: { tipo: 'parcela' } } => ativo(p) && p.alvo.tipo === 'parcela',
+    )
+    .filter(
+      (p) =>
+        parcelaExiste(antes, p.alvo.contaId, p.alvo.indice) &&
+        !parcelaExiste(depois, p.alvo.contaId, p.alvo.indice),
+    )
+    .map((p) => ({ aba: 'pagamentos' as const, id: p.id, campos: { apagadoEm: hoje } }))
 }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Agora } from '@/shared/domain/contas/editar-regra'
+import { aplicarPlano, editarRegra, type Agora } from '@/shared/domain/contas/editar-regra'
 import {
   desmarcarPagamento,
   estadoDaParcela,
   jurosEDesconto,
+  pagamentosDeParcelasApagadas,
   planoPagarComCartao,
 } from '@/shared/domain/contas/pagamentos'
 import type { Parcela } from '@/shared/domain/contas/ocorrencias'
@@ -146,6 +147,33 @@ describe('planoPagarComCartao', () => {
     anteriorAoInicio: false,
   }
 
+  it('parcela que já está no cartão é recusada', () => {
+    const conta = umaConta({ cartaoId: 'cartao-1' })
+    expect(() =>
+      planoPagarComCartao(
+        { ...parcelaArmario, cartaoId: 'cartao-1', mesFatura: '2026-12' },
+        conta,
+        { cartaoId: 'cartao-1', vezes: 1, totalNoCartao: 100000, data: '2026-12-12' },
+        agora(),
+      ),
+    ).toThrow('Essa conta já está no cartão.')
+  })
+
+  it('vezes precisa ser inteiro ≥ 1 e o total no cartão maior que zero', () => {
+    const conta = umaConta({ valorTotal: 100000 })
+    const pagar = (vezes: number, totalNoCartao: number) => () =>
+      planoPagarComCartao(
+        parcelaArmario,
+        conta,
+        { cartaoId: 'cartao-1', vezes, totalNoCartao, data: '2026-12-12' },
+        agora(),
+      )
+    const mensagemVezes = 'O número de vezes precisa ser um número inteiro maior que zero.'
+    expect(pagar(0, 100000)).toThrow(mensagemVezes)
+    expect(pagar(1.5, 100000)).toThrow(mensagemVezes)
+    expect(pagar(1, 0)).toThrow('O total no cartão precisa ser maior que zero.')
+  })
+
   it('pagar armário de R$ 1.000 com cartão em 3x total R$ 1.080 gera compra de 108000 em 3 parcelas de 36000 e juros 8000', () => {
     const conta = umaConta({ descricao: 'Armário', valorTotal: 100000 })
     const plano = planoPagarComCartao(
@@ -254,5 +282,50 @@ describe('desmarcarPagamento', () => {
     expect(plano).toEqual({
       atualizar: [{ aba: 'pagamentos', id: 'pag-1', campos: { apagadoEm: '2026-12-12' } }],
     })
+  })
+})
+
+describe('pagamentosDeParcelasApagadas', () => {
+  // Conta de luz parcelada em 3 (dez, jan, fev), com as duas primeiras pagas.
+  const luz = umaConta({
+    id: 'luz',
+    tipo: 'parcelada',
+    valorTotal: 30000,
+    parcelas: 3,
+    data: '2026-12-15',
+  })
+  const pagamentos = [
+    umPagamento({ id: 'pag-1', alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 } }),
+    umPagamento({ id: 'pag-2', alvo: { tipo: 'parcela', contaId: 'luz', indice: 2 } }),
+    umPagamento({
+      id: 'pag-velho',
+      alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 },
+      apagadoEm: '2026-12-10',
+    }),
+  ]
+  const dados = dadosVazios({ contas: [luz], pagamentos })
+
+  function apagar(escopo: 'este' | 'proximos' | 'todos', indice: number) {
+    const plano = editarRegra(dados, 'luz', indice, { apagadoEm: '2026-12-12' }, escopo, agora())
+    return pagamentosDeParcelasApagadas(dados, aplicarPlano(dados, plano), '2026-12-12')
+  }
+
+  it('todas: apaga os pagamentos ativos de todas as parcelas', () => {
+    expect(apagar('todos', 1)).toEqual([
+      { aba: 'pagamentos', id: 'pag-1', campos: { apagadoEm: '2026-12-12' } },
+      { aba: 'pagamentos', id: 'pag-2', campos: { apagadoEm: '2026-12-12' } },
+    ])
+  })
+
+  it('só esta: apaga só o pagamento daquela parcela', () => {
+    expect(apagar('este', 2)).toEqual([
+      { aba: 'pagamentos', id: 'pag-2', campos: { apagadoEm: '2026-12-12' } },
+    ])
+  })
+
+  it('esta e as próximas: apaga os pagamentos a partir da parcela', () => {
+    expect(apagar('proximos', 2)).toEqual([
+      { aba: 'pagamentos', id: 'pag-2', campos: { apagadoEm: '2026-12-12' } },
+    ])
   })
 })

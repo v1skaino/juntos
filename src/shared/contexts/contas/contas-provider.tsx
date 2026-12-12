@@ -11,10 +11,18 @@ import {
 import { faturaDoMes, validarAjuste, validarPagamentoFatura } from '@/shared/domain/contas/faturas'
 import { novoId } from '@/shared/domain/contas/ids'
 import { contasComDas } from '@/shared/domain/contas/ocorrencias'
-import { desmarcarPagamento, planoPagarComCartao } from '@/shared/domain/contas/pagamentos'
+import {
+  desmarcarPagamento,
+  estadoDaParcela,
+  pagamentosDeParcelasApagadas,
+  planoPagarComCartao,
+} from '@/shared/domain/contas/pagamentos'
 import { alocarDevolucao, contasPorPessoa } from '@/shared/domain/contas/pessoas'
+import { validarCartao, validarConta, validarMovimento } from '@/shared/domain/contas/validacoes'
 import type {
   AjusteFatura,
+  Cartao,
+  Categoria,
   Config,
   Conta,
   DadosContas,
@@ -53,6 +61,8 @@ type Montagem<T> = {
 }
 
 const PLANO_VAZIO: PlanoDeEscrita = { inserir: {}, atualizar: [] }
+
+const MENSAGEM_JA_PAGA = 'Essa conta já está paga.'
 
 const CAMPOS_DE_REGISTRO = new Set(['id', 'criadoEm', 'criadoPor'])
 
@@ -295,16 +305,47 @@ function ContasProvider({ children }: ContasProviderProps) {
         executar<T>((d, agora) => montarSalvar<T>(d, agora, aba, item))
 
     return {
-      salvarCartao: salvar('cartoes'),
+      // Cartão com compras só pode ser arquivado; mudar fechamento/vencimento
+      // não pode mover compras de/para uma fatura já paga.
+      salvarCartao: (cartao) =>
+        executar<Cartao>((d, agora) => {
+          validarCartao(cartao)
+          const montagem = montarSalvar<Cartao>(d, agora, 'cartoes', cartao)
+          if (montagem.exclusao) {
+            const temCompras = d.contas.some((c) => !c.apagadoEm && c.cartaoId === cartao.id)
+            if (temCompras) throw new Error('Esse cartão tem compras. Arquive em vez de apagar.')
+          } else {
+            garantirFaturasPagasIntactas(d, aplicarPlano(d, montagem.plano), agora.hoje)
+          }
+          return montagem
+        }),
       salvarEntrada: salvar('entradas'),
       salvarRecebimento: salvar('recebimentos'),
-      salvarMovimentoDivida: salvar('movimentosDivida'),
+      salvarMovimentoDivida: (movimento) =>
+        executar<MovimentoDivida>((d, agora) => {
+          validarMovimento(movimento)
+          return montarSalvar<MovimentoDivida>(d, agora, 'movimentosDivida', movimento)
+        }),
       salvarPessoa: salvar('pessoas'),
-      salvarCategoria: salvar('categorias'),
+      // Categoria em uso (conta, entrada ou recebimento ativos) só pode ser
+      // escondida.
+      salvarCategoria: (categoria) =>
+        executar<Categoria>((d, agora) => {
+          const montagem = montarSalvar<Categoria>(d, agora, 'categorias', categoria)
+          if (montagem.exclusao) {
+            const usa = (i: { apagadoEm?: string; categoriaId: string }) =>
+              !i.apagadoEm && i.categoriaId === categoria.id
+            if (d.contas.some(usa) || d.entradas.some(usa) || d.recebimentos.some(usa)) {
+              throw new Error('Essa categoria está em uso. Esconda em vez de apagar.')
+            }
+          }
+          return montagem
+        }),
       salvarEmpresa: salvar('empresas'),
 
       salvarConta: (conta, escopo: EscopoEdicao = 'todos', indice = 1) =>
         executar<void>((d, agora) => {
+          validarConta(conta)
           const existente = conta.id
             ? contasComDas(d).find((c) => c.id === conta.id && !c.apagadoEm)
             : undefined
@@ -322,16 +363,23 @@ function ContasProvider({ children }: ContasProviderProps) {
 
       apagarConta: (id, escopo: EscopoEdicao = 'todos', indice = 1) =>
         executar<void>((d, agora) => {
-          const plano = editarRegra(d, id, indice, { apagadoEm: agora.hoje }, escopo, agora)
-          garantirFaturasPagasIntactas(d, aplicarPlano(d, plano), agora.hoje)
+          const regra = editarRegra(d, id, indice, { apagadoEm: agora.hoje }, escopo, agora)
+          const depois = aplicarPlano(d, regra)
+          garantirFaturasPagasIntactas(d, depois, agora.hoje)
+          // Os pagamentos das parcelas apagadas vão junto (e voltam no desfazer).
+          const plano: PlanoDeEscrita = {
+            ...regra,
+            atualizar: [...regra.atualizar, ...pagamentosDeParcelasApagadas(d, depois, agora.hoje)],
+          }
           return { plano, exclusao: true }
         }),
 
       pagarParcela: (parcela, valor, data) =>
-        executar<void>((_d, agora) => {
+        executar<void>((d, agora) => {
           if (parcela.cartaoId) {
             throw new Error('Parcela no cartão é paga junto com a fatura.')
           }
+          if (estadoDaParcela(parcela, d, agora.hoje).pagamento) throw new Error(MENSAGEM_JA_PAGA)
           const pagamento: Pagamento = {
             ...novoRegistro(agora),
             alvo: { tipo: 'parcela', contaId: parcela.contaId, indice: parcela.indice },
@@ -361,6 +409,11 @@ function ContasProvider({ children }: ContasProviderProps) {
       ajustarFatura: (cartaoId, mes, valorBanco, tipo) =>
         executar<void>((d, agora) => {
           const fatura = faturaDoMes(d, cartaoId, mes, agora.hoje)
+          // Com a fatura paga, o ajuste mudaria o total e o valor pago poderia
+          // ficar menor que ele.
+          if (fatura.pagamento) {
+            throw new Error('Essa fatura já está paga. Desmarque o pagamento da fatura primeiro.')
+          }
           const validacao = validarAjuste(fatura.somaLancada, valorBanco)
           if (!validacao.ok) throw new Error(validacao.mensagem)
           const ajuste: AjusteFatura = { ...novoRegistro(agora), cartaoId, mes, valorBanco, tipo }
@@ -371,6 +424,9 @@ function ContasProvider({ children }: ContasProviderProps) {
         executar<void>((d, agora) => {
           const conta = contasComDas(d).find((c) => c.id === parcela.contaId)
           if (!conta) throw new Error(`Conta ${parcela.contaId} não encontrada`)
+          if (!parcela.cartaoId && estadoDaParcela(parcela, d, agora.hoje).pagamento) {
+            throw new Error(MENSAGEM_JA_PAGA)
+          }
           const gerado = planoPagarComCartao(parcela, conta, opcoes, agora)
           const plano: PlanoDeEscrita = {
             inserir: { contas: [gerado.conta], pagamentos: [gerado.pagamento] },
