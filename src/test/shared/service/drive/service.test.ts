@@ -82,7 +82,7 @@ describe('driveService', () => {
     expect(JSON.parse(createInit?.body as string)).toEqual({
       mimeType: 'application/vnd.google-apps.spreadsheet',
       name: 'Junto$',
-      appProperties: { app: 'junto', schemaVersion: '1' },
+      appProperties: { app: 'junto', schemaVersion: '2' },
     })
 
     const [renameUrl, renameInit] = vi.mocked(fetch).mock.calls[1]

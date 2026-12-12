@@ -164,6 +164,15 @@ export type EntregaDasn = Registro & {
   entregueEm: Data
 }
 
+export type Tema = 'coral' | 'petroleo' | 'floresta' | 'ameixa' | 'grafite' | 'indigo' | 'agua'
+
+// Preferência de cada pessoa do casal (hoje só o tema); sem linha para o
+// e-mail, vale o padrão `coral` (ver `temaDe`).
+export type Preferencia = Registro & {
+  email: string
+  tema: Tema
+}
+
 // Itens com `apagadoEm` são ignorados por todas as funções do domínio.
 export type DadosContas = {
   config: Config
@@ -179,4 +188,5 @@ export type DadosContas = {
   movimentosDivida: MovimentoDivida[]
   empresas: Empresa[]
   entregasDasn: EntregaDasn[]
+  preferencias: Preferencia[]
 }

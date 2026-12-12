@@ -8,6 +8,7 @@ import type { SessionContextValue } from '@/shared/contexts/session/types'
 import { SpreadsheetProvider } from '@/shared/contexts/spreadsheet/spreadsheet-context'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 import { driveService } from '@/shared/service/drive/service'
+import { migrarParaV2 } from '@/shared/service/contas/migracao'
 import { safeStorage } from '@/shared/utils/safe-storage'
 
 vi.mock('@/shared/service/drive/service', () => ({
@@ -15,6 +16,10 @@ vi.mock('@/shared/service/drive/service', () => ({
     findAppFiles: vi.fn(),
     createAppSpreadsheet: vi.fn(),
   },
+}))
+
+vi.mock('@/shared/service/contas/migracao', () => ({
+  migrarParaV2: vi.fn(),
 }))
 
 vi.mock('@/shared/utils/safe-storage', () => ({
@@ -25,10 +30,13 @@ vi.mock('@/shared/utils/safe-storage', () => ({
   },
 }))
 
-function makeSessionValue(status: SessionStatus): SessionContextValue {
+function makeSessionValue(
+  status: SessionStatus,
+  user: SessionContextValue['user'] = null,
+): SessionContextValue {
   return {
     status,
-    user: null,
+    user,
     signIn: vi.fn(),
     reconnect: vi.fn(),
     signOut: vi.fn(),
@@ -55,6 +63,7 @@ describe('SpreadsheetProvider', () => {
     vi.mocked(safeStorage.get).mockReset().mockReturnValue(null)
     vi.mocked(safeStorage.set).mockReset()
     vi.mocked(safeStorage.remove).mockReset()
+    vi.mocked(migrarParaV2).mockReset().mockResolvedValue(undefined)
   })
 
   it('carrega as planilhas marcadas ao montar e ativa a única encontrada', async () => {
@@ -240,5 +249,61 @@ describe('SpreadsheetProvider', () => {
     })
 
     expect(result.current.error).toBeNull()
+  })
+
+  it('select de uma planilha v1 (schemaVersion 1) dispara a migração para v2', async () => {
+    const sessionValue = makeSessionValue(SessionStatus.SignedIn, {
+      email: 'lucas@x.com',
+      name: 'Lucas',
+    })
+    const { result } = renderSpreadsheet(sessionValue)
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const file = {
+      id: 'v1',
+      name: 'Junto$',
+      ownedByMe: true,
+      modifiedTime: 't',
+      appProperties: { app: 'junto', schemaVersion: '1' },
+    }
+
+    await act(async () => {
+      result.current.select(file)
+      await Promise.resolve()
+    })
+
+    expect(result.current.active).toEqual(file)
+    expect(migrarParaV2).toHaveBeenCalledWith('v1', expect.any(String), 'lucas@x.com')
+  })
+
+  it('select de uma planilha já na v2 não dispara a migração', async () => {
+    const sessionValue = makeSessionValue(SessionStatus.SignedIn, {
+      email: 'lucas@x.com',
+      name: 'Lucas',
+    })
+    const { result } = renderSpreadsheet(sessionValue)
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const file = {
+      id: 'v2',
+      name: 'Junto$',
+      ownedByMe: true,
+      modifiedTime: 't',
+      appProperties: { app: 'junto', schemaVersion: '2' },
+    }
+
+    await act(async () => {
+      result.current.select(file)
+      await Promise.resolve()
+    })
+
+    expect(result.current.active).toEqual(file)
+    expect(migrarParaV2).not.toHaveBeenCalled()
   })
 })

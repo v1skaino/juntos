@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { AppFile } from '@/shared/config/google/app-file'
 import { SessionStatus } from '@/shared/contexts/session/types'
 import { useSession } from '@/shared/hooks/use-session'
+import { migrarParaV2 } from '@/shared/service/contas/migracao'
 import { driveService } from '@/shared/service/drive/service'
 import { resolveActiveSpreadsheet } from '@/shared/utils/resolve-active-spreadsheet'
 import { safeStorage } from '@/shared/utils/safe-storage'
@@ -40,7 +41,7 @@ function readRememberedSpreadsheetId(): string | null {
 }
 
 function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
-  const { status: sessionStatus } = useSession()
+  const { status: sessionStatus, user } = useSession()
 
   const [status, setStatus] = useState<SpreadsheetStatus>('loading')
   const [active, setActive] = useState<AppFile | null>(null)
@@ -136,10 +137,25 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
     }
   }, [sessionStatus, load])
 
-  const select = useCallback((file: AppFile) => {
-    rememberActiveSpreadsheet(file.id)
-    setActive(file)
-  }, [])
+  const select = useCallback(
+    (file: AppFile) => {
+      rememberActiveSpreadsheet(file.id)
+      setActive(file)
+
+      // Planilha ainda na v1 (criada antes das abas de regras/eventos):
+      // migra para v2 em segundo plano, sem bloquear a ativação — a tela
+      // usa a planilha normalmente enquanto isso (as abas que faltam só
+      // importam para quem já lê/grava regras e eventos, Tarefas futuras).
+      if (file.appProperties?.schemaVersion === '1') {
+        void migrarParaV2(file.id, new Date().toISOString(), user?.email ?? 'junto').catch(
+          (err) => {
+            console.warn('Não foi possível migrar a planilha para a v2', err)
+          },
+        )
+      }
+    },
+    [user],
+  )
 
   // Não grava erro de criação no `error` do contexto: esse campo é só para
   // falhas de carregamento (`load`). Quem chama `create` (o hook da página)
