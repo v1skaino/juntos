@@ -1,7 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Ondas } from '@/shared/components/brand/ondas'
-import { BRAND_COLORS } from '@/shared/config/brand/colors'
 
 describe('Ondas', () => {
   it('ondas desenham quatro camadas na ordem do manual', () => {
@@ -10,11 +9,11 @@ describe('Ondas', () => {
     const paths = container.querySelectorAll('path')
 
     expect(paths).toHaveLength(4)
-    expect(Array.from(paths).map((path) => path.getAttribute('fill'))).toEqual([
-      BRAND_COLORS.coral4,
-      BRAND_COLORS.coral3,
-      BRAND_COLORS.coral2,
-      BRAND_COLORS.coral1,
+    expect(Array.from(paths).map((path) => path.style.fill)).toEqual([
+      'var(--color-onda-4)',
+      'var(--color-onda-3)',
+      'var(--color-onda-2)',
+      'var(--color-onda-1)',
     ])
   })
 

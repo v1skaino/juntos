@@ -109,7 +109,7 @@ export function PlanilhaPage() {
 
       {candidates.length > 0 ? (
         <div className={entradaClassName(botoesVisiveis)}>
-          <h2 className="text-marinho text-lg font-semibold">Qual planilha usar?</h2>
+          <h2 className="text-forte text-lg font-semibold">Qual planilha usar?</h2>
 
           <ul className="mt-3 flex flex-col gap-2">
             {candidates.map((file) => (
@@ -119,7 +119,7 @@ export function PlanilhaPage() {
                   className="min-h-11 w-full rounded-2xl bg-white px-4 py-3 text-left"
                   onClick={() => handleSelect(file)}
                 >
-                  <span className="text-marinho block font-medium">{candidateLabel(file)}</span>
+                  <span className="text-forte block font-medium">{candidateLabel(file)}</span>
                   <span className="text-texto-secundario block min-w-0 truncate text-xs">
                     {file.name} · {formatModifiedDate(file.modifiedTime)}
                   </span>
@@ -129,10 +129,7 @@ export function PlanilhaPage() {
           </ul>
         </div>
       ) : isCreating ? (
-        <p
-          role="status"
-          className={cn('text-marinho font-medium', entradaClassName(botoesVisiveis))}
-        >
+        <p role="status" className={cn('text-forte font-medium', entradaClassName(botoesVisiveis))}>
           Criando a planilha…
         </p>
       ) : isRefused ? (

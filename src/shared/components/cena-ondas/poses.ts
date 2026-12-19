@@ -1,11 +1,9 @@
-import { BRAND_COLORS } from '@/shared/config/brand/colors'
-
 // Valores tirados dos protótipos aprovados (`docs/prototipos/*.html`), no
 // sistema de coordenadas do protótipo (340 × 740).
 
 export type Pose = 'login' | 'acesso' | 'topo' | 'ajustes'
 
-// Deslocamento Y (px) de cada camada, na ordem Coral 2, Coral 3, Coral 4, Fundo.
+// Deslocamento Y (px) de cada camada, na ordem Onda 2, Onda 3, Onda 4, Fundo.
 export const POSES: Record<Pose, [number, number, number, number]> = {
   login: [0, 0, 0, 0],
   acesso: [-50, -90, -130, -170],
@@ -14,6 +12,7 @@ export const POSES: Record<Pose, [number, number, number, number]> = {
 }
 
 export type Camada = {
+  // variável CSS do tema ativo (nunca hex fixo): trocar de tema recolore a cena
   cor: string
   // linha-base da onda (y) e altura do ponto de controle da curva
   base: number
@@ -24,10 +23,10 @@ export type Camada = {
 }
 
 export const CAMADAS: Camada[] = [
-  { cor: BRAND_COLORS.coral2, base: 300, amplitude: 26, deriva: 16, inversa: false },
-  { cor: BRAND_COLORS.coral3, base: 420, amplitude: 22, deriva: 20, inversa: true },
-  { cor: BRAND_COLORS.coral4, base: 530, amplitude: 18, deriva: 22, inversa: false },
-  { cor: BRAND_COLORS.fundo, base: 620, amplitude: 14, deriva: 24, inversa: true },
+  { cor: 'var(--color-onda-2)', base: 300, amplitude: 26, deriva: 16, inversa: false },
+  { cor: 'var(--color-onda-3)', base: 420, amplitude: 22, deriva: 20, inversa: true },
+  { cor: 'var(--color-onda-4)', base: 530, amplitude: 18, deriva: 22, inversa: false },
+  { cor: 'var(--color-fundo)', base: 620, amplitude: 14, deriva: 24, inversa: true },
 ]
 
 export const LARGURA_CENA = 340

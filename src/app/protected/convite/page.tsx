@@ -91,7 +91,7 @@ export function ConvitePage() {
 
       {successMessage ? (
         <div className="mt-8 flex flex-col gap-3 rounded-lg bg-white p-4">
-          <p className="text-marinho text-sm">{successMessage}</p>
+          <p className="text-forte text-sm">{successMessage}</p>
 
           <Button type="button" className="min-h-11 w-full" onClick={irParaInicio}>
             Continuar
@@ -115,7 +115,7 @@ export function ConvitePage() {
                 placeholder="nome@gmail.com"
                 aria-invalid={emailError ? true : undefined}
                 aria-describedby={emailError ? 'invite-email-error' : undefined}
-                className="text-marinho placeholder:text-muted-foreground text-[17px] outline-none"
+                className="text-forte placeholder:text-muted-foreground text-[17px] outline-none"
                 {...register('email')}
               />
             </div>
@@ -138,7 +138,7 @@ export function ConvitePage() {
           </form>
 
           <div className={classesEntrada(entrou, reducedMotion, 1000)}>
-            <h2 className="text-marinho mb-3 text-[15px] font-semibold">O que acontece depois</h2>
+            <h2 className="text-forte mb-3 text-[15px] font-semibold">O que acontece depois</h2>
 
             <ol className="flex flex-col gap-3">
               {PASSOS.map((passo, indice) => (
@@ -146,7 +146,7 @@ export function ConvitePage() {
                   key={passo}
                   className="text-texto-secundario flex items-start gap-3 text-sm leading-snug"
                 >
-                  <span className="text-coral-1 bg-coral-4 flex size-6 flex-none items-center justify-center rounded-full text-[13px] font-semibold">
+                  <span className="text-onda-1 bg-onda-4 flex size-6 flex-none items-center justify-center rounded-full text-[13px] font-semibold">
                     {indice + 1}
                   </span>
                   <span>{passo}</span>

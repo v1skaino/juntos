@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { CAMADAS, desenharOnda, POSES } from '@/shared/components/cena-ondas/poses'
-import { BRAND_COLORS } from '@/shared/config/brand/colors'
 
 describe('poses da cena', () => {
   it('poses têm os deslocamentos do protótipo', () => {
@@ -14,10 +13,10 @@ describe('poses da cena', () => {
 
   it('camadas seguem o protótipo: cor, linha-base, amplitude e deriva', () => {
     expect(CAMADAS).toEqual([
-      { cor: BRAND_COLORS.coral2, base: 300, amplitude: 26, deriva: 16, inversa: false },
-      { cor: BRAND_COLORS.coral3, base: 420, amplitude: 22, deriva: 20, inversa: true },
-      { cor: BRAND_COLORS.coral4, base: 530, amplitude: 18, deriva: 22, inversa: false },
-      { cor: BRAND_COLORS.fundo, base: 620, amplitude: 14, deriva: 24, inversa: true },
+      { cor: 'var(--color-onda-2)', base: 300, amplitude: 26, deriva: 16, inversa: false },
+      { cor: 'var(--color-onda-3)', base: 420, amplitude: 22, deriva: 20, inversa: true },
+      { cor: 'var(--color-onda-4)', base: 530, amplitude: 18, deriva: 22, inversa: false },
+      { cor: 'var(--color-fundo)', base: 620, amplitude: 14, deriva: 24, inversa: true },
     ])
   })
 

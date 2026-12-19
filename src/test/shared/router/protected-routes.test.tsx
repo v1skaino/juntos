@@ -25,6 +25,18 @@ vi.mock('@/shared/contexts/contas/contas-provider', () => ({
   ),
 }))
 
+// Marca onde o `TemaProvider` envolve a árvore, com um tema fixo.
+vi.mock('@/shared/contexts/tema/tema-provider', async () => {
+  const { TemaContext } = await import('@/shared/contexts/tema/context')
+  return {
+    TemaProvider: ({ children }: { children: ReactNode }) => (
+      <TemaContext.Provider value={{ tema: 'coral', escolher: vi.fn() }}>
+        <div data-testid="tema-provider">{children}</div>
+      </TemaContext.Provider>
+    ),
+  }
+})
+
 vi.mock('@/shared/hooks/use-spreadsheet', () => ({
   useSpreadsheet: vi.fn(),
 }))
@@ -122,5 +134,24 @@ describe('ProtectedRoutes', () => {
 
     renderProtectedRoutesAt('/planilha')
     expect(screen.queryByTestId('contas-provider')).not.toBeInTheDocument()
+  })
+
+  it('com planilha ativa, /ajustes/aparencia mostra a Aparência dentro do tema da pessoa', () => {
+    const file: AppFile = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(useSpreadsheet).mockReturnValue(
+      makeSpreadsheetValue({ status: 'ready', active: file, candidates: [file] }),
+    )
+
+    const { unmount } = renderProtectedRoutesAt('/ajustes/aparencia')
+    expect(screen.getByTestId('contas-provider')).toContainElement(
+      screen.getByTestId('tema-provider'),
+    )
+    expect(screen.getByTestId('tema-provider')).toContainElement(
+      screen.getByRole('heading', { name: 'Aparência' }),
+    )
+    unmount()
+
+    renderProtectedRoutesAt('/planilha')
+    expect(screen.queryByTestId('tema-provider')).not.toBeInTheDocument()
   })
 })

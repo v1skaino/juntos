@@ -9,10 +9,10 @@ describe('Logo', () => {
     expect(screen.getByText('junto$')).toBeInTheDocument()
   })
 
-  it('tone padrão aplica text-marinho', () => {
+  it('tone padrão aplica a cor forte do tema', () => {
     render(<Logo />)
 
-    expect(screen.getByText('junto$')).toHaveClass('text-marinho')
+    expect(screen.getByText('junto$')).toHaveClass('text-forte')
   })
 
   it('tone branco aplica text-white', () => {

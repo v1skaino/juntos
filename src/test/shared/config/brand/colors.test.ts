@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BRAND_COLORS } from '@/shared/config/brand/colors'
+import { TEMAS } from '@/shared/config/brand/temas'
 
 describe('BRAND_COLORS', () => {
   it('paleta tem os hex do manual', () => {
@@ -27,5 +28,18 @@ describe('BRAND_COLORS', () => {
 
     expect(corais).not.toContain(BRAND_COLORS.vencida)
     expect(corais).not.toContain(BRAND_COLORS.paga)
+  })
+
+  it('as cores do build (PWA) são as do Coral, o tema padrão', () => {
+    const { coral } = TEMAS
+
+    expect([
+      BRAND_COLORS.coral1,
+      BRAND_COLORS.coral2,
+      BRAND_COLORS.coral3,
+      BRAND_COLORS.coral4,
+    ]).toEqual(coral.onda)
+    expect(BRAND_COLORS.marinho).toBe(coral.forte)
+    expect(BRAND_COLORS.fundo).toBe(coral.fundo)
   })
 })

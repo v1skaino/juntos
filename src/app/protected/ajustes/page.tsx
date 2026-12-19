@@ -88,14 +88,14 @@ export function AjustesPage() {
         <div className="flex justify-center">
           <span
             style={estiloAvatarSelf}
-            className="border-card bg-marinho flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
+            className="border-card bg-forte flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
           >
             {selfInitial}
           </span>
           {otherInitial && (
             <span
               style={estiloAvatarOther}
-              className="border-card bg-coral-1 -ml-4 flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
+              className="border-card bg-onda-1 -ml-4 flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
             >
               {otherInitial}
             </span>
@@ -116,8 +116,8 @@ export function AjustesPage() {
           to="/convite"
           data-highlighted={highlightInvite}
           className={cn(
-            'bg-marinho min-h-11 flex-1 rounded-2xl px-3 py-3 text-center text-sm font-medium text-white',
-            highlightInvite && 'ring-coral-1 ring-2 ring-offset-2',
+            'bg-forte min-h-11 flex-1 rounded-2xl px-3 py-3 text-center text-sm font-medium text-white',
+            highlightInvite && 'ring-onda-1 ring-2 ring-offset-2',
           )}
         >
           Convidar
@@ -128,7 +128,7 @@ export function AjustesPage() {
             href={driveUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-marinho min-h-11 flex-1 rounded-2xl bg-white px-3 py-3 text-center text-sm font-medium"
+            className="text-forte min-h-11 flex-1 rounded-2xl bg-white px-3 py-3 text-center text-sm font-medium"
           >
             Abrir no Drive
           </a>
@@ -155,9 +155,7 @@ export function AjustesPage() {
               <span
                 className={cn(
                   'rounded-full px-2.5 py-1 text-xs font-medium',
-                  person.roleLabel === 'Dono'
-                    ? 'bg-secondary text-marinho'
-                    : 'bg-paga/10 text-paga',
+                  person.roleLabel === 'Dono' ? 'bg-secondary text-forte' : 'bg-paga/10 text-paga',
                 )}
               >
                 {person.roleLabel}
@@ -171,6 +169,18 @@ export function AjustesPage() {
         className="bg-card flex flex-col rounded-[20px]"
         style={estiloEntrada(animar, ATRASO_LISTA_AJUSTES, 'ajustes-entra')}
       >
+        <li className="border-divisoria border-b">
+          <Link
+            to="/ajustes/aparencia"
+            className="flex min-h-13 items-center px-4 py-3.5 text-sm font-medium"
+          >
+            <span className="flex-1">Aparência</span>
+            <span aria-hidden="true" className="text-muted-foreground text-lg">
+              ›
+            </span>
+          </Link>
+        </li>
+
         <li className="border-divisoria border-b">
           <Link
             to="/planilha"

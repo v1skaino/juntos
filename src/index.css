@@ -4,17 +4,77 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme {
-  --color-coral-1: #e5604d; /* BRAND_COLORS.coral1 */
-  --color-coral-2: #ee8463; /* BRAND_COLORS.coral2 */
-  --color-coral-3: #f6b394; /* BRAND_COLORS.coral3 */
-  --color-coral-4: #fce3da; /* BRAND_COLORS.coral4 */
-  --color-marinho: #2e3a59; /* BRAND_COLORS.marinho */
-  --color-fundo: #fbf7f5; /* BRAND_COLORS.fundo */
-  --color-vencida: #a63446; /* BRAND_COLORS.vencida */
-  --color-paga: #3b8c6e; /* BRAND_COLORS.paga */
-  --color-texto-secundario: #6b7287; /* BRAND_COLORS.textoSecundario */
-  --color-divisoria: #f0e6e1; /* BRAND_COLORS.divisoria */
+/* Cores da marca por tema. O padrão (Coral) fica no `@theme`; cada outro tema
+   sobrescreve as mesmas variáveis num bloco `:root[data-tema="…"]` (o
+   `TemaProvider` põe o tema da pessoa em `data-tema`). Os hex são os de
+   `src/shared/config/brand/temas.ts`. Vencida e paga são fixas em todos.
+   `static`: as variáveis saem sempre no CSS, mesmo as que só aparecem em
+   `var(--color-onda-N)` dentro de um `style` (a cena das ondas). */
+@theme static {
+  --color-onda-1: #e5604d;
+  --color-onda-2: #ee8463;
+  --color-onda-3: #f6b394;
+  --color-onda-4: #fce3da;
+  --color-forte: #2e3a59;
+  --color-fundo: #fbf7f5;
+  --color-vencida: #a63446;
+  --color-paga: #3b8c6e;
+  --color-texto-secundario: #6b7287;
+  --color-divisoria: #f0e6e1;
+}
+
+:root[data-tema='petroleo'] {
+  --color-onda-1: #0f4c5c;
+  --color-onda-2: #2a7f8f;
+  --color-onda-3: #7fb3bb;
+  --color-onda-4: #d3e6e8;
+  --color-forte: #0f4c5c;
+  --color-fundo: #f5f9fa;
+}
+
+:root[data-tema='floresta'] {
+  --color-onda-1: #2f5d3a;
+  --color-onda-2: #5e8c5a;
+  --color-onda-3: #9bbe92;
+  --color-onda-4: #dce8d6;
+  --color-forte: #2f5d3a;
+  --color-fundo: #f6f9f4;
+}
+
+:root[data-tema='ameixa'] {
+  --color-onda-1: #4b2e5c;
+  --color-onda-2: #8a5a9e;
+  --color-onda-3: #c3a3d1;
+  --color-onda-4: #ece0f1;
+  --color-forte: #4b2e5c;
+  --color-fundo: #faf6fb;
+}
+
+:root[data-tema='grafite'] {
+  --color-onda-1: #2b2d33;
+  --color-onda-2: #4a4e58;
+  --color-onda-3: #a9adb6;
+  --color-onda-4: #e3e4e7;
+  --color-forte: #2b2d33;
+  --color-fundo: #f7f7f8;
+}
+
+:root[data-tema='indigo'] {
+  --color-onda-1: #2b2f7a;
+  --color-onda-2: #4e55c2;
+  --color-onda-3: #a7ace6;
+  --color-onda-4: #dfe1f6;
+  --color-forte: #2b2f7a;
+  --color-fundo: #f6f6fc;
+}
+
+:root[data-tema='agua'] {
+  --color-onda-1: #2f8e82;
+  --color-onda-2: #5bafa3;
+  --color-onda-3: #9fd3cb;
+  --color-onda-4: #cfe8e4;
+  --color-forte: #2f8e82;
+  --color-fundo: #f4faf9;
 }
 
 @theme inline {
@@ -62,24 +122,24 @@
 
 :root {
   --background: var(--color-fundo);
-  --foreground: var(--color-marinho);
+  --foreground: var(--color-forte);
   /* branco de propósito: é uma superfície (card/popover) sobre o fundo quente */
   --card: oklch(1 0 0);
-  --card-foreground: var(--color-marinho);
+  --card-foreground: var(--color-forte);
   --popover: oklch(1 0 0);
-  --popover-foreground: var(--color-marinho);
-  --primary: var(--color-marinho);
+  --popover-foreground: var(--color-forte);
+  --primary: var(--color-forte);
   --primary-foreground: oklch(1 0 0);
   --secondary: #f3eeeb;
-  --secondary-foreground: var(--color-marinho);
+  --secondary-foreground: var(--color-forte);
   --muted: #f3eeeb;
   --muted-foreground: var(--color-texto-secundario);
   --accent: #f3eeeb;
-  --accent-foreground: var(--color-marinho);
+  --accent-foreground: var(--color-forte);
   --destructive: var(--color-vencida);
   --border: var(--color-divisoria);
   --input: var(--color-divisoria);
-  --ring: var(--color-coral-1);
+  --ring: var(--color-onda-1);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);

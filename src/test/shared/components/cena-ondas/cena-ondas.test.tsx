@@ -222,6 +222,45 @@ describe('CenaOndas', () => {
     })
   })
 
+  it('as camadas da cena usam var(--color-onda-N)', () => {
+    const { container } = render(<Cena pose="topo" />)
+
+    const rect = container.querySelector('rect')
+    const ondas = Array.from(container.querySelectorAll('path'))
+
+    expect(rect?.style.fill).toBe('var(--color-onda-1)')
+    expect(ondas.map((onda) => onda.style.fill)).toEqual([
+      'var(--color-onda-2)',
+      'var(--color-onda-3)',
+      'var(--color-onda-4)',
+      'var(--color-fundo)',
+    ])
+    // nenhum hex fixo: a cor vem só do tema ativo
+    for (const elemento of [rect, ...ondas]) {
+      expect(elemento?.getAttribute('fill')).toBeNull()
+      expect(elemento?.getAttribute('style') ?? '').not.toMatch(/#[0-9a-f]{3,8}/i)
+    }
+  })
+
+  it('trocar de tema anima a cor das camadas, menos com reduzir movimento', () => {
+    const { container, unmount } = render(<Cena pose="topo" />)
+
+    const elementos = () => [
+      container.querySelector('rect'),
+      ...Array.from(container.querySelectorAll('path')),
+    ]
+    for (const elemento of elementos()) {
+      expect(elemento?.getAttribute('style')).toMatch(/transition: fill 0?\.6s/)
+    }
+    unmount()
+
+    mockReduzirMovimento(true)
+    const reduzido = render(<Cena pose="topo" />)
+    reduzido.container.querySelectorAll('rect, path').forEach((elemento) => {
+      expect(elemento.getAttribute('style') ?? '').not.toMatch(/transition/)
+    })
+  })
+
   it('cena é decorativa e não intercepta toques', () => {
     const { container } = render(<Cena pose="login" />)
 

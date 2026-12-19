@@ -1,4 +1,5 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { AparenciaPage } from '@/app/protected/ajustes/aparencia/page'
 import { AjustesPage } from '@/app/protected/ajustes/page'
 import { ConvitePage } from '@/app/protected/convite/page'
 import { PlanilhaPage } from '@/app/protected/planilha/page'
@@ -7,14 +8,19 @@ import { AppLayout } from '@/shared/components/app-layout/app-layout'
 import { GlobalLoader } from '@/shared/components/global-loader/global-loader'
 import { ContasProvider } from '@/shared/contexts/contas/contas-provider'
 import { SpreadsheetProvider } from '@/shared/contexts/spreadsheet/spreadsheet-context'
+import { TemaProvider } from '@/shared/contexts/tema/tema-provider'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 
 // Rotas que usam os dados das contas: só existem com planilha ativa, e só
 // elas carregam as contas (login, `/planilha` e `/convite` ficam de fora).
+// O tema de cor da pessoa (`TemaProvider`) também só vale aqui: fora delas
+// fica o Coral.
 function ContasRoutes() {
   return (
     <ContasProvider>
-      <Outlet />
+      <TemaProvider>
+        <Outlet />
+      </TemaProvider>
     </ContasProvider>
   )
 }
@@ -42,6 +48,7 @@ function ProtectedRoutesSwitch() {
             <Route element={<ContasRoutes />}>
               <Route path="/teste" element={<TestePage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
+              <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
             </Route>
           </>
         )}

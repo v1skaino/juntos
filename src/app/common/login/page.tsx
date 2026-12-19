@@ -46,7 +46,7 @@ export function LoginPage() {
         {isSigningIn ? (
           <div
             role="status"
-            className="bg-marinho flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-white"
+            className="bg-forte flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-white"
           >
             <span
               aria-hidden="true"
@@ -57,10 +57,10 @@ export function LoginPage() {
         ) : (
           <Button
             type="button"
-            className="bg-marinho hover:bg-marinho/90 min-h-11 w-full gap-2.5 rounded-2xl font-medium text-white"
+            className="bg-forte hover:bg-forte/90 min-h-11 w-full gap-2.5 rounded-2xl font-medium text-white"
             onClick={() => void handleSignIn()}
           >
-            <span className="text-marinho flex size-5.5 items-center justify-center rounded-full bg-white text-[13px] font-semibold">
+            <span className="text-forte flex size-5.5 items-center justify-center rounded-full bg-white text-[13px] font-semibold">
               G
             </span>
             Entrar com Google

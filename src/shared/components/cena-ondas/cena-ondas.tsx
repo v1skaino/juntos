@@ -1,5 +1,4 @@
 import { useContext, useEffect, useState, type CSSProperties } from 'react'
-import { BRAND_COLORS } from '@/shared/config/brand/colors'
 import { CenaContext, type CenaContextValue } from '@/shared/contexts/cena/context'
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion'
 import { ALTURA_CENA, CAMADAS, desenharOnda, LARGURA_CENA, POSES } from './poses'
@@ -8,15 +7,19 @@ import { ALTURA_CENA, CAMADAS, desenharOnda, LARGURA_CENA, POSES } from './poses
 // sua pose com `useCena(pose)`; sem nenhuma pose declarada a cena não aparece.
 // A cena é `fixed` (o fundo não rola): páginas compridas rolam o conteúdo por
 // cima dela. A composição 340 × 740 do protótipo aparece sempre inteira
-// (`meet`); as sobras da tela são cobertas pelo coral de cima e pelas ondas,
+// (`meet`); as sobras da tela são cobertas pela Onda 1 de cima e pelas ondas,
 // que continuam para os lados e para baixo.
 
 // Troca de pose: 1 s, curva suave, camadas escalonadas. Subindo, a mais clara
-// (fundo) sai primeiro; descendo, a mais escura (Coral 2) sai primeiro.
+// (fundo) sai primeiro; descendo, a mais escura (Onda 2) sai primeiro.
 const TROCA_DURACAO = '1s'
 const TROCA_CURVA = 'cubic-bezier(.65,0,.25,1)'
 const ESCALONAMENTO_SOBE_MS = 80
 const ESCALONAMENTO_DESCE_MS = 60
+
+// Troca de tema (Ajustes → Aparência): as camadas leem as variáveis do tema
+// ativo e passam para as cores novas suavemente.
+const TROCA_DE_TEMA = 'fill .6s ease'
 
 // Abertura do login: as camadas sobem da base uma atrás da outra. A última
 // termina em 0,5 + 1,1 = 1,6 s; a abertura é encerrada logo depois.
@@ -25,8 +28,8 @@ const ABERTURA_FIM_MS = 1700
 // A deriva começa depois que a abertura termina.
 const DERIVA_ATRASO_APOS_ABERTURA = '1.6s'
 
-// Coral 1 cobrindo muito além da composição: a sobra de cima (e dos lados)
-// em qualquer proporção de tela fica coral.
+// Onda 1 cobrindo muito além da composição: a sobra de cima (e dos lados)
+// em qualquer proporção de tela fica na cor do topo.
 const FUNDO_X = -10 * LARGURA_CENA
 const FUNDO_Y = -1500
 const FUNDO_LARGURA = 11 * LARGURA_CENA - FUNDO_X
@@ -73,7 +76,7 @@ function Ondas({ pose, abertura, sentido, encerrarAbertura }: OndasProps) {
         y={FUNDO_Y}
         width={FUNDO_LARGURA}
         height={FUNDO_ALTURA}
-        fill={BRAND_COLORS.coral1}
+        style={{ fill: 'var(--color-onda-1)', ...(animar && { transition: TROCA_DE_TEMA }) }}
       />
       {CAMADAS.map((camada, indice) => {
         const estiloCamada: CSSProperties = {
@@ -99,23 +102,21 @@ function Ondas({ pose, abertura, sentido, encerrarAbertura }: OndasProps) {
 
         const estiloOnda: CSSProperties = animar
           ? {
+              fill: camada.cor,
+              transition: TROCA_DE_TEMA,
               animationName: camada.inversa ? 'ondas-deriva-inversa' : 'ondas-deriva',
               animationDuration: `${camada.deriva}s`,
               animationTimingFunction: 'linear',
               animationIterationCount: 'infinite',
               ...(derivaAtrasada && { animationDelay: DERIVA_ATRASO_APOS_ABERTURA }),
             }
-          : {}
+          : { fill: camada.cor }
 
         return (
           <g key={camada.cor} data-camada={indice} style={estiloCamada}>
             {/* grupo separado: a abertura não pode prender o `transform` da pose */}
             <g data-abertura style={estiloAbertura}>
-              <path
-                d={desenharOnda(camada.base, camada.amplitude)}
-                fill={camada.cor}
-                style={estiloOnda}
-              />
+              <path d={desenharOnda(camada.base, camada.amplitude)} style={estiloOnda} />
             </g>
           </g>
         )

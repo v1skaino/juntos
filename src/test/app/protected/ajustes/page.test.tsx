@@ -105,6 +105,16 @@ describe('AjustesPage', () => {
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
   })
 
+  it('Aparência leva a /ajustes/aparencia', () => {
+    mockHook()
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Aparência' })).toHaveAttribute(
+      'href',
+      '/ajustes/aparencia',
+    )
+  })
+
   it('Trocar planilha leva a /planilha', () => {
     mockHook()
     renderPage()
