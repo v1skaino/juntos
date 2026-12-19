@@ -18,7 +18,12 @@ export type AvisoDesfazerProviderProps = {
 
 // Toda exclusão passa por aqui depois de confirmada: guarda o texto do
 // aviso por `DURACAO_MS` e, se a pessoa tocar "Desfazer" antes disso, chama
-// `useContas().desfazer()`. Montado uma vez no `AppLayout`.
+// `useContas().desfazer()`. Uma nova exclusão substitui o aviso anterior e
+// reinicia os `DURACAO_MS`. Como chama `useContas()` no próprio corpo, só
+// pode ser montado dentro da árvore do `ContasProvider` (ex.: dentro de
+// `ContasRoutes`, em `protected-routes.tsx` — nunca direto no `AppLayout`,
+// que também cobre `/planilha` e `/convite`, sem contas carregadas); a
+// Task 2 decide o ponto exato de montagem.
 export function AvisoDesfazerProvider({ children }: AvisoDesfazerProviderProps) {
   const { desfazer } = useContas()
   const [texto, setTexto] = useState<string | null>(null)

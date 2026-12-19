@@ -63,12 +63,17 @@ export function LinhaDeConta({
         aria-pressed={paga}
         aria-label={paga ? 'Paga' : 'Marcar como paga'}
         onClick={onTogglePaga}
-        className={cn(
-          'flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[13px]',
-          paga ? 'bg-paga text-white' : 'ring-divisoria ring-1',
-        )}
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center"
       >
-        {paga && '✓'}
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex h-6 w-6 items-center justify-center rounded-lg text-[13px]',
+            paga ? 'bg-paga text-white' : 'ring-divisoria ring-1',
+          )}
+        >
+          {paga && '✓'}
+        </span>
       </button>
     </div>
   )

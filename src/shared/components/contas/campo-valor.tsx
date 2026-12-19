@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FocusEvent } from 'react'
 import { cn } from '@/shared/utils/cn'
 import type { Centavos } from '@/shared/domain/contas/types'
 import { escreverValor, lerValorDigitado } from '@/shared/utils/valor-digitado'
@@ -14,13 +14,35 @@ export type CampoValorProps = {
 // Campo de dinheiro: teclado numérico (`inputMode="decimal"`), aceita o
 // texto digitado de qualquer jeito comum em pt-BR e devolve centavos (ou
 // `null` com o campo vazio/inválido, nunca `NaN`) via `lerValorDigitado`.
+// Se `valor` mudar de fora (não por causa do que a própria pessoa digitou
+// aqui), o texto resincroniza; ao perder o foco, o texto reformata no
+// padrão ("1.500,00").
 export function CampoValor({ valor, onChange, rotulo, grande = false }: CampoValorProps) {
   const [texto, setTexto] = useState(() => (valor !== null ? escreverValor(valor) : ''))
+  // Último valor emitido por este campo (via `onChange`); serve para
+  // diferenciar "o valor mudou porque eu digitei" (não resincroniza, para
+  // não atropelar o que a pessoa está digitando) de "o valor mudou de
+  // fora" (resincroniza o texto mostrado).
+  const ultimoEmitidoRef = useRef(valor)
+
+  useEffect(() => {
+    if (valor !== ultimoEmitidoRef.current) {
+      ultimoEmitidoRef.current = valor
+      setTexto(valor !== null ? escreverValor(valor) : '')
+    }
+  }, [valor])
 
   function lidarComMudanca(evento: ChangeEvent<HTMLInputElement>) {
     const novoTexto = evento.target.value
     setTexto(novoTexto)
-    onChange(lerValorDigitado(novoTexto))
+    const lido = lerValorDigitado(novoTexto)
+    ultimoEmitidoRef.current = lido
+    onChange(lido)
+  }
+
+  function lidarComBlur(evento: FocusEvent<HTMLInputElement>) {
+    const lido = lerValorDigitado(evento.target.value)
+    if (lido !== null) setTexto(escreverValor(lido))
   }
 
   return (
@@ -33,6 +55,7 @@ export function CampoValor({ valor, onChange, rotulo, grande = false }: CampoVal
         inputMode="decimal"
         value={texto}
         onChange={lidarComMudanca}
+        onBlur={lidarComBlur}
         className={cn(
           'min-h-11 bg-transparent outline-none',
           grande

@@ -14,4 +14,14 @@ describe('ValorGrande', () => {
     render(<ValorGrande rotulo="Saldo do mês" valor={-5000} />)
     expect(screen.getByText('− R$ 50,00')).toBeInTheDocument()
   })
+
+  it('com sinal, valor positivo ganha o "+" na frente', () => {
+    render(<ValorGrande rotulo="Saldo do mês" valor={184000} sinal />)
+    expect(screen.getByText('+ R$ 1.840,00')).toBeInTheDocument()
+  })
+
+  it('com sinal, valor negativo continua só com o sinal de menos (sem "+")', () => {
+    render(<ValorGrande rotulo="Saldo do mês" valor={-5000} sinal />)
+    expect(screen.getByText('− R$ 50,00')).toBeInTheDocument()
+  })
 })

@@ -64,6 +64,7 @@ export function renderComContas(
     reconnect: vi.fn(),
     signOut: vi.fn(),
     getAccessToken: () => 'token-de-teste',
+    redirectError: null,
   }
 
   const valorContas: ContasContextValue = {

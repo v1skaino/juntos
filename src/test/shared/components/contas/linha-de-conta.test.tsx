@@ -43,6 +43,24 @@ describe('LinhaDeConta', () => {
     expect(onTogglePaga).toHaveBeenCalledTimes(1)
   })
 
+  it('o alvo de toque do quadradinho é de pelo menos 44x44, mesmo com o desenho menor', () => {
+    render(
+      <LinhaDeConta
+        dia={5}
+        nome="Aluguel"
+        situacao={{ texto: 'vence em 4 dias', tom: 'neutro' }}
+        dono="junto$"
+        valor={180000}
+        paga={false}
+        onTogglePaga={vi.fn()}
+      />,
+    )
+
+    const botao = screen.getByRole('button', { name: 'Marcar como paga' })
+    expect(botao.className).toContain('min-h-11')
+    expect(botao.className).toContain('min-w-11')
+  })
+
   it('tocar na linha chama onClick', () => {
     const onClick = vi.fn()
     render(
