@@ -121,7 +121,7 @@ relê a planilha pra não ficar com dados desencontrados. Exclusões podem ser
 desfeitas em até 10 segundos.
 
 - Referência de cada comando: [`docs/referencia/comandos.md`](docs/referencia/comandos.md).
-- Referência dos componentes de tela: `docs/referencia/componentes.md` (em breve).
+- Referência dos componentes de tela: [`docs/referencia/componentes.md`](docs/referencia/componentes.md).
 
 ## Configuração do Google Cloud
 
