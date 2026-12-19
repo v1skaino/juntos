@@ -3,12 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAjustesPage } from '@/app/protected/ajustes/hook'
 import type { AppFile } from '@/shared/config/google/app-file'
 import { useCena } from '@/shared/hooks/use-cena'
+import { useInstalacaoPrompt } from '@/shared/hooks/use-instalacao-prompt'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 import { driveService } from '@/shared/service/drive/service'
+import type { EventoAntesInstalar } from '@/shared/service/pwa/instalacao-prompt'
 
 const active: AppFile = { id: 'sheet-1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
 const user = { email: 'lucas@x.com', name: 'Lucas Viscaino' }
 const signOut = vi.fn()
+
+const IPHONE_SAFARI =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1'
+
+const IPHONE_CHROME =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0.6099.119 Mobile/15E148 Safari/604.1'
+
+const ANDROID_CHROME =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+
+const DESKTOP_WINDOWS =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
 vi.mock('@/shared/hooks/use-cena', () => ({
   useCena: vi.fn(),
@@ -22,6 +36,10 @@ vi.mock('@/shared/hooks/use-session', () => ({
   useSession: () => ({ user, signOut }),
 }))
 
+vi.mock('@/shared/hooks/use-instalacao-prompt', () => ({
+  useInstalacaoPrompt: vi.fn(),
+}))
+
 vi.mock('@/shared/service/drive/service', () => ({
   driveService: {
     listPeople: vi.fn(),
@@ -31,6 +49,27 @@ vi.mock('@/shared/service/drive/service', () => ({
 vi.mock('@/shared/config/environment/environment', () => ({
   environment: { appVersion: '1.2.3' },
 }))
+
+function setDevice(userAgent: string, maxTouchPoints = 0): void {
+  Object.defineProperty(window.navigator, 'userAgent', {
+    value: userAgent,
+    configurable: true,
+  })
+  Object.defineProperty(window.navigator, 'maxTouchPoints', {
+    value: maxTouchPoints,
+    configurable: true,
+  })
+}
+
+function setStandalone(value: boolean): void {
+  Object.defineProperty(window.navigator, 'standalone', {
+    value,
+    configurable: true,
+  })
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) => ({ matches: false, media: query }) as MediaQueryList,
+  )
+}
 
 async function renderAjustesHook() {
   const view = renderHook(() => useAjustesPage())
@@ -49,10 +88,14 @@ describe('useAjustesPage', () => {
     vi.mocked(useSpreadsheet).mockReturnValue({ active } as unknown as ReturnType<
       typeof useSpreadsheet
     >)
+    vi.mocked(useInstalacaoPrompt).mockReturnValue({ evento: null, appInstalado: false })
+    setDevice(DESKTOP_WINDOWS, 0)
+    Reflect.deleteProperty(window.navigator, 'standalone')
   })
 
   afterEach(() => {
     vi.clearAllMocks()
+    Reflect.deleteProperty(window.navigator, 'standalone')
   })
 
   it('declara a pose ajustes', async () => {
@@ -165,7 +208,86 @@ describe('useAjustesPage', () => {
     expect(signOut).toHaveBeenCalledTimes(1)
   })
 
+  describe('installInfo', () => {
+    beforeEach(() => {
+      vi.mocked(driveService.listPeople).mockResolvedValue([])
+    })
+
+    it('instalado (standalone) esconde a linha', async () => {
+      setDevice(IPHONE_SAFARI, 5)
+      setStandalone(true)
+
+      const { result } = await renderAjustesHook()
+
+      expect(result.current.installInfo).toEqual({ kind: 'hidden' })
+    })
+
+    it('computador esconde a linha', async () => {
+      setDevice(DESKTOP_WINDOWS, 0)
+
+      const { result } = await renderAjustesHook()
+
+      expect(result.current.installInfo).toEqual({ kind: 'hidden' })
+    })
+
+    it('iPhone Safari mostra os passos do Safari', async () => {
+      setDevice(IPHONE_SAFARI, 5)
+
+      const { result } = await renderAjustesHook()
+
+      expect(result.current.installInfo.kind).toBe('steps')
+      if (result.current.installInfo.kind === 'steps') {
+        expect(result.current.installInfo.steps.join(' ')).toContain('Adicionar à Tela de Início')
+        expect(result.current.installInfo.steps.join(' ')).toContain('barra do Safari')
+      }
+    })
+
+    it('iPhone com Chrome (CriOS) mostra os passos genéricos de iOS', async () => {
+      setDevice(IPHONE_CHROME, 5)
+
+      const { result } = await renderAjustesHook()
+
+      expect(result.current.installInfo.kind).toBe('steps')
+      if (result.current.installInfo.kind === 'steps') {
+        expect(result.current.installInfo.steps.join(' ')).toContain(
+          'ícone de compartilhar ao lado da barra de endereço',
+        )
+      }
+    })
+
+    it('Android sem o evento capturado mostra os passos do Chrome', async () => {
+      setDevice(ANDROID_CHROME, 5)
+      vi.mocked(useInstalacaoPrompt).mockReturnValue({ evento: null, appInstalado: false })
+
+      const { result } = await renderAjustesHook()
+
+      expect(result.current.installInfo.kind).toBe('steps')
+      if (result.current.installInfo.kind === 'steps') {
+        expect(result.current.installInfo.steps.join(' ')).toContain('menu ⋮ do Chrome')
+      }
+    })
+
+    it('Android com o evento capturado mostra o botão de instalar', async () => {
+      setDevice(ANDROID_CHROME, 5)
+      const promptFn = vi.fn().mockResolvedValue(undefined)
+      const evento = { prompt: promptFn } as unknown as EventoAntesInstalar
+      vi.mocked(useInstalacaoPrompt).mockReturnValue({ evento, appInstalado: false })
+
+      const { result } = await renderAjustesHook()
+
+      const { installInfo } = result.current
+      expect(installInfo.kind).toBe('button')
+      if (installInfo.kind === 'button') {
+        await act(async () => {
+          await installInfo.install()
+        })
+        expect(promptFn).toHaveBeenCalledTimes(1)
+      }
+    })
+  })
+
   it('toggleInstallSteps alterna a exibição do passo a passo', async () => {
+    setDevice(IPHONE_SAFARI, 5)
     vi.mocked(driveService.listPeople).mockResolvedValue([])
 
     const { result } = await renderAjustesHook()

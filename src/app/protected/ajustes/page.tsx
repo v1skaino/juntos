@@ -4,12 +4,6 @@ import { useReducedMotion } from '@/shared/hooks/use-reduced-motion'
 import { cn } from '@/shared/utils/cn'
 import { useAjustesPage } from './hook'
 
-const INSTALL_STEPS = [
-  'Toque no ícone de compartilhar (o quadrado com a seta para cima) na barra do Safari.',
-  'Role as opções e toque em "Adicionar à Tela de Início".',
-  'Toque em "Adicionar" no canto superior direito.',
-]
-
 // Atraso (desde a abertura dos Ajustes) de cada bloco de conteúdo, do
 // protótipo aprovado: `docs/prototipos/ajustes.html`.
 const ATRASO_AVATARES = '0.45s'
@@ -48,6 +42,7 @@ export function AjustesPage() {
     accessList,
     driveUrl,
     appVersion,
+    installInfo,
     showInstallSteps,
     toggleInstallSteps,
     handleSignOut,
@@ -193,29 +188,44 @@ export function AjustesPage() {
           </Link>
         </li>
 
-        <li className={cn(!showInstallSteps && 'border-divisoria border-b')}>
-          <button
-            type="button"
-            onClick={toggleInstallSteps}
-            aria-expanded={showInstallSteps}
-            className="flex min-h-13 w-full items-center px-4 py-3.5 text-left text-sm font-medium"
-          >
-            <span className="flex-1">Instalar na tela de início</span>
-            <span aria-hidden="true" className="text-muted-foreground text-lg">
-              ›
-            </span>
-          </button>
+        {installInfo.kind === 'steps' && (
+          <li className={cn(!showInstallSteps && 'border-divisoria border-b')}>
+            <button
+              type="button"
+              onClick={toggleInstallSteps}
+              aria-expanded={showInstallSteps}
+              className="flex min-h-13 w-full items-center px-4 py-3.5 text-left text-sm font-medium"
+            >
+              <span className="flex-1">Instalar na tela de início</span>
+              <span aria-hidden="true" className="text-muted-foreground text-lg">
+                ›
+              </span>
+            </button>
 
-          {showInstallSteps && (
-            <ol className="text-muted-foreground flex flex-col gap-1.5 px-4 pb-4 text-sm">
-              {INSTALL_STEPS.map((step, index) => (
-                <li key={step}>
-                  {index + 1}. {step}
-                </li>
-              ))}
-            </ol>
-          )}
-        </li>
+            {showInstallSteps && (
+              <ol className="text-muted-foreground flex flex-col gap-1.5 px-4 pb-4 text-sm">
+                {installInfo.steps.map((step, index) => (
+                  <li key={step}>
+                    {index + 1}. {step}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </li>
+        )}
+
+        {installInfo.kind === 'button' && (
+          <li className="border-divisoria flex min-h-13 items-center gap-3 border-b px-4 py-3.5">
+            <span className="flex-1 text-sm font-medium">Instalar na tela de início</span>
+            <button
+              type="button"
+              onClick={() => void installInfo.install()}
+              className="bg-forte min-h-11 rounded-2xl px-4 text-sm font-medium text-white"
+            >
+              Instalar
+            </button>
+          </li>
+        )}
 
         <li className="flex min-h-13 items-center px-4 py-3.5">
           <div className="flex-1">

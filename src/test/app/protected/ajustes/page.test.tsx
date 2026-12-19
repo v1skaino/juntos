@@ -23,6 +23,7 @@ function mockHook(overrides: Partial<ReturnType<typeof useAjustesPage>> = {}) {
     ],
     driveUrl: 'https://docs.google.com/spreadsheets/d/sheet-1',
     appVersion: '1.2.3',
+    installInfo: { kind: 'hidden' },
     showInstallSteps: false,
     toggleInstallSteps,
     handleSignOut,
@@ -141,13 +142,82 @@ describe('AjustesPage', () => {
     expect(screen.getByText('Versão 1.2.3')).toBeInTheDocument()
   })
 
-  it('Instalar na tela de início abre o painel com o passo a passo', () => {
-    mockHook({ showInstallSteps: true })
-    renderPage()
+  describe('instalar na tela de início', () => {
+    it('instalado ou computador: a linha nem aparece', () => {
+      mockHook({ installInfo: { kind: 'hidden' } })
+      renderPage()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Instalar na tela de início' }))
+      expect(screen.queryByText('Instalar na tela de início')).not.toBeInTheDocument()
+    })
 
-    expect(toggleInstallSteps).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(/Adicionar à Tela de Início/)).toBeInTheDocument()
+    it('iPhone Safari: abre o painel com os passos do Safari', () => {
+      mockHook({
+        installInfo: {
+          kind: 'steps',
+          steps: [
+            'Toque no ícone de compartilhar (o quadrado com a seta para cima) na barra do Safari.',
+            'Role as opções e toque em "Adicionar à Tela de Início".',
+            'Toque em "Adicionar" no canto superior direito.',
+          ],
+        },
+        showInstallSteps: true,
+      })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Instalar na tela de início' }))
+
+      expect(toggleInstallSteps).toHaveBeenCalledTimes(1)
+      expect(screen.getByText(/Adicionar à Tela de Início/)).toBeInTheDocument()
+      expect(screen.getByText(/barra do Safari/)).toBeInTheDocument()
+    })
+
+    it('iPhone com outro navegador: mostra os passos genéricos de iOS', () => {
+      mockHook({
+        installInfo: {
+          kind: 'steps',
+          steps: [
+            'Toque no ícone de compartilhar ao lado da barra de endereço.',
+            'Role as opções e toque em "Adicionar à Tela de Início".',
+            'Toque em "Adicionar".',
+          ],
+        },
+        showInstallSteps: true,
+      })
+      renderPage()
+
+      expect(
+        screen.getByText(/ícone de compartilhar ao lado da barra de endereço/),
+      ).toBeInTheDocument()
+    })
+
+    it('Android sem o prompt: mostra os passos do Chrome', () => {
+      mockHook({
+        installInfo: {
+          kind: 'steps',
+          steps: [
+            'Toque no menu ⋮ do Chrome, no canto superior direito.',
+            'Toque em "Instalar app" (ou "Adicionar à tela inicial").',
+            'Confirme em "Instalar".',
+          ],
+        },
+        showInstallSteps: true,
+      })
+      renderPage()
+
+      expect(screen.getByText(/menu ⋮ do Chrome/)).toBeInTheDocument()
+    })
+
+    it('Android com o prompt disponível: mostra o botão Instalar que chama prompt()', async () => {
+      const install = vi.fn().mockResolvedValue(undefined)
+      mockHook({ installInfo: { kind: 'button', install } })
+      renderPage()
+
+      expect(screen.getByText('Instalar na tela de início')).toBeInTheDocument()
+      const botao = screen.getByRole('button', { name: 'Instalar' })
+
+      fireEvent.click(botao)
+
+      expect(install).toHaveBeenCalledTimes(1)
+    })
   })
 })
