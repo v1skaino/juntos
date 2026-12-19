@@ -1,0 +1,63 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { LinhaDeConta } from '@/shared/components/contas/linha-de-conta'
+
+describe('LinhaDeConta', () => {
+  it('mostra dia, nome, situação, dono e valor', () => {
+    render(
+      <LinhaDeConta
+        dia={15}
+        nome="Luz"
+        situacao={{ texto: 'vence em 4 dias · 34% acima', tom: 'neutro' }}
+        dono="junto$"
+        valor={24100}
+        paga={false}
+        onTogglePaga={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('15')).toBeInTheDocument()
+    expect(screen.getByText('Luz')).toBeInTheDocument()
+    expect(screen.getByText('vence em 4 dias · 34% acima')).toBeInTheDocument()
+    expect(screen.getByText('junto$')).toBeInTheDocument()
+    expect(screen.getByText('R$ 241,00')).toBeInTheDocument()
+  })
+
+  it('o quadradinho marca/desmarca como paga', () => {
+    const onTogglePaga = vi.fn()
+    render(
+      <LinhaDeConta
+        dia={5}
+        nome="Aluguel"
+        situacao={{ texto: 'paga por Yasmin dia 4', tom: 'paga' }}
+        dono="junto$"
+        valor={180000}
+        paga
+        onTogglePaga={onTogglePaga}
+      />,
+    )
+
+    const botao = screen.getByRole('button', { name: 'Paga' })
+    expect(botao).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(botao)
+    expect(onTogglePaga).toHaveBeenCalledTimes(1)
+  })
+
+  it('tocar na linha chama onClick', () => {
+    const onClick = vi.fn()
+    render(
+      <LinhaDeConta
+        dia={10}
+        nome="Fatura Nubank"
+        situacao={{ texto: 'fecha 3, vence 10', tom: 'neutro' }}
+        dono="Lucas"
+        valor={248000}
+        paga={false}
+        onClick={onClick}
+      />,
+    )
+
+    fireEvent.click(screen.getByText('Fatura Nubank'))
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+})
