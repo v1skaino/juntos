@@ -26,6 +26,11 @@ await acoes.salvarCartao({ ...cartao, diaFechamento: 10 })
 as telas enxergam — uma por comando, com os mesmos parâmetros (menos
 `dados` e `agora`, que o provider resolve sozinho).
 
+Os exemplos abaixo mostram o `try/catch` manual para deixar clara a mensagem
+de cada recusa; numa tela de verdade, prefira `useAcao` (ver
+`docs/referencia/componentes.md`), que já cobre o estado de "ocupado" e guarda
+a mensagem do erro sem esse `try/catch` repetido.
+
 ### Caminho de execução (`contas-provider.tsx`)
 
 Cada ação (e cada recarga) entra numa **fila** (`enfileirar`), uma de cada
