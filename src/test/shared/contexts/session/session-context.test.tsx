@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionProvider } from '@/shared/contexts/session/session-context'
-import { SessionStatus } from '@/shared/contexts/session/types'
+import { MissingScopeError, SessionStatus } from '@/shared/contexts/session/types'
+import { LoginError } from '@/shared/service/auth/login-error'
 import { useSession } from '@/shared/hooks/use-session'
 import { authService } from '@/shared/service/auth/service'
 import { configureGoogleApi } from '@/shared/service/instance'
@@ -13,6 +14,7 @@ vi.mock('@/shared/service/auth/service', () => ({
     hasRequiredScopes: vi.fn(),
     getUserInfo: vi.fn(),
     revoke: vi.fn(),
+    takeRedirectResult: vi.fn(),
   },
 }))
 
@@ -47,10 +49,13 @@ describe('SessionProvider', () => {
     vi.mocked(authService.getUserInfo).mockReset()
     vi.mocked(authService.revoke).mockReset()
     vi.mocked(configureGoogleApi).mockReset()
+    vi.mocked(authService.takeRedirectResult).mockReset().mockReturnValue({ kind: 'none' })
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('falha ao buscar o usuário depois do login não deixa timer que leva para expirado', async () => {
@@ -108,5 +113,77 @@ describe('SessionProvider', () => {
     // Um 401 tardio (de uma chamada que já estava em voo) não pode jogar
     // quem já saiu de volta para `Expired`.
     expect(result.current.status).toBe(SessionStatus.SignedOut)
+  })
+
+  it('volta do redirecionamento com token entra direto, confere o escopo e salva', async () => {
+    const token = { accessToken: 'tok', expiresAt: NOW + 100_000, scope: 'drive.file' }
+    vi.mocked(authService.takeRedirectResult).mockReturnValue({ kind: 'token', token })
+    vi.mocked(authService.hasRequiredScopes).mockReturnValue(true)
+    vi.mocked(authService.getUserInfo).mockResolvedValue({ email: 'a@a.com', name: 'A' })
+
+    const { result } = renderSession()
+
+    expect(result.current.status).toBe(SessionStatus.Loading)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(result.current.status).toBe(SessionStatus.SignedIn)
+    expect(result.current.user).toEqual({ email: 'a@a.com', name: 'A' })
+    expect(tokenStore.save).toHaveBeenCalledWith(token)
+    expect(result.current.getAccessToken()).toBe('tok')
+    expect(authService.requestToken).not.toHaveBeenCalled()
+  })
+
+  it('volta do redirecionamento sem o escopo do Drive mostra o erro de permissão', async () => {
+    const token = { accessToken: 'tok', expiresAt: NOW + 100_000, scope: 'email' }
+    vi.mocked(authService.takeRedirectResult).mockReturnValue({ kind: 'token', token })
+    vi.mocked(authService.hasRequiredScopes).mockReturnValue(false)
+    vi.mocked(authService.revoke).mockResolvedValue(undefined)
+
+    const { result } = renderSession()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(result.current.status).toBe(SessionStatus.SignedOut)
+    expect(result.current.redirectError).toBeInstanceOf(MissingScopeError)
+    expect(tokenStore.save).not.toHaveBeenCalled()
+  })
+
+  it('volta do redirecionamento com erro fica deslogado e guarda o erro em português', () => {
+    vi.mocked(authService.takeRedirectResult).mockReturnValue({
+      kind: 'error',
+      code: 'access_denied',
+      detail: 'access_denied',
+    })
+
+    const { result } = renderSession()
+
+    expect(result.current.status).toBe(SessionStatus.SignedOut)
+    expect(result.current.redirectError).toBeInstanceOf(LoginError)
+    expect(result.current.redirectError?.message).toBe(
+      'Você não permitiu o acesso. Toque em Entrar para tentar de novo.',
+    )
+  })
+
+  it('reconectar pede o token com o e-mail da conta como dica', async () => {
+    const token = { accessToken: 'tok', expiresAt: NOW + 100_000, scope: 'drive.file' }
+    vi.mocked(authService.requestToken).mockResolvedValue(token)
+    vi.mocked(authService.hasRequiredScopes).mockReturnValue(true)
+    vi.mocked(authService.getUserInfo).mockResolvedValue({ email: 'a@a.com', name: 'A' })
+
+    const { result } = renderSession()
+
+    await act(async () => {
+      await result.current.signIn()
+    })
+    await act(async () => {
+      await result.current.reconnect()
+    })
+
+    expect(authService.requestToken).toHaveBeenLastCalledWith({ hint: 'a@a.com' })
   })
 })

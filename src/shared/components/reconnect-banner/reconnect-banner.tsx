@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Button } from '@/shared/components/ui/button'
+import { loginErrorMessage } from '@/shared/contexts/session/login-error-message'
 import { SessionStatus } from '@/shared/contexts/session/types'
 import { useSession } from '@/shared/hooks/use-session'
 
@@ -15,7 +16,8 @@ function ReconnectBanner() {
     try {
       await reconnect()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível reconectar')
+      console.warn('Falha ao reconectar com o Google', err)
+      setError(loginErrorMessage(err))
     } finally {
       setIsSubmitting(false)
     }

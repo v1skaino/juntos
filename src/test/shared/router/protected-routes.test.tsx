@@ -48,6 +48,7 @@ const SESSION_VALUE: SessionContextValue = {
   reconnect: vi.fn(),
   signOut: vi.fn(),
   getAccessToken: () => 'tok',
+  redirectError: null,
 }
 
 function makeSpreadsheetValue(

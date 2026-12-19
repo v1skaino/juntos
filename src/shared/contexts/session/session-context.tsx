@@ -4,6 +4,7 @@ import { authService } from '@/shared/service/auth/service'
 import type { StoredToken } from '@/shared/service/auth/resolve-stored-token'
 import { tokenStore } from '@/shared/service/auth/token-store'
 import { GoogleApiError } from '@/shared/service/google-api-error'
+import { LoginError } from '@/shared/service/auth/login-error'
 import { configureGoogleApi } from '@/shared/service/instance'
 import { SessionContext } from './context'
 import { MissingScopeError, SessionStatus } from './types'
@@ -22,11 +23,23 @@ function SessionProvider({ children }: SessionProviderProps) {
   // (não num efeito nem lendo um ref durante a renderização), para já nascer
   // com o status correto em vez de passar por `Loading` quando não há nada
   // salvo.
-  const [bootToken] = useState<StoredToken | null>(() => tokenStore.load(Date.now()))
+  //
+  // Antes do token salvo, confere se o app está voltando do login por
+  // redirecionamento (token ou erro no hash da URL): esse token tem
+  // prioridade sobre o salvo.
+  const [redirect] = useState(() => authService.takeRedirectResult())
+  const redirectToken = redirect.kind === 'token' ? redirect.token : null
+  const [bootToken] = useState<StoredToken | null>(() =>
+    redirectToken ? null : tokenStore.load(Date.now()),
+  )
   const tokenRef = useRef<StoredToken | null>(bootToken)
+  const redirectHandledRef = useRef(false)
 
   const [status, setStatus] = useState<SessionStatus>(() =>
-    bootToken ? SessionStatus.Loading : SessionStatus.SignedOut,
+    bootToken || redirectToken ? SessionStatus.Loading : SessionStatus.SignedOut,
+  )
+  const [redirectError, setRedirectError] = useState<Error | null>(() =>
+    redirect.kind === 'error' ? new LoginError(redirect.code, { cause: redirect.detail }) : null,
   )
   const [user, setUser] = useState<SessionUser | null>(null)
   const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -133,10 +146,10 @@ function SessionProvider({ children }: SessionProviderProps) {
     }
   }, [bootToken, clearExpiryTimer, scheduleExpiry])
 
-  const authenticate = useCallback(
-    async (hint?: string) => {
-      const token = await authService.requestToken({ hint })
-
+  // Parte comum a todo login (popup ou redirecionamento): confere o escopo,
+  // salva o token e busca os dados do usuário.
+  const completeSignIn = useCallback(
+    async (token: StoredToken) => {
       if (!authService.hasRequiredScopes(token)) {
         try {
           await authService.revoke(token)
@@ -170,6 +183,32 @@ function SessionProvider({ children }: SessionProviderProps) {
     [clearExpiryTimer, scheduleExpiry],
   )
 
+  // Chama `requestToken` sem nenhum `await` antes: no iPhone o popup do
+  // Google só abre se for pedido dentro do próprio toque no botão.
+  const authenticate = useCallback(
+    async (hint?: string) => {
+      const token = await authService.requestToken({ hint })
+      await completeSignIn(token)
+    },
+    [completeSignIn],
+  )
+
+  // Volta do login por redirecionamento com token: segue o mesmo caminho do
+  // popup. O ref evita processar duas vezes (efeitos rodam duas vezes no
+  // StrictMode).
+  useEffect(() => {
+    if (!redirectToken || redirectHandledRef.current) {
+      return
+    }
+
+    redirectHandledRef.current = true
+    completeSignIn(redirectToken).catch((err: unknown) => {
+      console.warn('Falha ao concluir o login por redirecionamento', err)
+      setRedirectError(err instanceof Error ? err : new LoginError('unknown', { cause: err }))
+      setStatus(SessionStatus.SignedOut)
+    })
+  }, [redirectToken, completeSignIn])
+
   const signIn = useCallback(() => authenticate(undefined), [authenticate])
   const reconnect = useCallback(() => authenticate(user?.email), [authenticate, user])
 
@@ -193,8 +232,8 @@ function SessionProvider({ children }: SessionProviderProps) {
   }, [clearExpiryTimer])
 
   const value = useMemo<SessionContextValue>(
-    () => ({ status, user, signIn, reconnect, signOut, getAccessToken }),
-    [status, user, signIn, reconnect, signOut, getAccessToken],
+    () => ({ status, user, signIn, reconnect, signOut, getAccessToken, redirectError }),
+    [status, user, signIn, reconnect, signOut, getAccessToken, redirectError],
   )
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

@@ -145,11 +145,14 @@ responsável pelo projeto.
      clique em **"Publicar app" / "Publish app"** para colocar o app em
      Produção (não deixe em "Teste"), para que qualquer usuário do Google
      consiga fazer login sem estar numa lista de testadores.
-   - Aba **Acesso a dados / Data Access**: adicione somente estes escopos:
+   - Aba **Acesso a dados / Data Access**: adicione somente este escopo:
      - `https://www.googleapis.com/auth/drive.file`
-     - `openid`
-     - `email`
-     - `profile`
+
+     O app pede só esse escopo no login (sem `openid`, `email` e `profile`;
+     o nome, o e-mail e a foto da conta vêm da própria API do Drive). Com um
+     escopo só, a tela de consentimento do Google mostra a permissão do Drive
+     sem caixinha para desmarcar. Se `openid`, `email` ou `profile` já
+     estiverem cadastrados aqui de antes, pode removê-los.
 
      Não adicione o escopo `spreadsheets` nem o escopo `drive` (completo) —
      o Junto$ só precisa acessar os próprios arquivos que ele cria no Drive
@@ -167,7 +170,16 @@ responsável pelo projeto.
        - `https://v1skaino.github.io`
        - `http://localhost:5173`
      - URIs de redirecionamento autorizados:
-       - `https://v1skaino.github.io/juntos/`
+       - `https://v1skaino.github.io/juntos/` — **obrigatória**, exatamente
+         assim (com `https`, sem `www` e com a barra no fim). Quando o
+         navegador bloqueia o popup do Google (é o que acontece no app
+         instalado no iPhone), o Junto$ sai para a página de login do Google
+         e volta para esse endereço com o acesso. Sem ela cadastrada, o
+         Google mostra o erro `redirect_uri_mismatch` e o login não termina.
+         A origem `https://v1skaino.github.io` continua precisando estar nas
+         origens JavaScript autorizadas acima (o popup usa a origem).
+       - `http://localhost:5173/juntos/` (opcional: só para testar o login
+         por redirecionamento em `npm run dev`)
        - `https://v1skaino.github.io/juntos/spike/` (usada pelo spike de
          viabilidade do projeto, que testa o login no Safari do iPhone —
          plano B caso o fluxo padrão não funcione lá)

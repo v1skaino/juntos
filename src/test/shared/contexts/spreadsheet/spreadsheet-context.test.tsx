@@ -41,6 +41,7 @@ function makeSessionValue(
     reconnect: vi.fn(),
     signOut: vi.fn(),
     getAccessToken: () => null,
+    redirectError: null,
   }
 }
 

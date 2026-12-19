@@ -1,17 +1,22 @@
 import { environment } from '@/shared/config/environment/environment'
+import { LoginError } from './login-error'
+import type { LoginErrorCode } from './login-error'
+import { DRIVE_FILE_SCOPE, buildAuthorizationUrl, parseRedirectHash } from './oauth-redirect'
+import type { RedirectResult } from './oauth-redirect'
 import type { StoredToken } from './resolve-stored-token'
 
-// Escopos pedidos ao Google no login. Nunca inclui `spreadsheets` ou `drive`
-// (só o escopo restrito `drive.file`).
-export const REQUIRED_SCOPES = 'https://www.googleapis.com/auth/drive.file openid email profile'
+export { DRIVE_FILE_SCOPE }
 
-const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const GSI_SCRIPT_URL = 'https://accounts.google.com/gsi/client'
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
+// `sessionStorage`: o valor só precisa sobreviver à ida e volta ao Google
+// nesta mesma aba.
+const STATE_STORAGE_KEY = 'junto:oauth-state'
 
 type TokenResponse = {
-  access_token: string
-  expires_in: number
-  scope: string
+  access_token?: string
+  expires_in?: number
+  scope?: string
   error?: string
   error_description?: string
 }
@@ -38,7 +43,6 @@ declare global {
       accounts: {
         oauth2: {
           initTokenClient(config: TokenClientConfig): TokenClient
-          hasGrantedAllScopes(token: { scope?: string }, ...scopes: string[]): boolean
           revoke(accessToken: string, done?: () => void): void
         }
       }
@@ -46,10 +50,17 @@ declare global {
   }
 }
 
-let scriptLoadPromise: Promise<void> | null = null
+type PendingRequest = {
+  resolve(token: StoredToken): void
+  reject(error: Error): void
+  hint?: string
+}
 
-// Carrega o script do Google Identity Services uma única vez, mesmo que seja
-// chamado várias vezes (ex.: vários componentes pedindo login).
+let scriptLoadPromise: Promise<void> | null = null
+let tokenClient: TokenClient | null = null
+let pending: PendingRequest | null = null
+
+// Carrega o script do Google Identity Services uma única vez.
 function loadGoogleIdentityScript(): Promise<void> {
   if (window.google?.accounts?.oauth2) {
     return Promise.resolve()
@@ -67,7 +78,7 @@ function loadGoogleIdentityScript(): Promise<void> {
     script.onload = (): void => resolve()
     script.onerror = (): void => {
       scriptLoadPromise = null
-      reject(new Error('Não foi possível carregar o login do Google'))
+      reject(new Error('Falha ao carregar o script do Google Identity Services'))
     }
     document.head.appendChild(script)
   })
@@ -75,54 +86,184 @@ function loadGoogleIdentityScript(): Promise<void> {
   return scriptLoadPromise
 }
 
-export async function requestAccessToken(opts: { hint?: string }): Promise<StoredToken> {
-  await loadGoogleIdentityScript()
+function fail(code: LoginErrorCode, original: unknown): void {
+  console.warn('Login com o Google falhou', original)
+  const request = pending
+  pending = null
+  request?.reject(new LoginError(code, { cause: original }))
+}
 
-  const google = window.google
-  if (!google) {
-    throw new Error('Login do Google indisponível')
+function handleTokenResponse(response: TokenResponse): void {
+  if (response.error || !response.access_token || !response.expires_in || !response.scope) {
+    fail(response.error === 'access_denied' ? 'access_denied' : 'unknown', response)
+    return
+  }
+
+  const request = pending
+  pending = null
+  request?.resolve({
+    accessToken: response.access_token,
+    expiresAt: Date.now() + response.expires_in * 1000,
+    scope: response.scope,
+  })
+}
+
+function handleTokenError(error: TokenClientError): void {
+  if (error.type === 'popup_failed_to_open') {
+    // O navegador bloqueou o popup: segue pelo redirecionamento. A promessa
+    // pendente fica sem resposta de propósito (a página vai sair daqui).
+    console.warn('Popup do Google não abriu; indo pelo redirecionamento', error)
+    const hint = pending?.hint
+    pending = null
+    startRedirectLogin(hint)
+    return
+  }
+
+  fail(error.type === 'popup_closed' ? 'popup_closed' : 'unknown', error)
+}
+
+// Cria o token client assim que o script existe. Não abre janela nenhuma: só
+// deixa tudo pronto para o toque em "Entrar" chamar o popup na hora.
+function ensureTokenClient(): TokenClient | null {
+  if (tokenClient) {
+    return tokenClient
+  }
+
+  const oauth2 = window.google?.accounts?.oauth2
+  if (!oauth2) {
+    return null
+  }
+
+  tokenClient = oauth2.initTokenClient({
+    client_id: environment.googleClientId,
+    scope: DRIVE_FILE_SCOPE,
+    callback: handleTokenResponse,
+    error_callback: handleTokenError,
+  })
+
+  return tokenClient
+}
+
+// Chamado no início do app: carrega o script e cria o token client antes de
+// qualquer toque. No iPhone o popup só pode abrir dentro do próprio toque, sem
+// nenhum `await` no meio, então nada pode ser carregado na hora do clique.
+export function preloadGoogleIdentity(): void {
+  loadGoogleIdentityScript()
+    .then(() => {
+      ensureTokenClient()
+    })
+    .catch((err: unknown) => {
+      console.warn('Script do login do Google não carregou', err)
+    })
+}
+
+function createState(): string {
+  const bytes = new Uint8Array(16)
+  window.crypto.getRandomValues(bytes)
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function redirectUri(): string {
+  return `${window.location.origin}${environment.baseUrl}`
+}
+
+// Sai do app para a página de login do Google (fluxo por redirecionamento).
+export function startRedirectLogin(hint?: string): void {
+  const state = createState()
+
+  try {
+    window.sessionStorage.setItem(STATE_STORAGE_KEY, state)
+  } catch (err) {
+    // Sem `sessionStorage` a volta vai ser rejeitada (state não confere),
+    // mas pelo menos aparece a mensagem de erro em vez de travar.
+    console.warn('Não foi possível guardar o state do login', err)
+  }
+
+  window.location.assign(
+    buildAuthorizationUrl({
+      clientId: environment.googleClientId,
+      redirectUri: redirectUri(),
+      state,
+      loginHint: hint,
+    }),
+  )
+}
+
+// Pede o token. Com o token client pronto, abre o popup na mesma hora (de
+// forma síncrona, dentro do toque). Sem ele (script ainda não carregou), vai
+// direto para o redirecionamento. No caso do redirecionamento a promessa
+// nunca termina: a página sai do app e volta com o token no hash.
+export function requestAccessToken(opts: { hint?: string }): Promise<StoredToken> {
+  const client = ensureTokenClient()
+
+  if (!client) {
+    startRedirectLogin(opts.hint)
+    return new Promise<StoredToken>(() => undefined)
   }
 
   return new Promise<StoredToken>((resolve, reject) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: environment.googleClientId,
-      scope: REQUIRED_SCOPES,
-      callback: (response) => {
-        if (response.error) {
-          reject(new Error(response.error_description ?? 'Falha ao entrar com o Google'))
-          return
-        }
-
-        resolve({
-          accessToken: response.access_token,
-          expiresAt: Date.now() + response.expires_in * 1000,
-          scope: response.scope,
-        })
-      },
-      error_callback: (error) => {
-        reject(new Error(error.message ?? 'Login com o Google foi cancelado'))
-      },
-    })
-
+    // Um pedido anterior que o Google nunca respondeu não pode ficar preso.
+    pending?.reject(new LoginError('popup_closed'))
+    pending = { resolve, reject, hint: opts.hint }
     client.requestAccessToken({ prompt: '', login_hint: opts.hint })
   })
 }
 
-export function hasGrantedDriveFileScope(token: StoredToken): boolean {
-  if (!window.google) {
-    return false
+function readSavedState(): string | null {
+  try {
+    const state = window.sessionStorage.getItem(STATE_STORAGE_KEY)
+    window.sessionStorage.removeItem(STATE_STORAGE_KEY)
+    return state
+  } catch {
+    return null
   }
-
-  return window.google.accounts.oauth2.hasGrantedAllScopes(token, DRIVE_FILE_SCOPE)
 }
 
-export function revokeAccessToken(accessToken: string): Promise<void> {
-  return new Promise((resolve) => {
-    if (!window.google) {
-      resolve()
-      return
-    }
+// Lê a resposta do login por redirecionamento que está no hash da URL (se
+// houver), confere o state e tira o hash da URL sem recarregar a página.
+export function readRedirectFromLocation(): RedirectResult {
+  const { hash, pathname, search } = window.location
+  const peek = parseRedirectHash(hash, null, 0)
 
-    window.google.accounts.oauth2.revoke(accessToken, () => resolve())
+  if (peek.kind === 'none') {
+    return { kind: 'none' }
+  }
+
+  const result = parseRedirectHash(hash, readSavedState(), Date.now())
+  window.history.replaceState(null, '', `${pathname}${search}`)
+
+  if (result.kind === 'error') {
+    console.warn('Login por redirecionamento falhou', result.detail)
+  }
+
+  return result
+}
+
+let redirectResult: RedirectResult | null = null
+
+// Mesmo resultado em todas as chamadas da mesma carga da página: o hash só é
+// lido (e apagado) uma vez.
+export function takeRedirectResult(): RedirectResult {
+  redirectResult ??= readRedirectFromLocation()
+  return redirectResult
+}
+
+// Confere pelo próprio token (não pelo script do Google, que pode ainda não
+// ter carregado quando o token vem do redirecionamento).
+export function hasGrantedDriveFileScope(token: StoredToken): boolean {
+  return token.scope.split(' ').includes(DRIVE_FILE_SCOPE)
+}
+
+export async function revokeAccessToken(accessToken: string): Promise<void> {
+  const oauth2 = window.google?.accounts?.oauth2
+  if (oauth2) {
+    await new Promise<void>((resolve) => oauth2.revoke(accessToken, () => resolve()))
+    return
+  }
+
+  await fetch(REVOKE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: accessToken }).toString(),
   })
 }

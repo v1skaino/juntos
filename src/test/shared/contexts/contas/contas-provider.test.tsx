@@ -47,6 +47,7 @@ const SESSAO: SessionContextValue = {
   reconnect: vi.fn(),
   signOut: vi.fn(),
   getAccessToken: () => 'tok',
+  redirectError: null,
 }
 
 const PLANILHA_ATIVA: SpreadsheetContextValue = {

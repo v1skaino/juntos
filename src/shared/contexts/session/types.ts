@@ -36,4 +36,7 @@ export type SessionContextValue = {
   reconnect(): Promise<void>
   signOut(): Promise<void>
   getAccessToken(): string | null
+  // Erro do login por redirecionamento (voltou do Google com erro, ou o
+  // token que voltou não serviu). A tela de login mostra ao abrir.
+  redirectError: Error | null
 }

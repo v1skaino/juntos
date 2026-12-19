@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { loginErrorMessage } from '@/shared/contexts/session/login-error-message'
 import { useSession } from '@/shared/hooks/use-session'
 
 type UseLoginPage = {
@@ -8,10 +9,15 @@ type UseLoginPage = {
 }
 
 export function useLoginPage(): UseLoginPage {
-  const { signIn } = useSession()
-  const [error, setError] = useState<string | null>(null)
+  const { signIn, redirectError } = useSession()
+  // Começa com o erro que voltou do login por redirecionamento, se houver.
+  const [error, setError] = useState<string | null>(() =>
+    redirectError ? loginErrorMessage(redirectError) : null,
+  )
   const [isSigningIn, setIsSigningIn] = useState(false)
 
+  // `signIn` é chamado sem nenhum `await` antes: no iPhone o popup do Google
+  // só abre se for pedido dentro do próprio toque.
   const handleSignIn = useCallback(async () => {
     setError(null)
     setIsSigningIn(true)
@@ -19,7 +25,8 @@ export function useLoginPage(): UseLoginPage {
     try {
       await signIn()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Não foi possível entrar com o Google')
+      console.warn('Falha ao entrar com o Google', err)
+      setError(loginErrorMessage(err))
     } finally {
       setIsSigningIn(false)
     }

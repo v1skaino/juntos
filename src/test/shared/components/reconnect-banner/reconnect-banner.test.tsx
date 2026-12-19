@@ -13,6 +13,7 @@ vi.mock('@/shared/hooks/use-session', () => ({
 describe('ReconnectBanner', () => {
   beforeEach(() => {
     reconnect.mockReset()
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   })
 
   it('aviso de reconectar aparece só quando a sessão está expirada e chama reconnect ao tocar', () => {
@@ -30,7 +31,7 @@ describe('ReconnectBanner', () => {
     expect(reconnect).toHaveBeenCalledTimes(1)
   })
 
-  it('reconectar mostra o erro quando falha e limpa ao tentar de novo', async () => {
+  it('reconectar mostra o erro em português quando falha e limpa ao tentar de novo', async () => {
     status = SessionStatus.Expired
     reconnect.mockRejectedValueOnce(new Error('falhou'))
     reconnect.mockResolvedValueOnce(undefined)
@@ -41,12 +42,16 @@ describe('ReconnectBanner', () => {
     fireEvent.click(button)
 
     await waitFor(() => {
-      expect(screen.getByText('falhou')).toBeInTheDocument()
+      expect(
+        screen.getByText('Não deu para entrar com o Google. Tente de novo.'),
+      ).toBeInTheDocument()
     })
 
     fireEvent.click(button)
 
-    expect(screen.queryByText('falhou')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Não deu para entrar com o Google. Tente de novo.'),
+    ).not.toBeInTheDocument()
 
     await waitFor(() => {
       expect(reconnect).toHaveBeenCalledTimes(2)
