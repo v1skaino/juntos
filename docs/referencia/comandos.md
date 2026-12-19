@@ -1,0 +1,574 @@
+# Comandos das contas
+
+Referência de cada ação de escrita das contas (`src/shared/domain/contas/comandos/`):
+o que ela faz, que regras checa, as mensagens de recusa exatas e o que ela grava.
+
+## O que é um comando
+
+Um comando é uma função **pura**: recebe os dados atuais (`DadosContas`), o pedido
+(os parâmetros da ação) e o `Agora` (hoje, quem está usando e um gerador de id —
+ver `src/shared/domain/contas/editar-regra.ts`) e devolve um `ResultadoComando`
+— o plano de escrita (`PlanoDeEscrita`: o que inserir e o que atualizar), e
+opcionalmente se é uma exclusão, o valor a devolver pra quem chamou e uma
+config nova. Sem React, sem `fetch`, sem `Date.now()` — tudo isso entra pelo
+`Agora`. Regra violada não devolve nada: lança um `Error` com uma mensagem em
+português pronta pra mostrar na tela.
+
+As telas nunca chamam o comando direto. Elas chamam a ação equivalente em
+`useContas().acoes`, por exemplo:
+
+```ts
+const { acoes } = useContas()
+await acoes.salvarCartao({ ...cartao, diaFechamento: 10 })
+```
+
+`AcoesContas` (`src/shared/contexts/contas/context.ts`) é a lista de ações que
+as telas enxergam — uma por comando, com os mesmos parâmetros (menos
+`dados` e `agora`, que o provider resolve sozinho).
+
+### Caminho de execução (`contas-provider.tsx`)
+
+Cada ação (e cada recarga) entra numa **fila** (`enfileirar`), uma de cada
+vez, sempre sobre os dados mais recentes (inclusive o que a ação anterior da
+fila acabou de aplicar). Dentro da vez dela:
+
+1. Roda o comando do domínio com os dados atuais. Regra violada lança o
+   `Error` ali mesmo — nada é aplicado nem gravado.
+2. Aplica o plano em memória **na hora** (otimista) — a tela já muda antes de
+   qualquer chamada de rede.
+3. Grava o plano inteiro numa única chamada atômica
+   (`contasService.gravarPlanoAtomico`, um só `spreadsheets.batchUpdate` do
+   Google Sheets — ou tudo é gravado, ou nada é).
+4. Se a gravação falhar (rede caiu no meio, por exemplo), **relê a planilha
+   inteira** (`lerTudo`) — ela é a verdade, porque outra pessoa pode ter
+   gravado algo nesse meio tempo. Se nem reler der certo, os dados voltam ao
+   que eram antes da ação. De todo jeito, o erro é repassado pra tela.
+5. Se o comando marcou o resultado como **exclusão**, o plano inverso fica
+   guardado por **10 segundos**: `useContas().desfazer()` desfaz só dentro
+   desse prazo. Qualquer outra gravação nesse meio tempo esquece essa
+   exclusão (o inverso dela poderia atropelar o que veio depois). Comandos
+   que não excluem (editar, pagar, criar) não entram nesse mecanismo.
+
+Trocar de planilha ativa durante uma ação em fila faz ela ser recusada com
+`'A planilha mudou. Tente de novo.'`.
+
+## Cartão (`cartao.ts`)
+
+**`salvarCartao(cartao: ParaSalvar<Cartao>): Promise<Cartao>`**
+
+Cria ou atualiza um cartão.
+
+- Regras, em ordem: 1) `diaFechamento` e `diaVencimento` precisam estar entre
+  1 e 31; 2) se o salvar é uma exclusão (`apagadoEm` novo num cartão ativo),
+  recusa se ainda houver compra ativa nele; 3) senão (criação, edição comum ou
+  arquivar), recusa se a mudança alterar o total de alguma fatura já paga.
+- Mensagens: `'O dia precisa estar entre 1 e 31.'` ·
+  `'Esse cartão tem compras. Arquive em vez de apagar.'` ·
+  `'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'`
+- Grava: aba `cartoes` — insere o cartão novo, ou atualiza só os campos que
+  mudaram (campo que sumiu limpa a célula).
+- Retorna: o cartão salvo (como ficou).
+- Desfazer: sim, só quando apaga (sem compras). Arquivar **não** é exclusão.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarCartao({ ...cartao, diaFechamento: 10 })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar o cartão.')
+}
+```
+
+## Conta (`conta.ts`)
+
+**`salvarConta(conta: ParaSalvar<Conta>, escopo?: EscopoEdicao, indice?: number): Promise<void>`**
+
+Cria uma conta nova (entra como está) ou edita a conta existente — inclusive
+a conta virtual do DAS (`das:<empresaId>`) — a partir da parcela `indice`, no
+`escopo` pedido (ver `editar-regra.ts`).
+
+- Regras, em ordem: 1) `validarConta`: `parcelas` inteiro ≥ 1; `valorTotal`
+  em centavos inteiros e diferente de zero; `valorTotal` negativo só com
+  `cartaoId`; `dia` (se informado) entre 1 e 31. 2) se a conta existe e nada
+  mudou, não grava nada. 3) se mudou, monta o plano da edição no escopo
+  pedido. 4) em criação ou edição, recusa se a mudança alterar o total de
+  alguma fatura já paga.
+- Mensagens: `'O número de parcelas precisa ser um número inteiro maior que zero.'`
+  · `'O valor precisa estar em centavos inteiros.'` ·
+  `'O valor precisa ser maior que zero.'` ·
+  `'Valor negativo (estorno) só vale para compra no cartão.'` ·
+  `'O dia precisa estar entre 1 e 31.'` ·
+  `'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'`
+- Grava: aba `contas` (insere a nova, ou — em "próximos" — insere a regra
+  nova e encerra a antiga); aba `excecoes` (escopo "este", ou exceções
+  herdadas em "próximos"); aba `empresas` (DAS); pagamentos e alocações de
+  dívida só trocam o ponteiro da parcela quando a regra muda em "próximos".
+- Retorna: nada.
+- Desfazer: não (não é exclusão).
+- Escopo: `este` (exceção só daquela parcela) · `proximos` (corta a série
+  dali e cria uma regra nova) · `todos` (o padrão — edita a regra toda; os
+  campos de `CAMPOS_DA_SERIE` — descrição, categoria, dono, emprestado para,
+  apagar — também valem pras regras ligadas por `origemId`).
+
+```tsx
+try {
+  await acoes.salvarConta({ ...conta, valorTotal: novoValor }, 'proximos', indiceDaParcela)
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar a conta.')
+}
+```
+
+**`apagarConta(id: string, escopo?: EscopoEdicao, indice?: number): Promise<void>`**
+
+Apaga a conta (ou regra) no escopo pedido. Os pagamentos das parcelas que
+deixam de existir por causa disso são apagados junto, no mesmo plano (e
+voltam juntos no desfazer).
+
+- Regras, em ordem: 1) a conta (ou regra) precisa existir; 2) a exclusão não
+  pode alterar o total de alguma fatura já paga.
+- Mensagens: `` `Conta ${id} não encontrada` `` ·
+  `'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'`
+- Grava: aba `contas` (`apagadoEm`, ou a exceção/encerramento do escopo
+  escolhido); aba `excecoes` quando o escopo é "este"; aba `pagamentos`
+  (apaga os pagamentos das parcelas que sumiram).
+- Retorna: nada.
+- Desfazer: sim, sempre (toda chamada é exclusão).
+- Escopo: `este` · `proximos` · `todos` (o padrão).
+
+```tsx
+try {
+  await acoes.apagarConta(conta.id, 'todos')
+  // até 10s depois: await desfazer() reverte.
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra apagar a conta.')
+}
+```
+
+## Pagamento (`pagamento.ts`)
+
+**`pagarParcela(parcela: Parcela, valor: Centavos, data: Data): Promise<void>`**
+
+Paga uma parcela fora do cartão (a de cartão é paga junto com a fatura).
+
+- Regras, em ordem: 1) a parcela não pode ter `cartaoId`; 2) a parcela não
+  pode já estar paga.
+- Mensagens: `'Parcela no cartão é paga junto com a fatura.'` ·
+  `'Essa conta já está paga.'` (`MENSAGEM_JA_PAGA`, de `comum.ts`)
+- Grava: aba `pagamentos` — insere o pagamento, alvo
+  `{ tipo: 'parcela', contaId, indice }`.
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.pagarParcela(parcela, valorPago, hoje)
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra marcar como paga.')
+}
+```
+
+**`pagarComCartao(parcela: Parcela, opcoes: OpcoesPagarComCartao): Promise<void>`**
+
+Paga uma parcela fora do cartão transformando-a numa compra nova num cartão
+(a parcela original passa a valer zero, com os juros só marcados).
+
+- Regras, em ordem: 1) a conta da parcela precisa existir; 2) se a parcela
+  ainda não é do cartão, ela não pode já estar paga; 3) a parcela não pode já
+  ter `cartaoId` (senão já está no cartão); 4) `opcoes.vezes` precisa ser
+  inteiro ≥ 1; 5) `opcoes.totalNoCartao` precisa ser maior que zero; 6) a
+  compra nova não pode cair numa fatura já paga.
+- Mensagens: `` `Conta ${parcela.contaId} não encontrada` `` ·
+  `'Essa conta já está paga.'` · `'Essa conta já está no cartão.'` ·
+  `'O número de vezes precisa ser um número inteiro maior que zero.'` ·
+  `'O total no cartão precisa ser maior que zero.'` ·
+  `'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'`
+- Grava: aba `contas` (insere a compra nova, mesma categoria/dono da conta
+  original); aba `pagamentos` (insere o pagamento da parcela original, valor
+  `0`, com `viaCartaoContaId` e `jurosMarcados`).
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.pagarComCartao(parcela, { cartaoId, vezes: 2, totalNoCartao, data: hoje })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra pagar com o cartão.')
+}
+```
+
+**`desmarcarPagamento(id: string): Promise<void>`**
+
+Desmarca um pagamento (e a compra gerada, se foi "pago com cartão").
+
+- Regras, em ordem: 1) o pagamento precisa existir e estar ativo; 2) se ele
+  foi feito com cartão, a compra gerada não pode já estar numa fatura paga.
+- Mensagens: `` `Pagamento ${id} não encontrado` `` ·
+  `'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'`
+- Grava: aba `pagamentos` (`apagadoEm`); aba `contas` também, se o pagamento
+  tinha gerado uma compra no cartão.
+- Retorna: nada.
+- Desfazer: sim, sempre (toda chamada é exclusão).
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.desmarcarPagamento(pagamento.id)
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra desmarcar.')
+}
+```
+
+## Fatura (`fatura.ts`)
+
+**`pagarFatura(cartaoId: string, mes: Mes, valor: Centavos, data: Data): Promise<void>`**
+
+Paga a fatura inteira de um cartão num mês (nunca menos que o total).
+
+- Regras, em ordem: 1) a fatura não pode já estar paga; 2) o valor não pode
+  ser menor que o total da fatura.
+- Mensagens: `'Essa fatura já está paga.'` ·
+  `` `O valor pago não pode ser menor que o total da fatura (${total em reais}).` ``
+- Grava: aba `pagamentos` — insere o pagamento, alvo
+  `{ tipo: 'fatura', cartaoId, mes }`.
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.pagarFatura(cartao.id, mes, totalDaFatura, hoje)
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra pagar a fatura.')
+}
+```
+
+**`ajustarFatura(cartaoId: string, mes: Mes, valorBanco: Centavos, tipo: 'outros' | 'juros'): Promise<void>`**
+
+Ajusta a fatura ao valor que veio do banco (ex.: taxas que o app não lançou).
+
+- Regras, em ordem: 1) a fatura não pode já estar paga (o ajuste mudaria o
+  total e o que já foi pago ficaria menor que ele); 2) o valor do banco não
+  pode ser menor que a soma já lançada.
+- Mensagens: `'Essa fatura já está paga. Desmarque o pagamento da fatura primeiro.'`
+  · `` `O valor não pode ser menor que o que já foi lançado (${soma em reais}).` ``
+- Grava: aba `ajustesFatura` — insere o ajuste (`cartaoId`, `mes`,
+  `valorBanco`, `tipo`).
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.ajustarFatura(cartao.id, mes, valorDoBanco, 'juros')
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra ajustar a fatura.')
+}
+```
+
+## Entrada e recebimento (`entrada.ts`)
+
+**`salvarEntrada(entrada: ParaSalvar<Entrada>): Promise<Entrada>`**
+
+Cria ou atualiza uma entrada (sem regra própria além do "salvar" comum).
+
+- Grava: aba `entradas`.
+- Retorna: a entrada salva.
+- Desfazer: sim, só quando a mudança é apagar uma entrada ativa.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarEntrada({ ...entrada, apagadoEm: hoje })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra apagar a entrada.')
+}
+```
+
+**`salvarRecebimento(recebimento: ParaSalvar<Recebimento>): Promise<Recebimento>`**
+
+Cria ou atualiza um recebimento fixo (sem regra própria além do "salvar"
+comum).
+
+- Grava: aba `recebimentos`.
+- Retorna: o recebimento salvo.
+- Desfazer: sim, só quando a mudança é apagar um recebimento ativo.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarRecebimento({ ...recebimento, valor: novoValor })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar o recebimento.')
+}
+```
+
+**`receber(recebimentoId: string, mes: Mes, valor: Centavos, data: Data): Promise<void>`**
+
+Marca um recebimento recorrente como recebido num mês: vira uma entrada
+ligada a ele (mesma descrição, dono, categoria e empresa, se houver).
+
+- Regras, em ordem: 1) o recebimento precisa existir e estar ativo; 2) esse
+  mês não pode já ter sido marcado (entrada ativa ligada a esse recebimento e
+  mês).
+- Mensagens: `` `Recebimento ${recebimentoId} não encontrado` `` ·
+  `'Esse recebimento já foi marcado neste mês.'`
+- Grava: aba `entradas` — insere a entrada ligada (`recebimentoId`,
+  `mesRecebimento`).
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.receber(recebimento.id, mes, valorRecebido, hoje)
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra marcar como recebido.')
+}
+```
+
+## Dívida (`divida.ts`)
+
+**`salvarMovimentoDivida(movimento: ParaSalvar<MovimentoDivida>): Promise<MovimentoDivida>`**
+
+Cria ou atualiza um movimento de dívida (empréstimo ou abatimento).
+
+- Regras: `validarMovimento` — valor em centavos inteiros e maior que zero.
+- Mensagens: `'O valor precisa estar em centavos inteiros.'` ·
+  `'O valor precisa ser maior que zero.'`
+- Grava: aba `movimentosDivida`.
+- Retorna: o movimento salvo.
+- Desfazer: sim, só quando a mudança é apagar um movimento ativo.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarMovimentoDivida({ ...movimento, id: undefined })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar o movimento.')
+}
+```
+
+**`devolucao(pessoaId: string, valor: Centavos, data: Data, escolha?: EscolhaDevolucao, conta?: ContaDaDevolucao): Promise<void>`**
+
+Registra a devolução de uma pessoa: um abatimento na conta dela, alocado
+pelo padrão (atrasados primeiro) ou pela `escolha` de quem está usando.
+
+- Regras, em ordem: 1) o valor precisa ser maior que zero; 2) tem que haver
+  uma única conta em aberto com essa pessoa depois de filtrar por `conta`
+  (sentido e/ou credor) — sem nenhuma, recusa; com mais de uma, pede pra
+  escolher; 3) a alocação (`alocarDevolucao`, em `pessoas.ts`) pode recusar
+  se `escolha` não bater com o que falta.
+- Mensagens: `'O valor precisa ser maior que zero.'` ·
+  `'Não há nada em aberto com essa pessoa.'` ·
+  `'Escolha a qual dívida essa devolução se refere.'` ·
+  `'A divisão não fecha com o valor da devolução.'` ·
+  `'A divisão passa do que falta.'` ·
+  `` `O valor é maior que o que falta (${o que falta em reais}).` ``
+- Grava: aba `movimentosDivida` — insere o abatimento (`tipo: 'abatimento'`,
+  `descricao: 'Devolução'`) com a alocação calculada.
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+Útil junto, mas não é uma ação de `AcoesContas` (é uma consulta pura,
+exportada direto do domínio): `contaDaDevolucao(dados, pessoaId, mes, hoje,
+qual?)` acha a conta em aberto que a devolução vai abater, e lança as duas
+primeiras mensagens acima — dá pra chamar antes de `devolucao` pra, por
+exemplo, listar as dívidas candidatas quando há mais de uma.
+
+```tsx
+try {
+  await acoes.devolucao(pessoa.id, valorDevolvido, hoje)
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra registrar a devolução.')
+}
+```
+
+## Empresa (`empresa.ts`)
+
+**`salvarEmpresa(empresa: ParaSalvar<Empresa>): Promise<Empresa>`**
+
+Cria ou atualiza uma empresa (sem regra própria além do "salvar" comum).
+
+- Grava: aba `empresas`.
+- Retorna: a empresa salva.
+- Desfazer: sim, só quando a mudança é apagar uma empresa ativa.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarEmpresa({ ...empresa, dasValor: novoValor })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar a empresa.')
+}
+```
+
+**`marcarDasn(empresaId: string, ano: number, data: Data): Promise<void>`**
+
+Marca a DASN do ano como entregue.
+
+- Regras: se já existe entrega ativa pra essa empresa e ano, não grava nada
+  (silencioso — não é erro).
+- Grava: aba `entregasDasn` — insere a entrega (`empresaId`, `ano`,
+  `entregueEm`).
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.marcarDasn(empresa.id, ano, hoje)
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra marcar a DASN.')
+}
+```
+
+## Cadastros (`cadastros.ts`)
+
+**`salvarPessoa(pessoa: ParaSalvar<Pessoa>): Promise<Pessoa>`**
+
+Cria ou atualiza uma pessoa (sem regra própria além do "salvar" comum).
+
+- Grava: aba `pessoas`.
+- Retorna: a pessoa salva.
+- Desfazer: sim, só quando a mudança é apagar uma pessoa ativa.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarPessoa({ nome: 'Mãe' })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar a pessoa.')
+}
+```
+
+**`salvarCategoria(categoria: ParaSalvar<Categoria>): Promise<Categoria>`**
+
+Cria ou atualiza uma categoria.
+
+- Regras: se a mudança é apagar uma categoria ativa, ela não pode estar em
+  uso (conta, entrada ou recebimento ativos com essa `categoriaId`) — nesse
+  caso, só pode ser escondida (`escondida: true`).
+- Mensagens: `'Essa categoria está em uso. Esconda em vez de apagar.'`
+- Grava: aba `categorias`.
+- Retorna: a categoria salva.
+- Desfazer: sim, só quando a exclusão é aceita (sem uso).
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarCategoria({ ...categoria, apagadoEm: hoje })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra apagar a categoria.')
+}
+```
+
+**`salvarConfig(config: Config): Promise<void>`**
+
+Grava a configuração geral (saldo inicial, data de início). Diferente dos
+outros, não tem `id`: vai inteira, fora do plano de escrita (não depende dos
+dados nem de quem/quando) — o provider chama `contasService.salvarConfig`
+separado do `gravarPlanoAtomico`.
+
+- Regras: nenhuma.
+- Grava: aba `Configurações`, fora do plano.
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarConfig({ saldoInicial: novoSaldo, dataInicio })
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar a configuração.')
+}
+```
+
+**`salvarTema(tema: Tema): Promise<void>`**
+
+Define o tema de quem está usando: cria a preferência do e-mail dela, ou
+muda só o campo `tema` de uma já existente. Tema igual ao atual não grava
+nada.
+
+- Regras: nenhuma recusa.
+- Grava: aba `preferencias` — insere a preferência nova, ou atualiza o
+  campo `tema` de uma ativa com o mesmo e-mail.
+- Retorna: nada.
+- Desfazer: não.
+- Escopo: não se aplica.
+
+```tsx
+try {
+  await acoes.salvarTema('floresta')
+} catch (erro) {
+  setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar o tema.')
+}
+```
+
+## Peças comuns de `comum.ts`
+
+Peças que os comandos dos grupos acima montam por cima — usar antes de
+reinventar a roda ao escrever um comando novo:
+
+- **`ParaSalvar<T>`** — tipo de "o que salvar": sem `id` cria um registro
+  novo, com um `id` existente atualiza. Parâmetro padrão de todo comando
+  `salvarX`.
+- **`ResultadoComando<T>`** — o que todo comando devolve: `plano`,
+  opcionalmente `exclusao`, `valor` e `config`.
+- **`PLANO_VAZIO`** — o plano que não grava nada (`{ inserir: {}, atualizar: [] }`).
+  Use quando a regra do comando é "nada a fazer, sem erro" (ex.:
+  `marcarDasn` já entregue, `salvarTema` com o mesmo tema).
+- **`MENSAGEM_JA_PAGA`** — a string `'Essa conta já está paga.'`, pra não
+  duplicar o texto em quem usa `garantirNaoPaga`.
+- **`ativo(item)`** — `true` se o registro não tem `apagadoEm`. Use em todo
+  filtro de "itens que valem" (`.filter(ativo)` ou `some/find` com ele).
+- **`lista(dados, aba)`** — a lista de registros de uma aba de `DadosContas`
+  (tipada como `Registro[]`), para código genérico sobre `AbaDeRegistros`.
+- **`planoInserir(aba, item)`** — monta um `PlanoDeEscrita` que só insere
+  `item` numa aba. Use quando o comando é puramente "criar algo novo" (ex.:
+  um pagamento, um ajuste de fatura, uma entrada).
+- **`diferencas(anterior, novo)`** — os campos que mudaram de um objeto pro
+  outro (fora `id`/`criadoEm`/`criadoPor`); campo que sumiu vem como
+  `undefined` (limpa a célula). Base de `montarSalvar` e de `editarRegra`.
+- **`montarSalvar(dados, aba, item, agora)`** — o "salvar" padrão: cria (sem
+  `id`, ou com um `id` que não existe) ou atualiza só os campos que mudaram
+  de um registro existente; marcar `apagadoEm` num registro ativo vira
+  `exclusao: true`. Use em todo `salvarX` sem regra extra de edição por
+  escopo (cartão, entrada, recebimento, movimento de dívida, empresa,
+  pessoa, categoria).
+- **`aplicarSemMexerEmFaturaPaga(dados, plano, hoje)`** — aplica o plano e
+  recusa (lança `Error`) se ele mudar o total de alguma fatura já paga; devolve
+  os dados como ficam depois. Use sempre que o comando puder mexer numa
+  compra de cartão (criar, editar, apagar, mover de data).
+- **`garantirNaoPaga(parcela, dados, hoje)`** — lança `MENSAGEM_JA_PAGA` se a
+  parcela já tiver um pagamento ativo. Use antes de criar um pagamento novo
+  pra parcela fora de cartão.
+- **`exigirValido(validacao)`** — vira `{ ok: false, mensagem }` num
+  `Error(mensagem)`; não faz nada com `{ ok: true }`. Use com validações que
+  devolvem esse formato em vez de lançar direto (ex.: `validarPagamentoFatura`,
+  `validarAjuste`, em `faturas.ts`).
+- **`novoPagamento(agora, alvo, valor, data)`** — monta um `Pagamento` novo
+  feito agora por quem está usando. Use em todo comando que insere um
+  pagamento (`pagarParcela`, `pagarFatura`).
+- **`novoRegistro(agora)`** (reexportado de `editar-regra.ts`) — os campos
+  `id`, `criadoEm`, `criadoPor` de um registro novo. `montarSalvar` já usa
+  por baixo; use direto quando o comando monta o registro na mão (ex.:
+  `receber`, `ajustarFatura`, `marcarDasn`).
+
+## Como criar um comando novo
+
+1. Escreva a função pura no arquivo do grupo certo em
+   `src/shared/domain/contas/comandos/` (ou um grupo novo, se não encaixa em
+   nenhum existente) — assinatura `(dados, ...pedido, agora) => ResultadoComando`,
+   reaproveitando as peças de `comum.ts` em vez de montar o plano na mão.
+2. Escreva os testes em
+   `src/test/shared/domain/contas/comandos/<grupo>.test.ts`: cada regra
+   recusada com a mensagem exata (`toThrow('...')`) e o plano certo pro
+   caminho que passa.
+3. Exporte a função (e os tipos que ela expõe) em `comandos/index.ts`.
+4. Ligue a ação no provider (`contas-provider.tsx`): uma linha em `acoes`
+   chamando `executar((d, agora) => comandos.minhaAcao(d, ..., agora))`.
+5. Declare a assinatura em `AcoesContas` (`src/shared/contexts/contas/context.ts`).
+6. Atualize este documento com o bloco da ação nova.

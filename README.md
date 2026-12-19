@@ -110,6 +110,19 @@ npm run dev
 Outros comandos úteis: `npm run lint`, `npm run format:check`, `npm run typecheck`,
 `npm test`, `npm run build`.
 
+## Como o app grava
+
+Cada ação de escrita das contas (pagar, salvar uma conta, apagar um cartão...)
+passa por um **comando**: uma função pura do domínio que recebe os dados
+atuais e devolve o que gravar, ou recusa com uma mensagem pronta pra tela. A
+tela chama a ação em `useContas().acoes`; o provider aplica a mudança na hora
+(otimista), grava tudo numa única chamada atômica na planilha e, se falhar,
+relê a planilha pra não ficar com dados desencontrados. Exclusões podem ser
+desfeitas em até 10 segundos.
+
+- Referência de cada comando: [`docs/referencia/comandos.md`](docs/referencia/comandos.md).
+- Referência dos componentes de tela: `docs/referencia/componentes.md` (em breve).
+
 ## Configuração do Google Cloud
 
 O Junto$ não tem backend próprio: ele fala direto com a API do Google Drive e
