@@ -3,6 +3,8 @@ import {
   DRIVE_FILE_SCOPE,
   buildAuthorizationUrl,
   parseRedirectHash,
+  resolveReturnUrl,
+  toReturnPath,
 } from '@/shared/service/auth/oauth-redirect'
 
 const NOW = 1_700_000_000_000
@@ -94,5 +96,34 @@ describe('parseRedirectHash', () => {
     const result = parseRedirectHash('#error=server_error&state=abc', 'abc', NOW)
 
     expect(result.kind === 'error' && result.code).toBe('unknown')
+  })
+})
+
+describe('toReturnPath', () => {
+  it('guarda o caminho relativo ao base, com a query', () => {
+    expect(toReturnPath('/juntos/ajustes', '?aba=1', '/juntos/')).toBe('/ajustes?aba=1')
+    expect(toReturnPath('/juntos/', '', '/juntos/')).toBe('/')
+    expect(toReturnPath('/juntos', '', '/juntos/')).toBe('/')
+  })
+
+  it('caminho fora do app volta para a raiz', () => {
+    expect(toReturnPath('/outro/lugar', '?x=1', '/juntos/')).toBe('/')
+  })
+})
+
+describe('resolveReturnUrl', () => {
+  it('monta o endereço dentro do app para caminhos relativos do próprio app', () => {
+    expect(resolveReturnUrl('/ajustes?aba=1', '/juntos/')).toBe('/juntos/ajustes?aba=1')
+    expect(resolveReturnUrl('/', '/juntos/')).toBe('/juntos/')
+  })
+
+  it('ignora qualquer coisa que não seja um caminho relativo do app', () => {
+    expect(resolveReturnUrl(null, '/juntos/')).toBeNull()
+    expect(resolveReturnUrl('', '/juntos/')).toBeNull()
+    expect(resolveReturnUrl('ajustes', '/juntos/')).toBeNull()
+    expect(resolveReturnUrl('//evil.com/x', '/juntos/')).toBeNull()
+    expect(resolveReturnUrl('/\\evil.com', '/juntos/')).toBeNull()
+    expect(resolveReturnUrl('https://evil.com/', '/juntos/')).toBeNull()
+    expect(resolveReturnUrl('javascript:alert(1)', '/juntos/')).toBeNull()
   })
 })

@@ -7,6 +7,21 @@ vi.mock('@/shared/config/environment/environment', () => ({
 
 const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const STATE_KEY = 'junto:oauth-state'
+const RETURN_KEY = 'junto:oauth-return'
+
+function setStandalone(value: { navigator?: boolean; displayMode?: boolean }): void {
+  Object.defineProperty(window.navigator, 'standalone', {
+    configurable: true,
+    value: value.navigator,
+  })
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === '(display-mode: standalone)' && value.displayMode === true,
+        media: query,
+      }) as MediaQueryList,
+  )
+}
 
 type Config = {
   client_id: string
@@ -60,6 +75,7 @@ describe('google-identity', () => {
 
   afterEach(() => {
     delete window.google
+    Reflect.deleteProperty(window.navigator, 'standalone')
     Object.defineProperty(window, 'location', { configurable: true, value: originalLocation })
     vi.restoreAllMocks()
   })
@@ -206,5 +222,118 @@ describe('google-identity', () => {
       }),
     ).toBe(true)
     expect(hasGrantedDriveFileScope({ accessToken: 't', expiresAt: 1, scope: 'email' })).toBe(false)
+  })
+
+  it('app instalado (navigator.standalone) vai direto para o redirecionamento, sem popup', async () => {
+    installGoogle()
+    setStandalone({ navigator: true })
+    const { requestAccessToken } = await loadModule()
+
+    void requestAccessToken({ hint: 'ana@gmail.com' })
+
+    expect(requestAccessTokenSpy).not.toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledTimes(1)
+    const url = new URL(assign.mock.calls[0]?.[0] as string)
+    expect(url.searchParams.get('login_hint')).toBe('ana@gmail.com')
+  })
+
+  it('app instalado (display-mode standalone) também vai direto para o redirecionamento', async () => {
+    installGoogle()
+    setStandalone({ displayMode: true })
+    const { requestAccessToken } = await loadModule()
+
+    void requestAccessToken({})
+
+    expect(requestAccessTokenSpy).not.toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledTimes(1)
+  })
+
+  it('aba do navegador continua tentando o popup primeiro', async () => {
+    installGoogle()
+    setStandalone({ navigator: false, displayMode: false })
+    const { requestAccessToken } = await loadModule()
+
+    void requestAccessToken({})
+
+    expect(requestAccessTokenSpy).toHaveBeenCalledTimes(1)
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('guarda a tela atual (relativa ao base) antes de sair para o Google', async () => {
+    window.location.pathname = '/juntos/ajustes'
+    window.location.search = '?aba=1'
+    const { requestAccessToken } = await loadModule()
+
+    void requestAccessToken({})
+
+    expect(window.sessionStorage.getItem(RETURN_KEY)).toBe('/ajustes?aba=1')
+  })
+
+  it('se não der para sair para o Google, falha com a mensagem genérica', async () => {
+    assign.mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const { requestAccessToken } = await loadModule()
+
+    await expect(requestAccessToken({})).rejects.toMatchObject({
+      code: 'unknown',
+      message: 'Não deu para entrar com o Google. Tente de novo.',
+    })
+  })
+
+  it('popup bloqueado e redirecionamento falhando também termina com a mensagem genérica', async () => {
+    installGoogle()
+    assign.mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const { requestAccessToken } = await loadModule()
+
+    const pending = requestAccessToken({})
+    lastConfig?.error_callback?.({ type: 'popup_failed_to_open' })
+
+    await expect(pending).rejects.toMatchObject({ code: 'unknown' })
+  })
+
+  it('depois do login por redirecionamento volta para a tela de antes', async () => {
+    const replaceState = vi
+      .spyOn(window.history, 'replaceState')
+      .mockImplementation(() => undefined)
+    window.sessionStorage.setItem(STATE_KEY, 'abc')
+    window.sessionStorage.setItem(RETURN_KEY, '/ajustes?aba=1')
+    window.location.hash = `#state=abc&access_token=tok&expires_in=10&scope=${DRIVE_FILE_SCOPE}`
+    const { readRedirectFromLocation } = await loadModule()
+
+    expect(readRedirectFromLocation().kind).toBe('token')
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/juntos/ajustes?aba=1')
+    expect(window.sessionStorage.getItem(RETURN_KEY)).toBeNull()
+  })
+
+  it('caminho de volta que não é do app é ignorado', async () => {
+    const replaceState = vi
+      .spyOn(window.history, 'replaceState')
+      .mockImplementation(() => undefined)
+    window.sessionStorage.setItem(STATE_KEY, 'abc')
+    window.sessionStorage.setItem(RETURN_KEY, '//evil.com/x')
+    window.location.hash = `#state=abc&access_token=tok&expires_in=10&scope=${DRIVE_FILE_SCOPE}`
+    const { readRedirectFromLocation } = await loadModule()
+
+    readRedirectFromLocation()
+
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/juntos/')
+  })
+
+  it('login por redirecionamento com erro não volta para a tela de antes', async () => {
+    const replaceState = vi
+      .spyOn(window.history, 'replaceState')
+      .mockImplementation(() => undefined)
+    window.sessionStorage.setItem(STATE_KEY, 'abc')
+    window.sessionStorage.setItem(RETURN_KEY, '/ajustes')
+    window.location.hash = '#error=access_denied&state=abc'
+    const { readRedirectFromLocation } = await loadModule()
+
+    readRedirectFromLocation()
+
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/juntos/')
+    expect(window.sessionStorage.getItem(RETURN_KEY)).toBeNull()
   })
 })

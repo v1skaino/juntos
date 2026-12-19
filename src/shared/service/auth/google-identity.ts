@@ -1,7 +1,13 @@
 import { environment } from '@/shared/config/environment/environment'
 import { LoginError } from './login-error'
 import type { LoginErrorCode } from './login-error'
-import { DRIVE_FILE_SCOPE, buildAuthorizationUrl, parseRedirectHash } from './oauth-redirect'
+import {
+  DRIVE_FILE_SCOPE,
+  buildAuthorizationUrl,
+  parseRedirectHash,
+  resolveReturnUrl,
+  toReturnPath,
+} from './oauth-redirect'
 import type { RedirectResult } from './oauth-redirect'
 import type { StoredToken } from './resolve-stored-token'
 
@@ -12,6 +18,8 @@ const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
 // `sessionStorage`: o valor só precisa sobreviver à ida e volta ao Google
 // nesta mesma aba.
 const STATE_STORAGE_KEY = 'junto:oauth-state'
+// Tela em que a pessoa estava, para voltar a ela depois do login.
+const RETURN_STORAGE_KEY = 'junto:oauth-return'
 
 type TokenResponse = {
   access_token?: string
@@ -113,9 +121,12 @@ function handleTokenError(error: TokenClientError): void {
     // O navegador bloqueou o popup: segue pelo redirecionamento. A promessa
     // pendente fica sem resposta de propósito (a página vai sair daqui).
     console.warn('Popup do Google não abriu; indo pelo redirecionamento', error)
-    const hint = pending?.hint
-    pending = null
-    startRedirectLogin(hint)
+    try {
+      startRedirectLogin(pending?.hint)
+      pending = null
+    } catch (err) {
+      fail('unknown', err)
+    }
     return
   }
 
@@ -171,8 +182,14 @@ function redirectUri(): string {
 export function startRedirectLogin(hint?: string): void {
   const state = createState()
 
+  const { pathname, search } = window.location
+
   try {
     window.sessionStorage.setItem(STATE_STORAGE_KEY, state)
+    window.sessionStorage.setItem(
+      RETURN_STORAGE_KEY,
+      toReturnPath(pathname, search, environment.baseUrl),
+    )
   } catch (err) {
     // Sem `sessionStorage` a volta vai ser rejeitada (state não confere),
     // mas pelo menos aparece a mensagem de erro em vez de travar.
@@ -189,16 +206,47 @@ export function startRedirectLogin(hint?: string): void {
   )
 }
 
-// Pede o token. Com o token client pronto, abre o popup na mesma hora (de
-// forma síncrona, dentro do toque). Sem ele (script ainda não carregou), vai
-// direto para o redirecionamento. No caso do redirecionamento a promessa
+// App instalado na tela inicial (PWA). No iPhone o popup do Google não
+// funciona direito nesse modo, então ele vai sempre pelo redirecionamento.
+function isStandaloneDisplay(): boolean {
+  const navigatorStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone
+  if (navigatorStandalone === true) {
+    return true
+  }
+
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia('(display-mode: standalone)').matches
+    : false
+}
+
+// Sai para o Google. Se nem isso der certo, falha com a mensagem genérica
+// para o botão não ficar preso em "Entrando…". Se der certo, a promessa nunca
+// termina: a página sai do app e volta com o token no hash.
+function redirectToGoogle(hint?: string): Promise<StoredToken> {
+  try {
+    startRedirectLogin(hint)
+  } catch (err) {
+    console.warn('Não foi possível ir para o login do Google', err)
+    return Promise.reject(new LoginError('unknown', { cause: err }))
+  }
+
+  return new Promise<StoredToken>(() => undefined)
+}
+
+// Pede o token. No app instalado vai direto para o redirecionamento. Numa aba
+// do navegador, com o token client pronto, abre o popup na mesma hora (de
+// forma síncrona, dentro do toque); sem ele (script ainda não carregou), vai
+// para o redirecionamento. No caso do redirecionamento a promessa
 // nunca termina: a página sai do app e volta com o token no hash.
 export function requestAccessToken(opts: { hint?: string }): Promise<StoredToken> {
+  if (isStandaloneDisplay()) {
+    return redirectToGoogle(opts.hint)
+  }
+
   const client = ensureTokenClient()
 
   if (!client) {
-    startRedirectLogin(opts.hint)
-    return new Promise<StoredToken>(() => undefined)
+    return redirectToGoogle(opts.hint)
   }
 
   return new Promise<StoredToken>((resolve, reject) => {
@@ -209,18 +257,21 @@ export function requestAccessToken(opts: { hint?: string }): Promise<StoredToken
   })
 }
 
-function readSavedState(): string | null {
+function takeSessionItem(key: string): string | null {
   try {
-    const state = window.sessionStorage.getItem(STATE_STORAGE_KEY)
-    window.sessionStorage.removeItem(STATE_STORAGE_KEY)
-    return state
+    const value = window.sessionStorage.getItem(key)
+    window.sessionStorage.removeItem(key)
+    return value
   } catch {
     return null
   }
 }
 
 // Lê a resposta do login por redirecionamento que está no hash da URL (se
-// houver), confere o state e tira o hash da URL sem recarregar a página.
+// houver), confere o state e tira o hash da URL sem recarregar a página. Com
+// token, a URL já volta para a tela em que a pessoa estava: isso roda antes do
+// router montar (enquanto a sessão carrega ele só mostra o loader); se o login
+// não terminar, as rotas públicas mandam de volta para o login.
 export function readRedirectFromLocation(): RedirectResult {
   const { hash, pathname, search } = window.location
   const peek = parseRedirectHash(hash, null, 0)
@@ -229,8 +280,10 @@ export function readRedirectFromLocation(): RedirectResult {
     return { kind: 'none' }
   }
 
-  const result = parseRedirectHash(hash, readSavedState(), Date.now())
-  window.history.replaceState(null, '', `${pathname}${search}`)
+  const result = parseRedirectHash(hash, takeSessionItem(STATE_STORAGE_KEY), Date.now())
+  const returnUrl = resolveReturnUrl(takeSessionItem(RETURN_STORAGE_KEY), environment.baseUrl)
+  const nextUrl = result.kind === 'token' && returnUrl ? returnUrl : `${pathname}${search}`
+  window.history.replaceState(null, '', nextUrl)
 
   if (result.kind === 'error') {
     console.warn('Login por redirecionamento falhou', result.detail)

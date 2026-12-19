@@ -83,3 +83,41 @@ export function parseRedirectHash(
     token: { accessToken, expiresAt: now + expiresIn * 1000, scope },
   }
 }
+
+// Tela atual, relativa ao `base` do app (ex.: `/juntos/ajustes?aba=1` vira
+// `/ajustes?aba=1`), para voltar a ela depois do login por redirecionamento.
+export function toReturnPath(pathname: string, search: string, baseUrl: string): string {
+  const baseWithoutSlash = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl
+
+  if (pathname === baseWithoutSlash) {
+    return `/${search}`
+  }
+
+  if (!pathname.startsWith(baseUrl)) {
+    return '/'
+  }
+
+  return `/${pathname.slice(baseUrl.length)}${search}`
+}
+
+// Caracteres de controle (U+0000 a U+001F) nunca fazem parte de um caminho
+// válido do app.
+function hasControlCharacter(value: string): boolean {
+  return Array.from(value).some((char) => char.charCodeAt(0) < 0x20)
+}
+
+// Endereço completo (dentro do app) para o caminho de volta guardado. Só
+// aceita caminho relativo do próprio app (`/algo`); qualquer outra coisa
+// (`//outro-site`, `https://...`, `javascript:`) é ignorada.
+export function resolveReturnUrl(raw: string | null, baseUrl: string): string | null {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) {
+    return null
+  }
+
+  if (hasControlCharacter(raw)) {
+    return null
+  }
+
+  const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+  return `${base}${raw.slice(1)}`
+}
