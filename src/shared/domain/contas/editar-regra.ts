@@ -77,7 +77,8 @@ function diaAnterior(d: Data): Data {
   return new Date(Date.UTC(ano, mes - 1, dia - 1)).toISOString().slice(0, 10)
 }
 
-function novoRegistro(agora: Agora): Registro {
+// Campos de registro (id, criadoEm, criadoPor) de um item novo.
+export function novoRegistro(agora: Agora): Registro {
   return { id: agora.id(), criadoEm: agora.hoje, criadoPor: agora.quem }
 }
 

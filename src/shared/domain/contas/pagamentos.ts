@@ -8,6 +8,15 @@ import { faturaDoMes } from '@/shared/domain/contas/faturas'
 import { contasComDas, parcelasDaConta, type Parcela } from '@/shared/domain/contas/ocorrencias'
 import type { Centavos, Conta, DadosContas, Data, Pagamento } from '@/shared/domain/contas/types'
 
+// Como pagar uma parcela com cartão: qual cartão, em quantas vezes, o total
+// que ficou no cartão (com juros) e a data da compra nele.
+export type OpcoesPagarComCartao = {
+  cartaoId: string
+  vezes: number
+  totalNoCartao: Centavos
+  data: Data
+}
+
 export type EstadoDaParcela = {
   status: 'aberta' | 'vencida' | 'paga' | 'paga-via-cartao'
   pagamento?: Pagamento
@@ -101,7 +110,7 @@ export function estadoDaParcela(parcela: Parcela, dados: DadosContas, hoje: Data
 export function planoPagarComCartao(
   parcela: Parcela,
   conta: Conta,
-  opcoes: { cartaoId: string; vezes: number; totalNoCartao: Centavos; data: Data },
+  opcoes: OpcoesPagarComCartao,
   agora: Agora,
 ): { conta: Conta; pagamento: Pagamento; juros: Centavos } {
   if (parcela.cartaoId) throw new Error('Essa conta já está no cartão.')

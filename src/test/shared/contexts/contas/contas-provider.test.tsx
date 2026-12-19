@@ -15,13 +15,9 @@ import { useContas } from '@/shared/hooks/use-contas'
 import { contasService } from '@/shared/service/contas/service'
 import {
   dadosVazios,
-  umaCategoria,
   umaConta,
-  umaEntrada,
   umCartao,
-  umMovimentoDivida,
   umPagamento,
-  umPagamentoDeFatura,
   umaPessoa,
 } from '@/test/shared/domain/contas/dados-de-teste'
 
@@ -95,10 +91,6 @@ function planosGravados(): PlanoDeEscrita[] {
 
 function inseridos(aba: keyof DadosContas): unknown[] {
   return planosGravados().flatMap((p) => (p.inserir[aba] as unknown[] | undefined) ?? [])
-}
-
-function atualizacoes(): PlanoDeEscrita['atualizar'] {
-  return planosGravados().flatMap((p) => p.atualizar)
 }
 
 async function renderPronto(dados: DadosContas = dadosIniciais()) {
@@ -293,58 +285,6 @@ describe('ContasProvider', () => {
     expect(typeof atual.pessoas[0].id).toBe('string')
   })
 
-  it('salvar item existente grava só os campos que mudaram (ausente limpa)', async () => {
-    const { result } = await renderPronto(
-      dadosIniciais({ cartoes: [umCartao({ final4: '1234' })] }),
-    )
-
-    await act(async () => {
-      await result.current.acoes.salvarCartao({ ...umCartao(), apelido: 'Roxo' })
-    })
-
-    expect(atualizacoes()).toEqual([
-      { aba: 'cartoes', id: 'cartao-1', campos: { apelido: 'Roxo', final4: undefined } },
-    ])
-    expect(result.current.dados?.cartoes[0]).toEqual({ ...umCartao(), apelido: 'Roxo' })
-  })
-
-  it('salvarConta de uma conta existente edita a regra no escopo pedido', async () => {
-    const { result } = await renderPronto()
-
-    await act(() => result.current.acoes.salvarConta({ ...luz, valorTotal: 30000 }, 'este', 1))
-
-    expect(inseridos('excecoes')).toEqual([
-      expect.objectContaining({ contaId: 'luz', indice: 1, valor: 30000 }),
-    ])
-    expect(result.current.dados?.excecoes).toHaveLength(1)
-  })
-
-  it('salvarConta mudando o valor de compra com fatura paga é recusado', async () => {
-    const { result } = await renderPronto(
-      dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
-    )
-
-    await act(async () => {
-      await expect(
-        result.current.acoes.salvarConta({ ...compra, valorTotal: 5000 }),
-      ).rejects.toThrow('Essa compra já está numa fatura paga.')
-    })
-    expect(gravar()).not.toHaveBeenCalled()
-  })
-
-  it('apagar compra com fatura paga é recusado sem gravar', async () => {
-    const { result } = await renderPronto(
-      dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
-    )
-
-    await act(async () => {
-      await expect(result.current.acoes.apagarConta('compra')).rejects.toThrow(
-        'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.',
-      )
-    })
-    expect(gravar()).not.toHaveBeenCalled()
-  })
-
   it('duas ações seguidas gravam uma depois da outra', async () => {
     const dados = dadosIniciais()
     const { result } = await renderPronto(dados)
@@ -537,52 +477,6 @@ describe('ContasProvider', () => {
       expect(contasService.lerTudo).toHaveBeenLastCalledWith('planilha-2')
       expect(result.current.dados).toEqual(dadosDaOutra)
     })
-
-    it('nova compra numa fatura paga é recusada', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
-      )
-      // 20/11 é depois do fechamento de novembro (dia 3): cai na fatura 2026-12, paga.
-      const nova = { ...umaConta({ cartaoId: 'cartao-1', data: '2026-11-20' }), id: undefined }
-
-      await act(async () => {
-        await expect(result.current.acoes.salvarConta(nova)).rejects.toThrow(
-          'Essa compra já está numa fatura paga.',
-        )
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('devolução com valor zero ou negativo é recusada', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({ pessoas: [umaPessoa()], movimentosDivida: [umMovimentoDivida()] }),
-      )
-
-      await act(async () => {
-        await expect(result.current.acoes.devolucao('pessoa-1', 0, '2026-12-20')).rejects.toThrow(
-          'O valor precisa ser maior que zero.',
-        )
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('devolução ambígua pede a escolha da dívida', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({
-          pessoas: [umaPessoa()],
-          movimentosDivida: [
-            umMovimentoDivida({ id: 'm1', credor: 'lucas@x.com' }),
-            umMovimentoDivida({ id: 'm2', credor: EMAIL }),
-          ],
-        }),
-      )
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.devolucao('pessoa-1', 1000, '2026-12-20'),
-        ).rejects.toThrow('Escolha a qual dívida essa devolução se refere.')
-      })
-    })
   })
 
   describe('fix round 2', () => {
@@ -623,26 +517,6 @@ describe('ContasProvider', () => {
       )
       expect(contasService.lerTudo).toHaveBeenCalledTimes(2)
       expect(result.current.dados).toEqual(dados)
-    })
-
-    it('pagar com cartão numa data de fatura já paga é recusado', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
-      )
-      const parcela = parcelasDaConta(luz, dadosIniciais(), '2026-12')[0]
-
-      await act(async () => {
-        await expect(
-          // 20/11 cai na fatura 2026-12, já paga
-          result.current.acoes.pagarComCartao(parcela, {
-            cartaoId: 'cartao-1',
-            vezes: 1,
-            totalNoCartao: 24100,
-            data: '2026-11-20',
-          }),
-        ).rejects.toThrow('Essa compra já está numa fatura paga.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
     })
 
     it('ação sem mudança não grava nem esquece o desfazer pendente', async () => {
@@ -690,127 +564,6 @@ describe('ContasProvider', () => {
     })
   })
   describe('revisão final', () => {
-    it('salvarCartao mudando o fechamento com fatura paga é recusado', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
-      )
-
-      await act(async () => {
-        // fechamento no dia 1: a compra de 01/12 sai da fatura de dezembro (paga)
-        await expect(
-          result.current.acoes.salvarCartao({ ...umCartao(), diaFechamento: 1 }),
-        ).rejects.toThrow('Essa compra já está numa fatura paga.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('salvarCartao: apagar cartão com compras é recusado (arquivar pode)', async () => {
-      const { result } = await renderPronto()
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.salvarCartao({ ...umCartao(), apagadoEm: '2026-12-20' }),
-        ).rejects.toThrow('Esse cartão tem compras. Arquive em vez de apagar.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-
-      await act(async () => {
-        await result.current.acoes.salvarCartao({ ...umCartao(), arquivadoEm: '2026-12-20' })
-      })
-      expect(atualizacoes()).toEqual([
-        { aba: 'cartoes', id: 'cartao-1', campos: { arquivadoEm: '2026-12-20' } },
-      ])
-    })
-
-    it('salvarCartao: cartão sem compras pode ser apagado', async () => {
-      const { result } = await renderPronto(dadosIniciais({ contas: [luz] }))
-
-      await act(async () => {
-        await result.current.acoes.salvarCartao({ ...umCartao(), apagadoEm: '2026-12-20' })
-      })
-      expect(atualizacoes()).toEqual([
-        { aba: 'cartoes', id: 'cartao-1', campos: { apagadoEm: '2026-12-20' } },
-      ])
-    })
-
-    it('salvarCartao com dia 32 é recusado', async () => {
-      const { result } = await renderPronto()
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.salvarCartao({ ...umCartao(), diaVencimento: 32 }),
-        ).rejects.toThrow('O dia precisa estar entre 1 e 31.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('ajustarFatura numa fatura paga é recusado', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] }),
-      )
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.ajustarFatura('cartao-1', '2026-12', 20000, 'outros'),
-        ).rejects.toThrow('Essa fatura já está paga. Desmarque o pagamento da fatura primeiro.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('pagarComCartao numa parcela já paga é recusado', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({
-          pagamentos: [umPagamento({ alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 } })],
-        }),
-      )
-      const parcela = parcelasDaConta(luz, dadosIniciais(), '2026-12')[0]
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.pagarComCartao(parcela, {
-            cartaoId: 'cartao-1',
-            vezes: 1,
-            totalNoCartao: 24100,
-            data: '2026-12-20',
-          }),
-        ).rejects.toThrow('Essa conta já está paga.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('pagarComCartao numa parcela que já está no cartão é recusado', async () => {
-      const { result } = await renderPronto()
-      const parcela = parcelasDaConta(compra, dadosIniciais(), '2026-12')[0]
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.pagarComCartao(parcela, {
-            cartaoId: 'cartao-1',
-            vezes: 1,
-            totalNoCartao: 10000,
-            data: '2026-12-20',
-          }),
-        ).rejects.toThrow('Essa conta já está no cartão.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('pagarParcela numa parcela já paga é recusado', async () => {
-      const { result } = await renderPronto(
-        dadosIniciais({
-          pagamentos: [umPagamento({ alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 } })],
-        }),
-      )
-      const parcela = parcelasDaConta(luz, dadosIniciais(), '2026-12')[0]
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.pagarParcela(parcela, 24100, '2026-12-20'),
-        ).rejects.toThrow('Essa conta já está paga.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
     it('apagarConta apaga junto os pagamentos e desfazer volta os dois', async () => {
       const dados = dadosIniciais({
         pagamentos: [
@@ -832,66 +585,6 @@ describe('ContasProvider', () => {
         { aba: 'contas', id: 'luz', campos: { apagadoEm: undefined } },
       ])
       expect(result.current.dados).toEqual(dados)
-    })
-
-    it('salvarConta com 0 parcelas ou dia 32 é recusada', async () => {
-      const { result } = await renderPronto()
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.salvarConta({ ...luz, id: undefined, parcelas: 0 }),
-        ).rejects.toThrow('O número de parcelas precisa ser um número inteiro maior que zero.')
-        await expect(result.current.acoes.salvarConta({ ...luz, dia: 32 })).rejects.toThrow(
-          'O dia precisa estar entre 1 e 31.',
-        )
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('salvarMovimentoDivida com valor zero é recusado', async () => {
-      const { result } = await renderPronto()
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.salvarMovimentoDivida({
-            ...umMovimentoDivida(),
-            id: undefined,
-            valor: 0,
-          }),
-        ).rejects.toThrow('O valor precisa ser maior que zero.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-    })
-
-    it('categoria em uso não pode ser apagada (esconder pode)', async () => {
-      const casa = umaCategoria()
-      const salario = umaCategoria({ id: 'cat-salario', nome: 'Salário', tipo: 'entrada' })
-      const livre = umaCategoria({ id: 'cat-livre', nome: 'Livre' })
-      const { result } = await renderPronto(
-        dadosIniciais({
-          categorias: [casa, salario, livre],
-          entradas: [umaEntrada({ categoriaId: 'cat-salario' })],
-        }),
-      )
-
-      await act(async () => {
-        await expect(
-          result.current.acoes.salvarCategoria({ ...casa, apagadoEm: '2026-12-20' }),
-        ).rejects.toThrow('Essa categoria está em uso. Esconda em vez de apagar.')
-        await expect(
-          result.current.acoes.salvarCategoria({ ...salario, apagadoEm: '2026-12-20' }),
-        ).rejects.toThrow('Essa categoria está em uso. Esconda em vez de apagar.')
-      })
-      expect(gravar()).not.toHaveBeenCalled()
-
-      await act(async () => {
-        await result.current.acoes.salvarCategoria({ ...casa, escondida: true })
-        await result.current.acoes.salvarCategoria({ ...livre, apagadoEm: '2026-12-20' })
-      })
-      expect(atualizacoes()).toEqual([
-        { aba: 'categorias', id: 'cat-casa', campos: { escondida: true } },
-        { aba: 'categorias', id: 'cat-livre', campos: { apagadoEm: '2026-12-20' } },
-      ])
     })
   })
 })

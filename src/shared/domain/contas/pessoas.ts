@@ -185,7 +185,9 @@ export function contasPorPessoa(dados: DadosContas, mes: Mes, hoje: Data): Conta
   })
 }
 
-type EscolhaDevolucao = {
+// Divisão de uma devolução escolhida pelo usuário: quanto abate o sem data e
+// quanto vai para cada item com data.
+export type EscolhaDevolucao = {
   semData: Centavos
   comData: { contaId: string; indice: number; valor: Centavos }[]
 }

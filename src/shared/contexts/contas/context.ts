@@ -1,4 +1,10 @@
 import { createContext } from 'react'
+import type {
+  ContaDaDevolucao,
+  EscolhaDevolucao,
+  OpcoesPagarComCartao,
+  ParaSalvar,
+} from '@/shared/domain/contas/comandos'
 import type { EscopoEdicao } from '@/shared/domain/contas/editar-regra'
 import type { Parcela } from '@/shared/domain/contas/ocorrencias'
 import type {
@@ -15,32 +21,18 @@ import type {
   MovimentoDivida,
   Pessoa,
   Recebimento,
-  Registro,
   Tema,
 } from '@/shared/domain/contas/types'
 
 export type ContasStatus = 'loading' | 'ready' | 'error'
 
-/** Item a salvar: sem `id` cria um novo; com `id` existente, atualiza. */
-export type ParaSalvar<T extends Registro> = Omit<T, keyof Registro> & Partial<Registro>
-
-export type EscolhaDevolucao = {
-  semData: Centavos
-  comData: { contaId: string; indice: number; valor: Centavos }[]
-}
-
-export type OpcoesPagarComCartao = {
-  cartaoId: string
-  vezes: number
-  totalNoCartao: Centavos
-  data: Data
-}
-
-/** Qual conta da pessoa recebe a devolução, quando ela tem mais de uma. */
-export type ContaDaDevolucao = {
-  sentido?: MovimentoDivida['sentido']
-  credor?: string
-}
+// Tipos dos pedidos das ações; definidos nos comandos do domínio.
+export type {
+  ContaDaDevolucao,
+  EscolhaDevolucao,
+  OpcoesPagarComCartao,
+  ParaSalvar,
+} from '@/shared/domain/contas/comandos'
 
 export type AcoesContas = {
   salvarCartao(cartao: ParaSalvar<Cartao>): Promise<Cartao>
