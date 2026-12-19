@@ -19,10 +19,13 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
-  // Versão do app (mostrada em Ajustes) embutida no build a partir do
-  // `package.json`: `environment.ts` é o único lugar que lê essa constante.
+  // Versão do app (mostrada em Ajustes) embutida no build: no deploy vem da
+  // tag da release (`APP_VERSION=v1.2.0` → `1.2.0`, ver ci.yml); fora dele, do
+  // `package.json`. `environment.ts` é o único lugar que lê essa constante.
   define: {
-    __APP_VERSION__: JSON.stringify(packageJson.version),
+    __APP_VERSION__: JSON.stringify(
+      (process.env.APP_VERSION || packageJson.version).replace(/^v/, ''),
+    ),
   },
   build: {
     sourcemap: false,

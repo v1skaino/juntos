@@ -110,6 +110,27 @@ npm run dev
 Outros comandos úteis: `npm run lint`, `npm run format:check`, `npm run typecheck`,
 `npm test`, `npm run build`.
 
+## Como publicar uma versão
+
+Commit na `main` (e pull request) só **verifica**: lint, formatação, tipos,
+testes, build e os scanners de segurança. O site no GitHub Pages só muda quando
+uma **release é publicada**:
+
+```bash
+gh release create v0.2.0 --target main --generate-notes
+```
+
+(ou pelo GitHub: _Releases → Draft a new release_, tag nova a partir da `main`).
+
+- A tag vira a versão do app: `v0.2.0` aparece como **Versão 0.2.0** em Ajustes.
+  Sem release (rodando local), vale a versão do `package.json`.
+- O deploy roda as mesmas verificações antes de publicar; se alguma falhar, nada
+  é publicado.
+- Tags seguem `vMAIOR.MENOR.CORREÇÃO`: correção sobe o último número, tela ou
+  funcionalidade nova sobe o do meio.
+- O ambiente `github-pages` do repositório aceita deploy de tags `v*` (regra de
+  proteção do ambiente); sem ela o GitHub recusa o deploy da release.
+
 ## Como o app grava
 
 Cada ação de escrita das contas (pagar, salvar uma conta, apagar um cartão...)
