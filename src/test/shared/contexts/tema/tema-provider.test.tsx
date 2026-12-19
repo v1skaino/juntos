@@ -24,6 +24,7 @@ function sessao(email: string): SessionContextValue {
     reconnect: vi.fn(),
     signOut: vi.fn(),
     getAccessToken: () => 'tok',
+    redirectError: null,
   }
 }
 

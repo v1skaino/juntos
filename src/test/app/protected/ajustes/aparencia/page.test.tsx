@@ -24,6 +24,7 @@ const SESSAO: SessionContextValue = {
   reconnect: vi.fn(),
   signOut: vi.fn(),
   getAccessToken: () => 'tok',
+  redirectError: null,
 }
 
 function renderPagina(temaSalvo: Tema, salvarTema = vi.fn().mockResolvedValue(undefined)) {
