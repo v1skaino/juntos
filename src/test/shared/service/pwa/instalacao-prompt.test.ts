@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   assinarInstalacao,
+  consumirInstalacao,
   iniciarCapturaInstalacao,
   obterEstadoInstalacao,
   resetarInstalacaoParaTeste,
@@ -78,5 +79,30 @@ describe('instalacao-prompt', () => {
     dispatchBeforeInstallPrompt()
 
     expect(ouvinte).not.toHaveBeenCalled()
+  })
+
+  it('consumirInstalacao limpa o evento guardado e notifica quem assinou', () => {
+    iniciarCapturaInstalacao()
+    dispatchBeforeInstallPrompt()
+
+    const ouvinte = vi.fn()
+    const cancelar = assinarInstalacao(ouvinte)
+
+    consumirInstalacao()
+
+    expect(obterEstadoInstalacao().evento).toBeNull()
+    expect(ouvinte).toHaveBeenCalledTimes(1)
+    cancelar()
+  })
+
+  it('consumirInstalacao sem evento guardado não notifica à toa', () => {
+    iniciarCapturaInstalacao()
+    const ouvinte = vi.fn()
+    const cancelar = assinarInstalacao(ouvinte)
+
+    consumirInstalacao()
+
+    expect(ouvinte).not.toHaveBeenCalled()
+    cancelar()
   })
 })

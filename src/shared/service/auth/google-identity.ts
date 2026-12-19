@@ -1,4 +1,5 @@
 import { environment } from '@/shared/config/environment/environment'
+import { isStandaloneDisplay } from '@/shared/utils/is-standalone-display'
 import { LoginError } from './login-error'
 import type { LoginErrorCode } from './login-error'
 import {
@@ -225,19 +226,6 @@ export function startRedirectLogin(hint?: string): void {
       loginHint: hint,
     }),
   )
-}
-
-// App instalado na tela inicial (PWA). No iPhone o popup do Google não
-// funciona direito nesse modo, então ele vai sempre pelo redirecionamento.
-function isStandaloneDisplay(): boolean {
-  const navigatorStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone
-  if (navigatorStandalone === true) {
-    return true
-  }
-
-  return typeof window.matchMedia === 'function'
-    ? window.matchMedia('(display-mode: standalone)').matches
-    : false
 }
 
 // A pessoa voltou para o app sem terminar o login no Google (ex.: tocou em

@@ -7,6 +7,8 @@ import { useSession } from '@/shared/hooks/use-session'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 import { driveService } from '@/shared/service/drive/service'
 import type { DrivePerson, DrivePersonRole } from '@/shared/service/drive/service'
+import { consumirInstalacao } from '@/shared/service/pwa/instalacao-prompt'
+import { isStandaloneDisplay } from '@/shared/utils/is-standalone-display'
 import { detectarInstalacao } from '@/shared/utils/plataforma-instalacao'
 
 const DRIVE_URL = 'https://docs.google.com/spreadsheets/d'
@@ -33,18 +35,6 @@ export type InstallInfo =
   | { kind: 'hidden' }
   | { kind: 'steps'; steps: string[] }
   | { kind: 'button'; install(): Promise<void> }
-
-// iPadOS se identifica como "Macintosh" (modo desktop do Safari) mas tem
-// tela de toque: mesmo critério do `isStandaloneDisplay` de
-// `google-identity.ts`, repetido aqui porque é um detalhe só desta tela.
-function isStandaloneDisplay(): boolean {
-  const navigatorStandalone = (window.navigator as Navigator & { standalone?: boolean }).standalone
-  if (navigatorStandalone === true) return true
-
-  return typeof window.matchMedia === 'function'
-    ? window.matchMedia('(display-mode: standalone)').matches
-    : false
-}
 
 const ROLE_LABELS: Record<DrivePersonRole, string> = {
   owner: 'Dono',
@@ -181,7 +171,14 @@ export function useAjustesPage(): UseAjustesPage {
 
   const instalarApp = useCallback(async () => {
     if (!promptInstalacao) return
-    await promptInstalacao.prompt()
+    try {
+      await promptInstalacao.prompt()
+    } finally {
+      // O evento só serve para uma chamada de `prompt()` — aceita ou
+      // recusada, ele vira no-op depois. Descarta sempre, senão um segundo
+      // toque no botão (que continuaria aparecendo) não faria mais nada.
+      consumirInstalacao()
+    }
   }, [promptInstalacao])
 
   const plataforma = detectarInstalacao({

@@ -47,6 +47,16 @@ export function obterEstadoInstalacao(): EstadoInstalacao {
   return estado
 }
 
+// `beforeinstallprompt` só pode ser usado uma vez (`prompt()` vira no-op
+// depois, aceito ou não): depois de chamar `prompt()`, a tela descarta o
+// evento gasto para voltar a mostrar os passos manuais em vez de um botão
+// que não faz mais nada.
+export function consumirInstalacao(): void {
+  if (!estado.evento) return
+  estado = { ...estado, evento: null }
+  notificar()
+}
+
 export function assinarInstalacao(ouvinte: () => void): () => void {
   ouvintes.add(ouvinte)
   return () => ouvintes.delete(ouvinte)

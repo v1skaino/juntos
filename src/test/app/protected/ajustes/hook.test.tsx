@@ -6,7 +6,12 @@ import { useCena } from '@/shared/hooks/use-cena'
 import { useInstalacaoPrompt } from '@/shared/hooks/use-instalacao-prompt'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 import { driveService } from '@/shared/service/drive/service'
-import type { EventoAntesInstalar } from '@/shared/service/pwa/instalacao-prompt'
+import {
+  iniciarCapturaInstalacao,
+  obterEstadoInstalacao,
+  resetarInstalacaoParaTeste,
+  type EventoAntesInstalar,
+} from '@/shared/service/pwa/instalacao-prompt'
 
 const active: AppFile = { id: 'sheet-1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
 const user = { email: 'lucas@x.com', name: 'Lucas Viscaino' }
@@ -71,6 +76,18 @@ function setStandalone(value: boolean): void {
   )
 }
 
+// Dispara o `beforeinstallprompt` de verdade no módulo real de
+// `instalacao-prompt` (não mockado) — usado só no teste que confere o
+// descarte do evento depois do `prompt()`.
+function dispatchBeforeInstallPrompt(promptFn: () => Promise<void>): void {
+  const evento = new Event('beforeinstallprompt', { cancelable: true })
+  Object.assign(evento, {
+    prompt: promptFn,
+    userChoice: Promise.resolve({ outcome: 'dismissed', platform: 'android' }),
+  })
+  window.dispatchEvent(evento)
+}
+
 async function renderAjustesHook() {
   const view = renderHook(() => useAjustesPage())
 
@@ -96,6 +113,7 @@ describe('useAjustesPage', () => {
   afterEach(() => {
     vi.clearAllMocks()
     Reflect.deleteProperty(window.navigator, 'standalone')
+    resetarInstalacaoParaTeste()
   })
 
   it('declara a pose ajustes', async () => {
@@ -283,6 +301,37 @@ describe('useAjustesPage', () => {
         })
         expect(promptFn).toHaveBeenCalledTimes(1)
       }
+    })
+
+    it('depois de usar o Instalar, o botão some e voltam os passos', async () => {
+      setDevice(ANDROID_CHROME, 5)
+
+      // Usa o módulo real de captura (não mockado): é o `instalarApp` do
+      // hook que chama `consumirInstalacao()` de verdade depois do
+      // `prompt()`, e é isso que este teste confere.
+      iniciarCapturaInstalacao()
+      const promptFn = vi.fn().mockResolvedValue(undefined)
+      dispatchBeforeInstallPrompt(promptFn)
+      vi.mocked(useInstalacaoPrompt).mockImplementation(() => {
+        const { evento, appInstalado } = obterEstadoInstalacao()
+        return { evento, appInstalado }
+      })
+
+      const { result, rerender } = await renderAjustesHook()
+
+      expect(result.current.installInfo.kind).toBe('button')
+
+      const { installInfo } = result.current
+      if (installInfo.kind === 'button') {
+        await act(async () => {
+          await installInfo.install()
+        })
+      }
+
+      rerender()
+
+      expect(promptFn).toHaveBeenCalledTimes(1)
+      expect(result.current.installInfo.kind).toBe('steps')
     })
   })
 
