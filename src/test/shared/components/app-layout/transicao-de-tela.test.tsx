@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { CSSProperties } from 'react'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TransicaoDeTela } from '@/shared/components/app-layout/transicao-de-tela'
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion'
@@ -66,6 +66,52 @@ describe('TransicaoDeTela', () => {
     expect(quadro()).toHaveAttribute('data-fase', 'entrando')
     expect(screen.getByRole('heading', { name: 'Tela B' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Tela A' })).not.toBeInTheDocument()
+  })
+
+  it('redirecionamento (Navigate replace) troca direto, sem outra saída', () => {
+    render(
+      <MemoryRouter initialEntries={['/a']}>
+        <Routes>
+          <Route element={<TransicaoDeTela />}>
+            <Route path="/a" element={<Tela nome="Tela A" para="/c" />} />
+            <Route path="/b" element={<Tela nome="Tela B" para="/a" />} />
+            <Route path="/c" element={<Navigate to="/b" replace />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir' }))
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+
+    // /c redireciona para /b: a Tela B aparece já, entrando
+    expect(screen.getByRole('heading', { name: 'Tela B' })).toBeInTheDocument()
+    expect(quadro()).toHaveAttribute('data-fase', 'entrando')
+  })
+
+  it('trocar de rota volta a página para o topo (suave), mas não ao abrir', () => {
+    const rolar = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    renderTransicao()
+    expect(rolar).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir' }))
+
+    expect(rolar).toHaveBeenCalledTimes(1)
+    expect(rolar).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+    rolar.mockRestore()
+  })
+
+  it('com reduzir movimento volta para o topo na hora', () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true)
+    const rolar = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined)
+    renderTransicao()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir' }))
+
+    expect(rolar).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
+    rolar.mockRestore()
   })
 
   it('com reduzir movimento troca direto, sem animar', () => {

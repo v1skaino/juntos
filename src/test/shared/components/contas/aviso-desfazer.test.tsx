@@ -65,6 +65,17 @@ describe('AvisoDesfazer', () => {
     expect(screen.queryByText(/Conta apagada/)).not.toBeInTheDocument()
   })
 
+  it('fica acima da barra de navegação e do "+"', () => {
+    const { Wrapper } = montar()
+    render(<Consumidor />, { wrapper: Wrapper })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+
+    const aviso = screen.getByText(/Conta apagada/).closest('[role="status"]')
+    expect(aviso).toHaveClass('bottom-[calc(110px+env(safe-area-inset-bottom))]')
+    expect(aviso).not.toHaveClass('bottom-20')
+  })
+
   it('Desfazer chama useContas().desfazer', () => {
     const { Wrapper, desfazer } = montar()
     render(<Consumidor />, { wrapper: Wrapper })

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +22,8 @@ vi.mock('@/shared/contexts/spreadsheet/spreadsheet-context', () => ({
 const contasFalsas = vi.hoisted(() => ({
   status: 'ready' as ContasStatus,
   recarregar: vi.fn(),
+  // quantas vezes o provider montou (cada montagem = uma leitura da planilha)
+  montagens: 0,
 }))
 
 // Marca onde o `ContasProvider` envolve a árvore, sem carregar contas de
@@ -29,8 +31,12 @@ const contasFalsas = vi.hoisted(() => ({
 vi.mock('@/shared/contexts/contas/contas-provider', async () => {
   const { ContasContext } = await import('@/shared/contexts/contas/context')
   const { dadosVazios } = await import('@/test/shared/domain/contas/dados-de-teste')
-  return {
-    ContasProvider: ({ children }: { children: ReactNode }) => (
+  const { useEffect } = await import('react')
+  function ContasProviderFalso({ children }: { children: ReactNode }) {
+    useEffect(() => {
+      contasFalsas.montagens += 1
+    }, [])
+    return (
       <ContasContext.Provider
         value={{
           status: contasFalsas.status,
@@ -43,8 +49,9 @@ vi.mock('@/shared/contexts/contas/contas-provider', async () => {
       >
         <div data-testid="contas-provider">{children}</div>
       </ContasContext.Provider>
-    ),
+    )
   }
+  return { ContasProvider: ContasProviderFalso }
 })
 
 // Marca onde o `AvisoDesfazerProvider` envolve a árvore.
@@ -117,6 +124,23 @@ describe('ProtectedRoutes', () => {
   beforeEach(() => {
     contasFalsas.status = 'ready'
     contasFalsas.recarregar = vi.fn().mockResolvedValue(undefined)
+    contasFalsas.montagens = 0
+  })
+
+  it('ir para uma rota das contas que ainda não existe (/lancar/conta) volta ao Resumo sem reler as contas', async () => {
+    comPlanilhaAtiva()
+    renderProtectedRoutesAt('/resumo')
+    expect(contasFalsas.montagens).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lançar' }))
+    fireEvent.click(screen.getByRole('link', { name: /Conta ou compra/ }))
+
+    // saída da tela (0,2 s) + o redirecionamento + outra saída
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+
+    expect(screen.getByRole('heading', { name: 'Resumo' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Resumo' })).toHaveAttribute('aria-current', 'page')
+    expect(contasFalsas.montagens).toBe(1)
   })
 
   it('status loading mostra o loader de tela cheia', () => {

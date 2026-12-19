@@ -267,6 +267,19 @@
   }
 }
 
+/* O "+" da barra vira "Fechar" ao abrir o menu (`MenuLancar`): gira 45° e
+   passa da cor da onda para a forte. */
+@keyframes mais-gira {
+  from {
+    rotate: 0deg;
+    background-color: var(--color-onda-1);
+  }
+  to {
+    rotate: 45deg;
+    background-color: var(--color-forte);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .transicao-de-tela[data-fase='saindo'] {
     animation: tela-sai 0.2s ease both;

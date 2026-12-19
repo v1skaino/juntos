@@ -7,12 +7,19 @@ export type FolhaProps = {
   titulo?: string
   onFechar(): void
   children: ReactNode
+  /**
+   * Conteúdo solto por cima da folha, fora do painel que desliza (ex.: o "+"
+   * girado que vira "Fechar" no menu do "+"). Fica dentro do diálogo e do
+   * foco preso, depois do conteúdo da folha.
+   */
+  porCima?: ReactNode
 }
 
 // Folha que sobe de baixo (topo curvo), com o fundo escurecido atrás: foco
 // preso dentro dela enquanto aberta, Esc fecha e, ao fechar, o foco volta
 // para quem a abriu. Respeita "reduzir movimento" (`motion-reduce`).
-export function Folha({ aberto, titulo, onFechar, children }: FolhaProps) {
+export function Folha({ aberto, titulo, onFechar, children, porCima }: FolhaProps) {
+  const dialogoRef = useRef<HTMLDivElement>(null)
   const painelRef = useRef<HTMLDivElement>(null)
   const anteriorRef = useRef<HTMLElement | null>(null)
 
@@ -30,9 +37,10 @@ export function Folha({ aberto, titulo, onFechar, children }: FolhaProps) {
         onFechar()
         return
       }
-      if (evento.key !== 'Tab' || !painel) return
+      const dialogo = dialogoRef.current
+      if (evento.key !== 'Tab' || !dialogo) return
 
-      const navegaveis = painel.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
+      const navegaveis = dialogo.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
       if (navegaveis.length === 0) return
       const primeiro = navegaveis[0]
       const ultimo = navegaveis[navegaveis.length - 1]
@@ -56,7 +64,13 @@ export function Folha({ aberto, titulo, onFechar, children }: FolhaProps) {
   if (!aberto) return null
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div
+      ref={dialogoRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={titulo}
+      className="fixed inset-0 z-50"
+    >
       <div
         data-testid="folha-fundo"
         aria-hidden="true"
@@ -65,15 +79,13 @@ export function Folha({ aberto, titulo, onFechar, children }: FolhaProps) {
       />
       <div
         ref={painelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={titulo}
         tabIndex={-1}
         className="bg-fundo motion-safe:animate-in motion-safe:slide-in-from-bottom absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-[32px] p-6 pb-8 outline-none motion-safe:duration-300"
       >
         {titulo && <h2 className="mb-4 text-lg font-semibold">{titulo}</h2>}
         {children}
       </div>
+      {porCima}
     </div>
   )
 }

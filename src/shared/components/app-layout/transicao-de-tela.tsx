@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { useLocation, useOutlet } from 'react-router-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigationType, useOutlet } from 'react-router-dom'
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion'
 
 // Quanto tempo o conteúdo de saída leva para sumir antes de o novo entrar
@@ -20,10 +20,12 @@ type Estado = {
 // monta (`data-fase="entrando"`); nele, cada bloco com a classe `entra` sobe
 // em sequência, com atraso de `--ordem` × 80 ms (`style={{ '--ordem': n }}`).
 // A troca é por caminho (`pathname`): mudar só a busca (`?x=`) não anima.
-// Com "reduzir movimento" troca direto (`data-fase="parada"`).
+// Com "reduzir movimento" troca direto (`data-fase="parada"`). Toda troca
+// também volta a página para o topo.
 export function TransicaoDeTela() {
   const outlet = useOutlet()
   const { pathname } = useLocation()
+  const tipoDeNavegacao = useNavigationType()
   const reduzirMovimento = useReducedMotion()
   const [estado, setEstado] = useState<Estado>({
     atual: { chave: pathname, conteudo: outlet },
@@ -35,10 +37,23 @@ export function TransicaoDeTela() {
   // estava saindo, se a pessoa trocou de novo no meio da animação.
   let { atual, saindo } = estado
   if (pathname !== atual.chave) {
-    saindo = reduzirMovimento ? null : (saindo ?? atual)
+    // Redirecionamento (`<Navigate replace>`, ex.: caminho desconhecido →
+    // `/resumo`) não tem o que mostrar saindo: troca direto.
+    const direto = reduzirMovimento || tipoDeNavegacao === 'REPLACE'
+    saindo = direto ? null : (saindo ?? atual)
     atual = { chave: pathname, conteudo: outlet }
     setEstado({ atual, saindo })
   }
+
+  // Toda troca de rota volta a página para o topo (a tela nova começa do
+  // começo): suave enquanto a antiga some; com "reduzir movimento", na hora.
+  // Ao abrir o app (primeira rota) não mexe na rolagem.
+  const rotaAnteriorRef = useRef(pathname)
+  useEffect(() => {
+    if (rotaAnteriorRef.current === pathname) return
+    rotaAnteriorRef.current = pathname
+    window.scrollTo({ top: 0, behavior: reduzirMovimento ? 'instant' : 'smooth' })
+  }, [pathname, reduzirMovimento])
 
   useEffect(() => {
     if (!saindo) return

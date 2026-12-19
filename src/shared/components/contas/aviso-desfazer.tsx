@@ -20,10 +20,11 @@ export type AvisoDesfazerProviderProps = {
 // aviso por `DURACAO_MS` e, se a pessoa tocar "Desfazer" antes disso, chama
 // `useContas().desfazer()`. Uma nova exclusão substitui o aviso anterior e
 // reinicia os `DURACAO_MS`. Como chama `useContas()` no próprio corpo, só
-// pode ser montado dentro da árvore do `ContasProvider` (ex.: dentro de
-// `ContasRoutes`, em `protected-routes.tsx` — nunca direto no `AppLayout`,
-// que também cobre `/planilha` e `/convite`, sem contas carregadas); a
-// Task 2 decide o ponto exato de montagem.
+// pode ser montado dentro da árvore do `ContasProvider`: ele já está montado
+// uma vez só em `ContasRoutes` (`protected-routes.tsx`), dentro do
+// `EstadoDasContas` — nunca direto no `AppLayout`, que também cobre
+// `/planilha` e `/convite`, sem contas carregadas. O aviso fica acima da
+// barra de navegação e do "+" (110 px + a área segura do iPhone).
 export function AvisoDesfazerProvider({ children }: AvisoDesfazerProviderProps) {
   const { desfazer } = useContas()
   const [texto, setTexto] = useState<string | null>(null)
@@ -54,7 +55,7 @@ export function AvisoDesfazerProvider({ children }: AvisoDesfazerProviderProps) 
       {texto !== null && (
         <div
           role="status"
-          className="bg-forte fixed inset-x-4 bottom-20 z-40 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm text-white"
+          className="bg-forte fixed inset-x-4 bottom-[calc(110px+env(safe-area-inset-bottom))] z-40 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm text-white"
         >
           <span>{texto} · </span>
           <button

@@ -15,6 +15,11 @@ if (typeof window.matchMedia !== 'function') {
   })
 }
 
+// O jsdom não rola a página (o `scrollTo` dele só avisa "not implemented"):
+// a troca de tela volta para o topo, então aqui vira um no-op que os testes
+// podem espionar.
+window.scrollTo = (() => undefined) as typeof window.scrollTo
+
 afterEach(() => {
   cleanup()
 })

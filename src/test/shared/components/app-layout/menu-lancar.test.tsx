@@ -58,6 +58,25 @@ describe('MenuLancar', () => {
     expect(onFechar).toHaveBeenCalled()
   })
 
+  it('deixa espaço embaixo (com a área segura do iPhone) para o + não cobrir a última opção', () => {
+    renderMenu()
+
+    expect(screen.getByRole('list')).toHaveClass('pb-[calc(78px+env(safe-area-inset-bottom))]')
+  })
+
+  it('tem o Fechar (o + girado) como último focável do diálogo', () => {
+    const onFechar = renderMenu()
+
+    const dialogo = screen.getByRole('dialog')
+    const fechar = screen.getByRole('button', { name: 'Fechar' })
+    expect(dialogo).toContainElement(fechar)
+    const focaveis = dialogo.querySelectorAll('a, button')
+    expect(focaveis[focaveis.length - 1]).toBe(fechar)
+
+    fireEvent.click(fechar)
+    expect(onFechar).toHaveBeenCalledTimes(1)
+  })
+
   it('fechado não mostra nada', () => {
     render(
       <MemoryRouter>

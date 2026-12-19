@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CreditCard, EqualApproximately, Repeat } from 'lucide-react'
+import { ArrowDown, ArrowUp, CreditCard, EqualApproximately, Plus, Repeat } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Folha } from '@/shared/components/contas/folha'
@@ -57,14 +57,36 @@ export type MenuLancarProps = {
   onFechar(): void
 }
 
+// O "+" girado 45° que vira "Fechar": fica solto por cima da folha (não
+// desliza com ela), no mesmo lugar do "+" da barra, e é o último focável do
+// diálogo. Gira ao aparecer (`mais-gira`, em `index.css`), só sem "reduzir
+// movimento".
+function BotaoFechar({ onFechar }: { onFechar(): void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Fechar"
+      onClick={onFechar}
+      className="bg-forte absolute bottom-[calc(38px+env(safe-area-inset-bottom))] left-1/2 -ml-[30px] flex size-[60px] rotate-45 items-center justify-center rounded-full text-white motion-safe:animate-[mais-gira_0.3s_ease]"
+    >
+      <Plus aria-hidden="true" className="size-[30px]" strokeWidth={2} />
+    </button>
+  )
+}
+
 // Folha "O que você quer lançar?" aberta pelo "+" da barra de navegação: cada
-// opção leva à tela de lançamento (`/lancar/*`) e fecha a folha. Esc e toque
-// fora fecham (pela `Folha`). Embaixo sobra espaço para o "+" (que vira
-// fechar) ficar por cima da folha, como no protótipo.
+// opção leva à tela de lançamento (`/lancar/*`) e fecha a folha. Esc, toque
+// fora e o "+" girado ("Fechar") fecham. Embaixo sobra espaço (mais a área
+// segura do iPhone) para o "+" nunca cobrir a última opção, como no protótipo.
 export function MenuLancar({ aberto, onFechar }: MenuLancarProps) {
   return (
-    <Folha aberto={aberto} titulo="O que você quer lançar?" onFechar={onFechar}>
-      <ul className="pb-[78px]">
+    <Folha
+      aberto={aberto}
+      titulo="O que você quer lançar?"
+      onFechar={onFechar}
+      porCima={<BotaoFechar onFechar={onFechar} />}
+    >
+      <ul className="pb-[calc(78px+env(safe-area-inset-bottom))]">
         {OPCOES.map(({ para, titulo, detalhe, Icone, cor }, indice) => (
           <li key={para} className={cn(indice > 0 && 'border-divisoria border-t')}>
             <Link

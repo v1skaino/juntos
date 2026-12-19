@@ -64,9 +64,8 @@ export function useAjustesPage(): UseAjustesPage {
   const [people, setPeople] = useState<DrivePerson[] | null>(null)
   const [showInstallSteps, setShowInstallSteps] = useState(false)
 
-  // Mesmo cuidado do `useTestePage`: `isMountedRef` evita `setState` depois
-  // de desmontado, e `requestIdRef` evita que uma busca antiga sobrescreva o
-  // resultado de uma mais nova.
+  // `isMountedRef` evita `setState` depois de desmontado, e `requestIdRef`
+  // evita que uma busca antiga sobrescreva o resultado de uma mais nova.
   const isMountedRef = useRef(true)
   const requestIdRef = useRef(0)
 

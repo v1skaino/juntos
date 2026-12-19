@@ -44,14 +44,15 @@ function ContasRoutes() {
 // `/planilha`; com planilha ativa, `/planilha`, `/convite` e as telas das
 // contas ficam disponíveis e `/` (e qualquer caminho desconhecido) vai para
 // `/resumo`. Cada tela nova registra a sua rota dentro de `ContasRoutes`.
+// Com planilha ativa o "qualquer caminho" fica DENTRO de `ContasRoutes`: ir
+// para uma rota que ainda não existe (ex.: `/lancar/*` antes da tela dela) e
+// voltar ao Resumo não desmonta o `ContasProvider` (não relê a planilha).
 function ProtectedRoutesSwitch() {
   const { status, active } = useSpreadsheet()
 
   if (status === 'loading') {
     return <GlobalLoader />
   }
-
-  const fallback = active ? '/resumo' : '/planilha'
 
   return (
     <Routes>
@@ -66,10 +67,11 @@ function ProtectedRoutesSwitch() {
               <Route path="/cartoes" element={<CartoesPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
+              <Route path="*" element={<Navigate to="/resumo" replace />} />
             </Route>
           </>
         )}
-        <Route path="*" element={<Navigate to={fallback} replace />} />
+        {!active && <Route path="*" element={<Navigate to="/planilha" replace />} />}
       </Route>
     </Routes>
   )
