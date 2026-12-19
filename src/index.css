@@ -243,6 +243,41 @@
   }
 }
 
+/* Troca de tela nas rotas das contas (`TransicaoDeTela`): o conteúdo que sai
+   some em 0,2 s; no que entra, cada bloco com a classe `entra` sobe em
+   sequência, com atraso de `--ordem` × 80 ms. Com "reduzir movimento" nada
+   anima (o componente também troca direto, sem a fase de saída). */
+@keyframes tela-sai {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes tela-entra {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .transicao-de-tela[data-fase='saindo'] {
+    animation: tela-sai 0.2s ease both;
+  }
+
+  .transicao-de-tela[data-fase='entrando'] .entra {
+    animation: tela-entra 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--ordem, 0) * 80ms);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

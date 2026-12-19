@@ -7,8 +7,8 @@ import { cn } from '@/shared/utils/cn'
 import { useConvitePage } from './hook'
 
 // Depois de enviar (ou pular) o convite, a pessoa cai na tela inicial do app
-// logado — hoje a única rota disponível é `/teste`.
-const APP_HOME = '/teste'
+// logado — o Resumo (`/resumo`).
+const APP_HOME = '/resumo'
 
 // Textos exatamente como no protótipo aprovado (`docs/prototipos/convite.html`).
 const PASSOS = [
