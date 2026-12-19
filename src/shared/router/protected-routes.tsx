@@ -1,10 +1,16 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { AparenciaPage } from '@/app/protected/ajustes/aparencia/page'
 import { AjustesPage } from '@/app/protected/ajustes/page'
+import { CartoesPage } from '@/app/protected/cartoes/page'
+import { ContasPage } from '@/app/protected/contas/page'
 import { ConvitePage } from '@/app/protected/convite/page'
 import { PlanilhaPage } from '@/app/protected/planilha/page'
-import { TestePage } from '@/app/protected/teste/page'
+import { ResumoPage } from '@/app/protected/resumo/page'
 import { AppLayout } from '@/shared/components/app-layout/app-layout'
+import { BarraNavegacao } from '@/shared/components/app-layout/barra-navegacao'
+import { EstadoDasContas } from '@/shared/components/app-layout/estado-das-contas'
+import { TransicaoDeTela } from '@/shared/components/app-layout/transicao-de-tela'
+import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
 import { GlobalLoader } from '@/shared/components/global-loader/global-loader'
 import { ContasProvider } from '@/shared/contexts/contas/contas-provider'
 import { SpreadsheetProvider } from '@/shared/contexts/spreadsheet/spreadsheet-context'
@@ -14,12 +20,20 @@ import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 // Rotas que usam os dados das contas: só existem com planilha ativa, e só
 // elas carregam as contas (login, `/planilha` e `/convite` ficam de fora).
 // O tema de cor da pessoa (`TemaProvider`) também só vale aqui: fora delas
-// fica o Coral.
+// fica o Coral. Enquanto as contas carregam (ou se a leitura falhar) o
+// `EstadoDasContas` segura a tela; prontas, vêm a tela da rota (com a
+// transição animada), a barra de navegação com o "+" e o aviso "Desfazer"
+// das exclusões.
 function ContasRoutes() {
   return (
     <ContasProvider>
       <TemaProvider>
-        <Outlet />
+        <EstadoDasContas>
+          <AvisoDesfazerProvider>
+            <TransicaoDeTela />
+            <BarraNavegacao />
+          </AvisoDesfazerProvider>
+        </EstadoDasContas>
       </TemaProvider>
     </ContasProvider>
   )
@@ -27,16 +41,18 @@ function ContasRoutes() {
 
 // Rotas dentro do `AppLayout` (mostra o `ReconnectBanner` no topo), já com a
 // planilha ativa resolvida: sem planilha marcada, qualquer caminho cai em
-// `/planilha`; com planilha ativa, `/planilha`, `/convite` e `/teste` ficam
-// disponíveis e `/` (e qualquer caminho desconhecido) vai para `/teste`.
+// `/planilha`; com planilha ativa, `/planilha`, `/convite` e as telas das
+// contas ficam disponíveis e `/` (e qualquer caminho desconhecido) vai para
+// `/resumo`. Cada tela nova registra a sua rota dentro de `ContasRoutes`.
+// Com planilha ativa o "qualquer caminho" fica DENTRO de `ContasRoutes`: ir
+// para uma rota que ainda não existe (ex.: `/lancar/*` antes da tela dela) e
+// voltar ao Resumo não desmonta o `ContasProvider` (não relê a planilha).
 function ProtectedRoutesSwitch() {
   const { status, active } = useSpreadsheet()
 
   if (status === 'loading') {
     return <GlobalLoader />
   }
-
-  const fallback = active ? '/teste' : '/planilha'
 
   return (
     <Routes>
@@ -46,13 +62,16 @@ function ProtectedRoutesSwitch() {
           <>
             <Route path="/convite" element={<ConvitePage />} />
             <Route element={<ContasRoutes />}>
-              <Route path="/teste" element={<TestePage />} />
+              <Route path="/resumo" element={<ResumoPage />} />
+              <Route path="/contas" element={<ContasPage />} />
+              <Route path="/cartoes" element={<CartoesPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
+              <Route path="*" element={<Navigate to="/resumo" replace />} />
             </Route>
           </>
         )}
-        <Route path="*" element={<Navigate to={fallback} replace />} />
+        {!active && <Route path="*" element={<Navigate to="/planilha" replace />} />}
       </Route>
     </Routes>
   )

@@ -263,14 +263,21 @@ Folha que sobe de baixo (topo curvo), com o fundo escurecido atrás. Base de
 | `titulo` | `string \| undefined` | — |
 | `onFechar` | `() => void` | — |
 | `children` | `ReactNode` | — |
+| `porCima` | `ReactNode \| undefined` | — |
+
+`porCima` é um conteúdo solto por cima da folha, fora do painel que desliza
+(ex.: o "+" girado que vira "Fechar" no `MenuLancar`). Fica dentro do diálogo
+e do foco preso, depois do conteúdo da folha.
 
 **Comportamento importante**
 
 - Fechada (`aberto={false}`), não renderiza nada (`role="dialog"` não existe
   no DOM).
-- Aberta, tem `role="dialog"` e `aria-modal="true"`.
-- Foco preso dentro dela: Tab no último elemento focável volta pro primeiro;
-  Shift+Tab no primeiro vai pro último.
+- Aberta, tem `role="dialog"` e `aria-modal="true"` (no contêiner que cobre a
+  tela: fundo, painel e `porCima`).
+- Ao abrir, o foco vai para o primeiro focável do painel.
+- Foco preso dentro dela (painel + `porCima`): Tab no último elemento focável
+  volta pro primeiro; Shift+Tab no primeiro vai pro último.
 - Esc fecha (chama `onFechar`) e, ao fechar, o foco volta para quem a abriu.
 - Clicar no fundo escurecido (`data-testid="folha-fundo"`) também chama
   `onFechar`.
@@ -384,12 +391,17 @@ Desfazer"` por 10 segundos; tocar em "Desfazer" antes disso chama
 
 **`useAvisoDesfazer()`** devolve `{ avisarExclusao(texto: string): void }`.
 
-**Importante: onde montar.** `AvisoDesfazerProvider` chama `useContas()` no
-próprio corpo, então só pode ser montado **dentro da árvore do
-`ContasProvider`** — ou seja, dentro de `ContasRoutes`
-(`src/shared/router/protected-routes.tsx`), nunca direto no `AppLayout`
-(que também cobre `/planilha` e `/convite`, sem contas carregadas). Chamar
-`useAvisoDesfazer()` fora do provider lança erro.
+**Importante: onde montar.** Já está montado — uma vez só, em
+`ContasRoutes` (`src/shared/router/protected-routes.tsx`), logo dentro do
+`EstadoDasContas` e em volta da `TransicaoDeTela` e da `BarraNavegacao`
+(ver [Navegação](#navegação)). Toda tela das contas já pode chamar
+`useAvisoDesfazer()`; não monte outro. Ele chama `useContas()` no próprio
+corpo, então nunca pode ir para o `AppLayout` (que também cobre `/planilha` e
+`/convite`, sem contas carregadas). Chamar `useAvisoDesfazer()` fora do
+provider lança erro.
+
+O aviso fica acima da barra de navegação (e do "+"):
+`bottom-[calc(110px+env(safe-area-inset-bottom))]`.
 
 **Comportamento importante**
 
@@ -693,4 +705,180 @@ recusa e as mensagens exatas de erro — está em
 
 ## Navegação
 
-(seções da barra de navegação)
+A moldura das telas das contas fica em `src/shared/components/app-layout/` e é
+montada uma vez só, em `ContasRoutes` (`src/shared/router/protected-routes.tsx`),
+nesta ordem:
+
+```tsx
+<ContasProvider>
+  <TemaProvider>
+    <EstadoDasContas>
+      <AvisoDesfazerProvider>
+        <TransicaoDeTela />
+        <BarraNavegacao />
+      </AvisoDesfazerProvider>
+    </EstadoDasContas>
+  </TemaProvider>
+</ContasProvider>
+```
+
+Tudo isso fica dentro do `AppLayout` (que só mostra o aviso de reconectar no
+topo e o conteúdo). `/planilha` e `/convite` ficam no `AppLayout` mas **fora**
+de `ContasRoutes`: não têm barra, nem transição, nem carregam as contas.
+
+Uma tela nova das contas só precisa registrar a sua rota dentro de
+`ContasRoutes` e declarar a pose com `useCena(pose)`; barra, transição,
+carregamento e aviso "Desfazer" já vêm de graça. Com planilha ativa, qualquer
+caminho desconhecido vai para `/resumo` por um `<Route path="*">` **dentro**
+de `ContasRoutes`: ir para uma rota que ainda não existe e voltar não desmonta
+o `ContasProvider` nem relê a planilha.
+
+### BarraNavegacao
+
+`src/shared/components/app-layout/barra-navegacao.tsx`
+
+Barra fixa no rodapé com o recorte curvo no centro e o "+" redondo (cor
+`onda-1`) encaixado nele. Resumo e Contas à esquerda, Cartões e Ajustes à
+direita (ícones lucide, rótulo de 12 px, aba ativa na cor `forte`; as telas de
+dentro de uma aba, como `/contas/:id`, também marcam a aba). Tocar no "+" abre
+o `MenuLancar` (`aria-expanded`). Aberto, a barra fica atrás do escurecido e
+o "+" girado 45° na cor `forte`, que vira "Fechar", é desenhado pelo próprio
+menu no mesmo lugar, dentro do diálogo (último focável do foco preso). Ao
+fechar, o foco volta para o "+" da barra. O menu fecha sozinho quando a rota
+muda (link, voltar do navegador).
+
+- Some nas rotas `/lancar/*` (as telas de lançamento não têm barra).
+- Deixa um espaço de 90 px (mais a área segura do iPhone) no fim da página,
+  para o conteúdo não ficar escondido atrás dela.
+- Em tela larga fica centralizada, com no máximo 480 px.
+
+**Props**: nenhuma (lê a rota atual do router).
+
+**Exemplo**
+
+```tsx
+// já montada em ContasRoutes; não monte de novo dentro de uma tela
+<BarraNavegacao />
+```
+
+**Nos protótipos**: `docs/prototipos/resumo.html` (a barra, `.nav`/`.plus`) e
+`docs/prototipos/cadastro.html` ("1. Ao tocar no +", o "+" girado).
+
+### MenuLancar
+
+`src/shared/components/app-layout/menu-lancar.tsx`
+
+A folha "O que você quer lançar?" (usa a `Folha`: escurece a tela, sobe com
+topo curvo, Esc e toque fora fecham, foco preso nela). Cinco opções, cada uma
+leva à sua tela e fecha a folha. O "+" girado ("Fechar") vai no `porCima` da
+`Folha`, no lugar do "+" da barra, e gira ao aparecer (`mais-gira`, só sem
+"reduzir movimento"). A lista deixa 78 px + a área segura do iPhone embaixo,
+para o "+" nunca cobrir a última opção.
+
+| Opção | Detalhe | Rota |
+| --- | --- | --- |
+| Conta ou compra | à vista, parcelada ou assinatura | `/lancar/conta` |
+| Entrada | salário, freela, reembolso | `/lancar/entrada` |
+| Recebimento fixo | cliente que paga todo mês | `/lancar/recebimento` |
+| Dívida sem data | vai abatendo quando puder | `/lancar/divida` |
+| Cartão | novo cartão de crédito | `/lancar/cartao` |
+
+**Props**
+
+| Prop | Tipo | Padrão |
+| --- | --- | --- |
+| `aberto` | `boolean` | — |
+| `onFechar` | `() => void` | — |
+
+**Exemplo**
+
+```tsx
+const [aberto, setAberto] = useState(false)
+<MenuLancar aberto={aberto} onFechar={() => setAberto(false)} />
+```
+
+Hoje só a `BarraNavegacao` usa. As rotas `/lancar/*` são registradas pelas
+tasks de cada formulário; até lá, caem no "qualquer caminho" de dentro de
+`ContasRoutes` (`/resumo`), sem desmontar o `ContasProvider`.
+
+**Nos protótipos**: `docs/prototipos/cadastro.html`, "1. Ao tocar no +".
+
+### TransicaoDeTela
+
+`src/shared/components/app-layout/transicao-de-tela.tsx`
+
+Envolve o `Outlet` das telas das contas e anima a troca de rota (por caminho;
+mudar só a busca `?x=` não anima):
+
+1. O conteúdo que sai some em 0,2 s (`data-fase="saindo"`).
+2. Só então a tela nova monta (`data-fase="entrando"`) e cada bloco dela com a
+   classe `entra` sobe em sequência (fade + subida de 14 px em 0,4 s), com
+   atraso de `--ordem` × 80 ms.
+3. Com "reduzir movimento" troca direto, sem fase de saída nem animação
+   (`data-fase="parada"`).
+4. Redirecionamento (`<Navigate replace>`, ex.: caminho desconhecido →
+   `/resumo`) não tem fase de saída: a tela de destino entra direto.
+5. Toda troca de rota volta a página para o topo: suave, ou na hora com
+   "reduzir movimento". Ao abrir o app não mexe na rolagem.
+
+A pose da cena de ondas continua por conta de cada tela (`useCena`): ela muda
+quando a tela nova monta.
+
+**Props**: nenhuma (renderiza o `Outlet` da rota).
+
+**Exemplo** — numa tela, marque os blocos que entram em sequência:
+
+```tsx
+export function CartoesPage() {
+  useCena('topo')
+  return (
+    <main>
+      <h1 className="entra" style={{ '--ordem': 0 } as CSSProperties}>Cartões</h1>
+      <section className="entra" style={{ '--ordem': 1 } as CSSProperties}>…</section>
+      <section className="entra" style={{ '--ordem': 2 } as CSSProperties}>…</section>
+    </main>
+  )
+}
+```
+
+As animações (`tela-sai`, `tela-entra`) ficam em `src/index.css`.
+
+**Nos protótipos**: regra geral "transições animadas entre telas" da spec
+(`docs/superpowers/specs/2026-12-11-identidade-visual-design.md`); a subida em
+sequência é a mesma das entradas de `convite.html` e `ajustes.html`.
+
+### EstadoDasContas
+
+`src/shared/components/app-layout/estado-das-contas.tsx`
+
+Segura as telas das contas enquanto a planilha não está pronta:
+
+- `status: 'loading'` → o carregamento da marca (`GlobalLoader`).
+- `status: 'error'` → "Não deu para carregar as contas." e três botões, para
+  nunca ser um beco sem saída: "Tentar de novo" (principal, `forte`; chama
+  `useContas().recarregar()`), "Trocar de planilha" (branco; vai para
+  `/planilha`) e "Sair da conta" (branco; `useSession().signOut()`).
+- `status: 'ready'` → os filhos.
+
+Uma recarga que falha com dados já na tela **não** cai aqui: o
+`ContasProvider` mantém `status: 'ready'` e a tela continua. Só pode ser
+montado dentro do `ContasProvider` e do router, com sessão.
+
+**Props**
+
+| Prop | Tipo | Padrão |
+| --- | --- | --- |
+| `children` | `ReactNode` | — |
+
+**Exemplo**
+
+```tsx
+<ContasProvider>
+  <EstadoDasContas>
+    <MinhaTela />
+  </EstadoDasContas>
+</ContasProvider>
+```
+
+**Nos protótipos**: não ilustrado (só aparece no carregamento ou na falha da
+leitura); os textos são os combinados no plano das telas das contas.

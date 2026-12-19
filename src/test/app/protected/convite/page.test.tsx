@@ -89,7 +89,7 @@ describe('ConvitePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Convidar depois' }))
 
-    expect(navigateMock).toHaveBeenCalledWith('/teste')
+    expect(navigateMock).toHaveBeenCalledWith('/resumo')
   })
 
   it('mostra o botão de voltar quando não veio da criação da planilha', () => {
@@ -122,7 +122,7 @@ describe('ConvitePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }))
 
-    expect(navigateMock).toHaveBeenCalledWith('/teste')
+    expect(navigateMock).toHaveBeenCalledWith('/resumo')
   })
 
   it('liga o campo de e-mail ao erro com aria-describedby', () => {

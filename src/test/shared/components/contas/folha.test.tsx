@@ -50,6 +50,26 @@ describe('Folha', () => {
     expect(document.activeElement).toBe(abrir)
   })
 
+  it('porCima fica dentro do diálogo e entra no foco preso, como último focável', () => {
+    render(
+      <Folha aberto titulo="Teste" onFechar={vi.fn()} porCima={<button>Solto</button>}>
+        <button>Dentro</button>
+      </Folha>,
+    )
+    const dialogo = screen.getByRole('dialog')
+    const dentro = screen.getByRole('button', { name: 'Dentro' })
+    const solto = screen.getByRole('button', { name: 'Solto' })
+    expect(dialogo).toContainElement(solto)
+    expect(document.activeElement).toBe(dentro)
+
+    solto.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(dentro)
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(solto)
+  })
+
   it('clicar no fundo escurecido fecha', () => {
     const onFechar = vi.fn()
     render(
