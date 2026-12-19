@@ -68,6 +68,16 @@ let scriptLoadPromise: Promise<void> | null = null
 let tokenClient: TokenClient | null = null
 let pending: PendingRequest | null = null
 
+type PendingRedirect = {
+  reject(error: Error): void
+  // A página já ficou escondida depois de sair para o Google: voltar a ficar
+  // visível quer dizer que a pessoa voltou sem terminar o login.
+  wentHidden: boolean
+}
+
+let pendingRedirect: PendingRedirect | null = null
+let returnListenersAttached = false
+
 // Carrega o script do Google Identity Services uma única vez.
 function loadGoogleIdentityScript(): Promise<void> {
   if (window.google?.accounts?.oauth2) {
@@ -103,7 +113,12 @@ function fail(code: LoginErrorCode, original: unknown): void {
 
 function handleTokenResponse(response: TokenResponse): void {
   if (response.error || !response.access_token || !response.expires_in || !response.scope) {
-    fail(response.error === 'access_denied' ? 'access_denied' : 'unknown', response)
+    // Só o código e a descrição do erro: o token nunca vai para o log.
+    const details = {
+      error: response.error ?? 'resposta_incompleta',
+      error_description: response.error_description,
+    }
+    fail(response.error === 'access_denied' ? 'access_denied' : 'unknown', details)
     return
   }
 
@@ -119,13 +134,19 @@ function handleTokenResponse(response: TokenResponse): void {
 function handleTokenError(error: TokenClientError): void {
   if (error.type === 'popup_failed_to_open') {
     // O navegador bloqueou o popup: segue pelo redirecionamento. A promessa
-    // pendente fica sem resposta de propósito (a página vai sair daqui).
+    // pendente passa a esperar a volta do Google (ou a pessoa voltar sem
+    // terminar).
     console.warn('Popup do Google não abriu; indo pelo redirecionamento', error)
     try {
       startRedirectLogin(pending?.hint)
-      pending = null
     } catch (err) {
       fail('unknown', err)
+      return
+    }
+    const request = pending
+    pending = null
+    if (request) {
+      waitForRedirectReturn(request.reject)
     }
     return
   }
@@ -219,9 +240,56 @@ function isStandaloneDisplay(): boolean {
     : false
 }
 
+// A pessoa voltou para o app sem terminar o login no Google (ex.: tocou em
+// voltar e o navegador restaurou a página do cache): libera o botão.
+function cancelPendingRedirect(): void {
+  const request = pendingRedirect
+  pendingRedirect = null
+  if (request) {
+    console.warn('Voltou do Google sem terminar o login')
+    request.reject(new LoginError('popup_closed'))
+  }
+}
+
+function attachReturnListeners(): void {
+  if (returnListenersAttached) {
+    return
+  }
+  returnListenersAttached = true
+
+  window.addEventListener('pageshow', (event) => {
+    if ((event as PageTransitionEvent).persisted) {
+      cancelPendingRedirect()
+    }
+  })
+
+  // Reserva para quando o `pageshow` não vem: a página escondeu (saiu para o
+  // Google) e depois voltou a ficar visível sem ter sido recarregada.
+  document.addEventListener('visibilitychange', () => {
+    if (!pendingRedirect) {
+      return
+    }
+
+    if (document.visibilityState === 'hidden') {
+      pendingRedirect.wentHidden = true
+    } else if (pendingRedirect.wentHidden) {
+      cancelPendingRedirect()
+    }
+  })
+}
+
+// Guarda a promessa que espera a volta do Google. Se a página for embora de
+// verdade, ela some junto; se a pessoa voltar sem terminar, é rejeitada.
+function waitForRedirectReturn(reject: (error: Error) => void): void {
+  pendingRedirect?.reject(new LoginError('popup_closed'))
+  pendingRedirect = { reject, wentHidden: false }
+  attachReturnListeners()
+}
+
 // Sai para o Google. Se nem isso der certo, falha com a mensagem genérica
-// para o botão não ficar preso em "Entrando…". Se der certo, a promessa nunca
-// termina: a página sai do app e volta com o token no hash.
+// para o botão não ficar preso em "Entrando…". Se der certo, a promessa só
+// termina se a pessoa voltar sem concluir o login (ver `cancelPendingRedirect`);
+// no caso normal a página sai do app e volta com o token no hash.
 function redirectToGoogle(hint?: string): Promise<StoredToken> {
   try {
     startRedirectLogin(hint)
@@ -230,7 +298,9 @@ function redirectToGoogle(hint?: string): Promise<StoredToken> {
     return Promise.reject(new LoginError('unknown', { cause: err }))
   }
 
-  return new Promise<StoredToken>(() => undefined)
+  return new Promise<StoredToken>((_resolve, reject) => {
+    waitForRedirectReturn(reject)
+  })
 }
 
 // Pede o token. No app instalado vai direto para o redirecionamento. Numa aba
@@ -314,9 +384,14 @@ export async function revokeAccessToken(accessToken: string): Promise<void> {
     return
   }
 
-  await fetch(REVOKE_URL, {
+  const response = await fetch(REVOKE_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ token: accessToken }).toString(),
   })
+
+  // Quem chama trata a falha como best-effort (só registra o aviso).
+  if (!response.ok) {
+    throw new Error(`Falha ao revogar o token (status ${response.status})`)
+  }
 }

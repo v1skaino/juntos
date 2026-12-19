@@ -84,7 +84,7 @@ describe('google-identity', () => {
     installGoogle()
     const { requestAccessToken } = await loadModule()
 
-    void requestAccessToken({})
+    requestAccessToken({}).catch(() => undefined)
 
     expect(requestAccessTokenSpy).toHaveBeenCalledTimes(1)
     expect(lastConfig?.scope).toBe(DRIVE_FILE_SCOPE)
@@ -152,7 +152,7 @@ describe('google-identity', () => {
     installGoogle()
     const { requestAccessToken } = await loadModule()
 
-    void requestAccessToken({ hint: 'ana@gmail.com' })
+    requestAccessToken({ hint: 'ana@gmail.com' }).catch(() => undefined)
     lastConfig?.error_callback?.({ type: 'popup_failed_to_open' })
 
     expect(assign).toHaveBeenCalledTimes(1)
@@ -166,7 +166,7 @@ describe('google-identity', () => {
   it('sem o script carregado, vai direto para o redirecionamento sem esperar', async () => {
     const { requestAccessToken } = await loadModule()
 
-    void requestAccessToken({})
+    requestAccessToken({}).catch(() => undefined)
 
     expect(assign).toHaveBeenCalledTimes(1)
     expect(window.sessionStorage.getItem(STATE_KEY)).toBeTruthy()
@@ -229,7 +229,7 @@ describe('google-identity', () => {
     setStandalone({ navigator: true })
     const { requestAccessToken } = await loadModule()
 
-    void requestAccessToken({ hint: 'ana@gmail.com' })
+    requestAccessToken({ hint: 'ana@gmail.com' }).catch(() => undefined)
 
     expect(requestAccessTokenSpy).not.toHaveBeenCalled()
     expect(assign).toHaveBeenCalledTimes(1)
@@ -242,7 +242,7 @@ describe('google-identity', () => {
     setStandalone({ displayMode: true })
     const { requestAccessToken } = await loadModule()
 
-    void requestAccessToken({})
+    requestAccessToken({}).catch(() => undefined)
 
     expect(requestAccessTokenSpy).not.toHaveBeenCalled()
     expect(assign).toHaveBeenCalledTimes(1)
@@ -253,7 +253,7 @@ describe('google-identity', () => {
     setStandalone({ navigator: false, displayMode: false })
     const { requestAccessToken } = await loadModule()
 
-    void requestAccessToken({})
+    requestAccessToken({}).catch(() => undefined)
 
     expect(requestAccessTokenSpy).toHaveBeenCalledTimes(1)
     expect(assign).not.toHaveBeenCalled()
@@ -264,7 +264,7 @@ describe('google-identity', () => {
     window.location.search = '?aba=1'
     const { requestAccessToken } = await loadModule()
 
-    void requestAccessToken({})
+    requestAccessToken({}).catch(() => undefined)
 
     expect(window.sessionStorage.getItem(RETURN_KEY)).toBe('/ajustes?aba=1')
   })
@@ -335,5 +335,97 @@ describe('google-identity', () => {
 
     expect(replaceState).toHaveBeenCalledWith(null, '', '/juntos/')
     expect(window.sessionStorage.getItem(RETURN_KEY)).toBeNull()
+  })
+
+  it('voltar do Google sem terminar (página restaurada do cache) libera o botão', async () => {
+    setStandalone({ navigator: true })
+    const { requestAccessToken } = await loadModule()
+
+    const pending = requestAccessToken({})
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
+    await expect(pending).rejects.toMatchObject({
+      code: 'popup_closed',
+      message: 'O login foi fechado antes de terminar. Toque em Entrar para tentar de novo.',
+    })
+  })
+
+  it('pageshow sem vir do cache não mexe no redirecionamento pendente', async () => {
+    setStandalone({ navigator: true })
+    const { requestAccessToken } = await loadModule()
+
+    const settled = vi.fn()
+    requestAccessToken({}).then(settled, settled)
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
+    await Promise.resolve()
+
+    expect(settled).not.toHaveBeenCalled()
+  })
+
+  it('a página voltar a ficar visível depois de sair para o Google também libera o botão', async () => {
+    setStandalone({ navigator: true })
+    let visibility: DocumentVisibilityState = 'visible'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    const { requestAccessToken } = await loadModule()
+
+    const settled = vi.fn()
+    const pending = requestAccessToken({})
+    pending.then(settled, settled)
+
+    // Visível sem ter saído antes: ainda é a mesma ida para o Google.
+    document.dispatchEvent(new Event('visibilitychange'))
+    await Promise.resolve()
+    expect(settled).not.toHaveBeenCalled()
+
+    visibility = 'hidden'
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility = 'visible'
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    await expect(pending).rejects.toMatchObject({ code: 'popup_closed' })
+  })
+
+  it('popup bloqueado que vai para o redirecionamento também é liberado ao voltar', async () => {
+    installGoogle()
+    const { requestAccessToken } = await loadModule()
+
+    const pending = requestAccessToken({})
+    lastConfig?.error_callback?.({ type: 'popup_failed_to_open' })
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
+    await expect(pending).rejects.toMatchObject({ code: 'popup_closed' })
+  })
+
+  it('nunca registra o token no console', async () => {
+    installGoogle()
+    const { requestAccessToken } = await loadModule()
+
+    const pending = requestAccessToken({})
+    // Resposta incompleta (sem scope) mas com token: não pode ir para o log.
+    lastConfig?.callback({ access_token: 'segredo-do-token', expires_in: 10 })
+    await expect(pending).rejects.toMatchObject({ code: 'unknown' })
+
+    const pending2 = requestAccessToken({})
+    lastConfig?.callback({ error: 'access_denied', error_description: 'denied' })
+    await expect(pending2).rejects.toMatchObject({ code: 'access_denied' })
+
+    const logged = JSON.stringify(vi.mocked(console.warn).mock.calls)
+    expect(logged).not.toContain('segredo-do-token')
+    expect(logged).toContain('access_denied')
+  })
+
+  it('revogar sem o script usa o endpoint do Google e falha se a resposta não for ok', async () => {
+    const fetchSpy = vi
+      .spyOn(window, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 400 }))
+    const { revokeAccessToken } = await loadModule()
+
+    await expect(revokeAccessToken('tok')).resolves.toBeUndefined()
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://oauth2.googleapis.com/revoke',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    await expect(revokeAccessToken('tok')).rejects.toThrow()
   })
 })

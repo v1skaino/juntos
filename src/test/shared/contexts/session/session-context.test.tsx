@@ -5,6 +5,7 @@ import { MissingScopeError, SessionStatus } from '@/shared/contexts/session/type
 import { LoginError } from '@/shared/service/auth/login-error'
 import { useSession } from '@/shared/hooks/use-session'
 import { authService } from '@/shared/service/auth/service'
+import { readRedirectFromLocation } from '@/shared/service/auth/google-identity'
 import { configureGoogleApi } from '@/shared/service/instance'
 import { tokenStore } from '@/shared/service/auth/token-store'
 
@@ -185,5 +186,64 @@ describe('SessionProvider', () => {
     })
 
     expect(authService.requestToken).toHaveBeenLastCalledWith({ hint: 'a@a.com' })
+  })
+
+  it('entrar limpa o erro do redirecionamento assim que começa', () => {
+    vi.mocked(authService.takeRedirectResult).mockReturnValue({
+      kind: 'error',
+      code: 'access_denied',
+      detail: 'access_denied',
+    })
+    vi.mocked(authService.requestToken).mockReturnValue(new Promise(() => undefined))
+
+    const { result } = renderSession()
+    expect(result.current.redirectError).not.toBeNull()
+
+    act(() => {
+      void result.current.signIn()
+    })
+
+    expect(result.current.redirectError).toBeNull()
+  })
+
+  it('login bem-sucedido deixa o erro do redirecionamento limpo', async () => {
+    vi.mocked(authService.takeRedirectResult).mockReturnValue({
+      kind: 'error',
+      code: 'access_denied',
+      detail: 'access_denied',
+    })
+    const token = { accessToken: 'tok', expiresAt: NOW + 100_000, scope: 'drive.file' }
+    vi.mocked(authService.requestToken).mockResolvedValue(token)
+    vi.mocked(authService.hasRequiredScopes).mockReturnValue(true)
+    vi.mocked(authService.getUserInfo).mockResolvedValue({ email: 'a@a.com', name: 'A' })
+
+    const { result } = renderSession()
+
+    await act(async () => {
+      await result.current.signIn()
+    })
+
+    expect(result.current.status).toBe(SessionStatus.SignedIn)
+    expect(result.current.redirectError).toBeNull()
+  })
+
+  it('volta do Google com state errado mostra o erro, limpa o hash e não salva token', () => {
+    window.sessionStorage.setItem('junto:oauth-state', 'certo')
+    window.history.replaceState(
+      null,
+      '',
+      '/#state=errado&access_token=tok&expires_in=3599&scope=drive.file',
+    )
+    vi.mocked(authService.takeRedirectResult).mockImplementation(() => readRedirectFromLocation())
+
+    const { result } = renderSession()
+
+    expect(result.current.status).toBe(SessionStatus.SignedOut)
+    expect(result.current.redirectError?.message).toBe(
+      'Não deu para entrar com o Google. Tente de novo.',
+    )
+    expect(window.location.hash).toBe('')
+    expect(tokenStore.save).not.toHaveBeenCalled()
+    expect(result.current.getAccessToken()).toBeNull()
   })
 })

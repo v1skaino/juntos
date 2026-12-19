@@ -169,6 +169,7 @@ function SessionProvider({ children }: SessionProviderProps) {
       try {
         const info = await authService.getUserInfo()
         setUser(info)
+        setRedirectError(null)
         setStatus(SessionStatus.SignedIn)
       } catch (err) {
         // Desfaz o que foi salvo acima: sem isso o timer agendado continua
@@ -187,6 +188,8 @@ function SessionProvider({ children }: SessionProviderProps) {
   // Google só abre se for pedido dentro do próprio toque no botão.
   const authenticate = useCallback(
     async (hint?: string) => {
+      // Um erro antigo do redirecionamento não vale mais para esta tentativa.
+      setRedirectError(null)
       const token = await authService.requestToken({ hint })
       await completeSignIn(token)
     },
