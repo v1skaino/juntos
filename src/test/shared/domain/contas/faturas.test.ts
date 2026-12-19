@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  diferencaDoAjuste,
   faturaDoMes,
+  jurosDoPagamento,
   limiteDoCartao,
   validarAjuste,
   validarPagamentoFatura,
@@ -10,6 +12,7 @@ import {
   umAjusteFatura,
   umaCategoria,
   umaConta,
+  umaPessoa,
   umCartao,
   umPagamentoDeFatura,
 } from '@/test/shared/domain/contas/dados-de-teste'
@@ -328,5 +331,103 @@ describe('validarAjuste', () => {
   it('aceita valor igual ou maior que a soma lançada', () => {
     expect(validarAjuste(500000, 500000)).toEqual({ ok: true })
     expect(validarAjuste(500000, 900000)).toEqual({ ok: true })
+  })
+})
+
+describe('faturaDoMes — por dono e por empréstimo', () => {
+  function dadosComEmprestimos() {
+    return dadosVazios({
+      cartoes: [umCartao({ dono: 'yasmin@x.com' })],
+      pessoas: [umaPessoa({ id: 'mae-1', nome: 'Mãe' })],
+      contas: [
+        umaConta({
+          id: 'para-lucas',
+          cartaoId: 'cartao-1',
+          valorTotal: 30000,
+          data: '2026-12-01',
+          dono: 'yasmin@x.com',
+          emprestadoPara: 'lucas@x.com',
+        }),
+        umaConta({
+          id: 'para-mae',
+          cartaoId: 'cartao-1',
+          valorTotal: 20000,
+          data: '2026-12-01',
+          dono: 'yasmin@x.com',
+          emprestadoPara: 'mae-1',
+        }),
+        umaConta({
+          id: 'do-casal',
+          cartaoId: 'cartao-1',
+          valorTotal: 10000,
+          data: '2026-12-01',
+          dono: 'junto',
+        }),
+      ],
+    })
+  }
+
+  it('porDono põe a compra emprestada ao Lucas no Lucas', () => {
+    const fatura = faturaDoMes(dadosComEmprestimos(), 'cartao-1', '2026-12', '2026-12-01')
+    expect(fatura.porDono).toEqual({ 'lucas@x.com': 30000, junto: 10000 })
+  })
+
+  it('emprestado para fora continua fora de porDono e vai para porEmprestimo', () => {
+    const fatura = faturaDoMes(dadosComEmprestimos(), 'cartao-1', '2026-12', '2026-12-01')
+    expect(fatura.porEmprestimo).toEqual({ 'mae-1': 20000 })
+  })
+
+  it('porDono + porEmprestimo somam o total da fatura', () => {
+    const fatura = faturaDoMes(dadosComEmprestimos(), 'cartao-1', '2026-12', '2026-12-01')
+    const soma = [...Object.values(fatura.porDono), ...Object.values(fatura.porEmprestimo)].reduce(
+      (a, b) => a + b,
+      0,
+    )
+    expect(soma).toBe(fatura.total)
+  })
+})
+
+describe('limiteDoCartao — ajuste da fatura', () => {
+  it('ajuste Outros de fatura aberta ocupa limite', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({ id: 'compra-1', cartaoId: 'cartao-1', valorTotal: 100000, data: '2026-12-01' }),
+      ],
+      ajustesFatura: [umAjusteFatura({ valorBanco: 125000, tipo: 'outros' })],
+    })
+    const limite = limiteDoCartao(dados, 'cartao-1', '2026-12-01')
+    expect(limite.usado).toBe(125000)
+    expect(limite.disponivel).toBe(500000 - 125000)
+  })
+
+  it('ajuste de fatura paga não ocupa limite', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      ajustesFatura: [umAjusteFatura({ valorBanco: 25000, tipo: 'juros' })],
+      pagamentos: [umPagamentoDeFatura({ valor: 25000 })],
+    })
+    expect(limiteDoCartao(dados, 'cartao-1', '2026-12-01').usado).toBe(0)
+  })
+
+  it('o ajuste não entra em emprestadoPorPessoa', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      ajustesFatura: [umAjusteFatura({ valorBanco: 25000 })],
+    })
+    expect(limiteDoCartao(dados, 'cartao-1', '2026-12-01').emprestadoPorPessoa).toEqual({})
+  })
+})
+
+describe('diferencaDoAjuste e jurosDoPagamento', () => {
+  it('diferença é o valor do banco menos o lançado, nunca negativa', () => {
+    expect(diferencaDoAjuste(223000, 248000)).toBe(25000)
+    expect(diferencaDoAjuste(223000, 200000)).toBe(0)
+  })
+
+  it('juros é o que passou do total, nunca negativo', () => {
+    expect(jurosDoPagamento(248000, 251240)).toBe(3240)
+    expect(jurosDoPagamento(248000, 248000)).toBe(0)
+    expect(jurosDoPagamento(248000, 240000)).toBe(0)
   })
 })
