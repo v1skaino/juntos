@@ -1,7 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AparenciaPage } from '@/app/protected/ajustes/aparencia/page'
+import { CategoriasPage } from '@/app/protected/ajustes/categorias/page'
+import { EmpresaPage } from '@/app/protected/ajustes/empresa/page'
+import { InicioPage } from '@/app/protected/ajustes/inicio/page'
 import { AjustesPage } from '@/app/protected/ajustes/page'
 import { PessoasPage } from '@/app/protected/ajustes/pessoas/page'
+import { FaturaPage } from '@/app/protected/cartoes/fatura/page'
 import { CartoesPage } from '@/app/protected/cartoes/page'
 import { DetalheContaPage } from '@/app/protected/contas/detalhe/page'
 import { ContasPage } from '@/app/protected/contas/page'
@@ -71,12 +75,16 @@ function ProtectedRoutesSwitch() {
               <Route path="/contas" element={<ContasPage />} />
               <Route path="/contas/:contaId" element={<DetalheContaPage />} />
               <Route path="/cartoes" element={<CartoesPage />} />
+              <Route path="/cartoes/:cartaoId/:mes" element={<FaturaPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
               <Route path="/dividas/:chave" element={<DividaPage />} />
               <Route path="/dividas/:chave/abater" element={<AbaterPage />} />
               <Route path="/lancar/divida" element={<NovaDividaPage />} />
               <Route path="/ajustes/pessoas" element={<PessoasPage />} />
+              <Route path="/ajustes/empresa" element={<EmpresaPage />} />
+              <Route path="/ajustes/categorias" element={<CategoriasPage />} />
+              <Route path="/ajustes/inicio" element={<InicioPage />} />
               <Route path="*" element={<Navigate to="/resumo" replace />} />
             </Route>
           </>

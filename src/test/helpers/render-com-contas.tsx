@@ -2,6 +2,7 @@ import { render, type RenderResult } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
+import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
 import {
   ContasContext,
   type AcoesContas,
@@ -48,9 +49,11 @@ function acoesPadrao(): AcoesContas {
 }
 
 // Monta `ContasContext` (com `status: 'ready'`) + a sessão (logada com
-// `email`) + o router (na `rota` pedida), para os testes de tela não
-// precisarem repetir esse arranjo. `dados` e `acoes` sobrescrevem só o que o
-// teste indicar; o resto vem dos padrões vazios.
+// `email`) + o router (na `rota` pedida) + o `AvisoDesfazerProvider` (igual
+// a `ContasRoutes` de verdade), para os testes de tela não precisarem
+// repetir esse arranjo nem montar seu próprio wrapper para chamar
+// `useAvisoDesfazer()`. `dados` e `acoes` sobrescrevem só o que o teste
+// indicar; o resto vem dos padrões vazios.
 export function renderComContas(
   ui: ReactElement,
   opcoes: OpcoesRenderComContas = {},
@@ -79,7 +82,9 @@ export function renderComContas(
   return render(
     <MemoryRouter initialEntries={[rota]}>
       <SessionContext.Provider value={valorSessao}>
-        <ContasContext.Provider value={valorContas}>{ui}</ContasContext.Provider>
+        <ContasContext.Provider value={valorContas}>
+          <AvisoDesfazerProvider>{ui}</AvisoDesfazerProvider>
+        </ContasContext.Provider>
       </SessionContext.Provider>
     </MemoryRouter>,
   )

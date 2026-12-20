@@ -1,7 +1,7 @@
 // Faturas de cartão, ajuste de valor e limite. Ver "Cartões" em
 // docs/superpowers/specs/2026-12-11-contas-design.md.
 
-import { compararDatas, mesDe } from '@/shared/domain/contas/datas'
+import { compararDatas, mesDe, somarMeses } from '@/shared/domain/contas/datas'
 import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import { datasDaFatura } from '@/shared/domain/contas/fatura-calendario'
 import {
@@ -136,20 +136,33 @@ function itensReais(dados: DadosContas, cartaoId: string, mes: Mes): ItemFatura[
     })
 }
 
-function agruparPorDono(itens: ItemFatura[]): Record<string, Centavos> {
+// Empréstimo entre o casal: "Emprestado para" um e-mail do casal (qualquer
+// id que não seja de uma `Pessoa` de fora), como em `resumo.ts`.
+function emprestadaNoCasal(dados: DadosContas, conta: Conta): boolean {
+  return !!conta.emprestadoPara && !dados.pessoas.some((p) => p.id === conta.emprestadoPara)
+}
+
+// Parte de cada dono na fatura, com a mesma regra do resumo: emprestado
+// entre o casal conta para quem pegou emprestado; emprestado para alguém de
+// fora fica de fora (vai para `porEmprestimo`). Assim `porDono` +
+// `porEmprestimo` somam o total da fatura.
+function agruparPorDono(dados: DadosContas, itens: ItemFatura[]): Record<string, Centavos> {
   const porDono: Record<string, Centavos> = {}
   for (const item of itens) {
-    if (item.conta.emprestadoPara) continue
-    porDono[item.conta.dono] = (porDono[item.conta.dono] ?? 0) + item.valor
+    const { conta } = item
+    if (conta.emprestadoPara && !emprestadaNoCasal(dados, conta)) continue
+    const dono = conta.emprestadoPara ?? conta.dono
+    porDono[dono] = (porDono[dono] ?? 0) + item.valor
   }
   return porDono
 }
 
-function agruparPorEmprestimo(itens: ItemFatura[]): Record<string, Centavos> {
+// Compras emprestadas para pessoas de fora, por pessoa.
+function agruparPorEmprestimo(dados: DadosContas, itens: ItemFatura[]): Record<string, Centavos> {
   const porEmprestimo: Record<string, Centavos> = {}
   for (const item of itens) {
     const pessoa = item.conta.emprestadoPara
-    if (!pessoa) continue
+    if (!pessoa || emprestadaNoCasal(dados, item.conta)) continue
     porEmprestimo[pessoa] = (porEmprestimo[pessoa] ?? 0) + item.valor
   }
   return porEmprestimo
@@ -171,7 +184,7 @@ export function faturaDoMes(
 
   const ajusteFatura = ajusteDoMes(dados, cartaoId, mes)
   const ajuste = ajusteFatura
-    ? { tipo: ajusteFatura.tipo, valor: Math.max(0, ajusteFatura.valorBanco - somaLancada) }
+    ? { tipo: ajusteFatura.tipo, valor: diferencaDoAjuste(somaLancada, ajusteFatura.valorBanco) }
     : undefined
 
   const itemAjuste =
@@ -184,17 +197,19 @@ export function faturaDoMes(
 
   const pagamento = pagamentoDaFatura(dados, cartaoId, mes)
 
+  // Fatura sem nada a pagar (vazia ou só com estorno) nunca fica vencida:
+  // passado o vencimento, continua fechada.
   const status: FaturaDoMes['status'] = pagamento
     ? 'paga'
     : compararDatas(hoje, fechamento) < 0
       ? 'aberta'
-      : compararDatas(hoje, vencimento) <= 0
+      : compararDatas(hoje, vencimento) <= 0 || total <= 0
         ? 'fechada'
         : 'vencida'
 
-  const jurosDoPagamento = pagamento && pagamento.valor > total ? pagamento.valor - total : 0
+  const jurosPagos = pagamento ? jurosDoPagamento(total, pagamento.valor) : 0
   const jurosDoAjuste = ajuste?.tipo === 'juros' ? ajuste.valor : 0
-  const juros = jurosDoPagamento + jurosDoAjuste
+  const juros = jurosPagos + jurosDoAjuste
 
   return {
     mes,
@@ -207,13 +222,31 @@ export function faturaDoMes(
     status,
     ...(pagamento && { pagamento }),
     juros,
-    porDono: agruparPorDono(itens),
-    porEmprestimo: agruparPorEmprestimo(itens),
+    porDono: agruparPorDono(dados, itens),
+    porEmprestimo: agruparPorEmprestimo(dados, itens),
   }
 }
 
+// A fatura que importa agora num cartão: a vencida (sem pagar, com algo a
+// pagar e que não venceu antes do início das contas) mais antiga; sem
+// nenhuma, a primeira que ainda não venceu (aberta ou fechada).
+export function faturaAtual(dados: DadosContas, cartaoId: string, hoje: Data): FaturaDoMes {
+  const mesDeHoje = mesDe(hoje)
+  for (let mes = mesDe(dados.config.dataInicio); mes <= mesDeHoje; mes = somarMeses(mes, 1)) {
+    const fatura = faturaDoMes(dados, cartaoId, mes, hoje)
+    if (compararDatas(fatura.vencimento, dados.config.dataInicio) < 0) continue
+    if (fatura.status === 'vencida') return fatura
+  }
+  const doMes = faturaDoMes(dados, cartaoId, mesDeHoje, hoje)
+  return compararDatas(doMes.vencimento, hoje) >= 0
+    ? doMes
+    : faturaDoMes(dados, cartaoId, somarMeses(mesDeHoje, 1), hoje)
+}
+
 // Limite do cartão: ocupado pela soma de todas as parcelas ainda não pagas
-// (de faturas sem pagamento), exceto as anteriores ao início do uso do app.
+// (de faturas sem pagamento), exceto as anteriores ao início do uso do app,
+// mais a diferença do ajuste ("Outros"/"Juros e encargos") de cada fatura
+// ainda não paga (e que não venceu antes do início das contas).
 export function limiteDoCartao(dados: DadosContas, cartaoId: string, hoje: Data): LimiteDoCartao {
   const cartao = cartaoAtivo(dados, cartaoId)
   const mesLimite = mesDe(hoje)
@@ -229,7 +262,18 @@ export function limiteDoCartao(dados: DadosContas, cartaoId: string, hoje: Data)
     }
   }
 
-  const usado = naoPagas.reduce((soma, { parcela }) => soma + parcela.valor, 0)
+  const mesesAjustados = new Set(
+    dados.ajustesFatura.filter((a) => ativo(a) && a.cartaoId === cartaoId).map((a) => a.mes),
+  )
+  let ajustesNaoPagos = 0
+  for (const mes of mesesAjustados) {
+    const fatura = faturaDoMes(dados, cartaoId, mes, hoje)
+    if (fatura.status === 'paga') continue
+    if (compararDatas(fatura.vencimento, dados.config.dataInicio) < 0) continue
+    ajustesNaoPagos += fatura.ajuste?.valor ?? 0
+  }
+
+  const usado = naoPagas.reduce((soma, { parcela }) => soma + parcela.valor, 0) + ajustesNaoPagos
 
   const emprestadoPorPessoa: Record<string, Centavos> = {}
   for (const { parcela, conta } of naoPagas) {
@@ -239,6 +283,18 @@ export function limiteDoCartao(dados: DadosContas, cartaoId: string, hoje: Data)
   }
 
   return { limite: cartao.limite, usado, disponivel: cartao.limite - usado, emprestadoPorPessoa }
+}
+
+// Diferença que um ajuste com `valorBanco` criaria sobre o `somaLancada`
+// (o item "Outros (não lançado)"/"Juros e encargos"); nunca negativa.
+export function diferencaDoAjuste(somaLancada: Centavos, valorBanco: Centavos): Centavos {
+  return Math.max(0, valorBanco - somaLancada)
+}
+
+// Juros de pagar `valor` numa fatura de `total`: o que passou do total
+// (nunca negativo — pagar menos é recusado por `validarPagamentoFatura`).
+export function jurosDoPagamento(total: Centavos, valor: Centavos): Centavos {
+  return Math.max(0, valor - total)
 }
 
 // Valida o pagamento de uma fatura: não existe pagamento parcial, o valor
