@@ -15,14 +15,10 @@ vi.mock('@/shared/utils/hoje-local', () => ({
   hojeLocal: () => '2026-12-19',
 }))
 
-// `NovaEmpresa` (aberta ao editar/cadastrar) usa `useSpreadsheet` e o
-// `driveService` só para a lista "Dona/dono" — sem planilha ativa nos
-// testes, fica só com quem está na sessão, sem precisar mockar nada além
-// disso.
-vi.mock('@/shared/hooks/use-spreadsheet', () => ({
-  useSpreadsheet: () => ({ active: null }),
-}))
-
+// `NovaEmpresa` (aberta ao editar/cadastrar) usa `usePessoasDoCasal` para a
+// lista "Dona/dono" — ela lê o `SpreadsheetContext` direto via `useContext`;
+// sem um `SpreadsheetContext.Provider` nestes testes, nunca chama o
+// `driveService`, só usa quem está em `dados`/na sessão.
 vi.mock('@/shared/service/drive/service', () => ({
   driveService: { listPeople: vi.fn().mockResolvedValue([]) },
 }))
@@ -104,7 +100,12 @@ describe('EmpresaPage', () => {
     renderComContas(<EmpresaPage />, { dados: montarDados() })
 
     expect(screen.getByRole('button', { name: 'DAS de jan: pago' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'DAS de mar: pago-com-juros' })).toBeInTheDocument()
+    const mesComJuros = screen.getByRole('button', { name: 'DAS de mar: pago-com-juros' })
+    expect(mesComJuros).toBeInTheDocument()
+    // Cor do tema (Coral 2 no padrão), como no protótipo — não o vinho fixo
+    // de atraso/juros em dinheiro.
+    expect(mesComJuros.className).toContain('bg-onda-1')
+    expect(mesComJuros.className).not.toContain('bg-vencida')
     expect(screen.getByRole('button', { name: 'DAS de dez: aberto' })).toBeInTheDocument()
 
     expect(screen.getByText('Pago no ano')).toBeInTheDocument()
@@ -148,6 +149,51 @@ describe('EmpresaPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Marcar entregue' }))
 
     await waitFor(() => expect(marcarDasn).toHaveBeenCalledWith('emp-1', 2026, '2026-12-19'))
+  })
+
+  it('DASN mostra todo ano pendente (do domínio) do mais antigo ao mais recente, mais o ano atual', () => {
+    const empresa = umaEmpresa({ id: 'emp-1', nome: 'Lucas Dev', dasDesde: '2023-01' })
+    const dados = dadosVazios({
+      empresas: [empresa],
+      config: { saldoInicial: 0, dataInicio: '2023-01-01' },
+    })
+    renderComContas(<EmpresaPage />, { dados })
+
+    const anos = screen.getAllByText(/^(2023|2024|2025|2026)$/).map((el) => el.textContent)
+    expect(anos).toEqual(['2023', '2024', '2025', '2026'])
+
+    expect(screen.getByText('pendente desde jan/2024')).toBeInTheDocument()
+    expect(screen.getByText('pendente desde jan/2025')).toBeInTheDocument()
+    expect(screen.getByText('pendente desde jan/2026')).toBeInTheDocument()
+    expect(screen.getByText('entregar a partir de jan/2027')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Marcar entregue' })).toHaveLength(4)
+  })
+
+  it('DASN: ano entregue dentro do intervalo pendente continua aparecendo, só que como entregue', () => {
+    const empresa = umaEmpresa({ id: 'emp-1', nome: 'Lucas Dev', dasDesde: '2023-01' })
+    const dados = dadosVazios({
+      empresas: [empresa],
+      config: { saldoInicial: 0, dataInicio: '2023-01-01' },
+      entregasDasn: [
+        {
+          id: 'd1',
+          criadoEm: '2024-06-01',
+          criadoPor: 'lucas@x.com',
+          empresaId: 'emp-1',
+          ano: 2024,
+          entregueEm: '2024-06-01',
+        },
+      ],
+    })
+    renderComContas(<EmpresaPage />, { dados })
+
+    const anos = screen.getAllByText(/^(2023|2024|2025|2026)$/).map((el) => el.textContent)
+    expect(anos).toEqual(['2023', '2024', '2025', '2026'])
+    expect(screen.getAllByText('entregue')).toHaveLength(1)
+    expect(screen.getByText('pendente desde jan/2024')).toBeInTheDocument()
+    expect(screen.getByText('pendente desde jan/2026')).toBeInTheDocument()
+    expect(screen.queryByText('pendente desde jan/2025')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Marcar entregue' })).toHaveLength(3)
   })
 
   it('DASN já entregue mostra a tag "entregue"', () => {

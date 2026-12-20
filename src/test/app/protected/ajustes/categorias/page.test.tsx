@@ -1,60 +1,12 @@
-import { fireEvent, render, screen, waitFor, type RenderResult } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { CategoriasPage } from '@/app/protected/ajustes/categorias/page'
-import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
-import {
-  ContasContext,
-  type AcoesContas,
-  type ContasContextValue,
-} from '@/shared/contexts/contas/context'
-import { SessionContext } from '@/shared/contexts/session/context'
-import { SessionStatus } from '@/shared/contexts/session/types'
-import type { DadosContas } from '@/shared/domain/contas/types'
-import { dadosVazios, umaCategoria } from '@/test/shared/domain/contas/dados-de-teste'
-
-// `CategoriasPage` chama `useAvisoDesfazer()` ao apagar: diferente de
-// `renderComContas` (sem o provider), este helper local monta também o
-// `AvisoDesfazerProvider`, igual a `ContasRoutes` monta de verdade.
-function renderCategorias(
-  opcoes: { dados?: Partial<DadosContas>; acoes?: Partial<AcoesContas> } = {},
-): RenderResult {
-  const salvarCategoria = vi.fn().mockResolvedValue(undefined)
-  const valorSessao = {
-    status: SessionStatus.SignedIn,
-    user: { email: 'lucas@x.com', name: 'Lucas' },
-    signIn: vi.fn(),
-    reconnect: vi.fn(),
-    signOut: vi.fn(),
-    getAccessToken: () => 'tok',
-    redirectError: null,
-  }
-
-  const valorContas: ContasContextValue = {
-    status: 'ready',
-    dados: dadosVazios(opcoes.dados),
-    error: null,
-    recarregar: vi.fn(),
-    desfazer: vi.fn(),
-    acoes: { salvarCategoria, ...opcoes.acoes } as unknown as AcoesContas,
-  }
-
-  return render(
-    <MemoryRouter>
-      <SessionContext.Provider value={valorSessao}>
-        <ContasContext.Provider value={valorContas}>
-          <AvisoDesfazerProvider>
-            <CategoriasPage />
-          </AvisoDesfazerProvider>
-        </ContasContext.Provider>
-      </SessionContext.Provider>
-    </MemoryRouter>,
-  )
-}
+import { renderComContas } from '@/test/helpers/render-com-contas'
+import { umaCategoria } from '@/test/shared/domain/contas/dados-de-teste'
 
 describe('CategoriasPage', () => {
   it('volta para os Ajustes e lista as categorias de gasto por padrão', () => {
-    renderCategorias({
+    renderComContas(<CategoriasPage />, {
       dados: { categorias: [umaCategoria({ id: 'c1', nome: 'Mercado', tipo: 'gasto' })] },
     })
 
@@ -64,7 +16,7 @@ describe('CategoriasPage', () => {
   })
 
   it('trocar para a aba Entrada mostra só as categorias de entrada', () => {
-    renderCategorias({
+    renderComContas(<CategoriasPage />, {
       dados: {
         categorias: [
           umaCategoria({ id: 'c1', nome: 'Mercado', tipo: 'gasto' }),
@@ -83,7 +35,7 @@ describe('CategoriasPage', () => {
 
   it('criar uma categoria nova chama salvarCategoria com o tipo da aba atual', async () => {
     const salvarCategoria = vi.fn().mockResolvedValue(undefined)
-    renderCategorias({ acoes: { salvarCategoria } })
+    renderComContas(<CategoriasPage />, { acoes: { salvarCategoria } })
 
     fireEvent.change(screen.getByLabelText('Nova categoria'), { target: { value: 'Academia' } })
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
@@ -101,7 +53,10 @@ describe('CategoriasPage', () => {
   it('renomear uma categoria chama salvarCategoria com o nome novo', async () => {
     const salvarCategoria = vi.fn().mockResolvedValue(undefined)
     const categoria = umaCategoria({ id: 'c1', nome: 'Mercado', tipo: 'gasto' })
-    renderCategorias({ dados: { categorias: [categoria] }, acoes: { salvarCategoria } })
+    renderComContas(<CategoriasPage />, {
+      dados: { categorias: [categoria] },
+      acoes: { salvarCategoria },
+    })
 
     const campo = screen.getByDisplayValue('Mercado')
     fireEvent.change(campo, { target: { value: 'Supermercado' } })
@@ -115,7 +70,10 @@ describe('CategoriasPage', () => {
   it('esconder uma categoria chama salvarCategoria com escondida true', async () => {
     const salvarCategoria = vi.fn().mockResolvedValue(undefined)
     const categoria = umaCategoria({ id: 'c1', nome: 'Mercado', tipo: 'gasto', escondida: false })
-    renderCategorias({ dados: { categorias: [categoria] }, acoes: { salvarCategoria } })
+    renderComContas(<CategoriasPage />, {
+      dados: { categorias: [categoria] },
+      acoes: { salvarCategoria },
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Esconder' }))
 
@@ -129,7 +87,10 @@ describe('CategoriasPage', () => {
       .fn()
       .mockRejectedValue(new Error('Essa categoria está em uso. Esconda em vez de apagar.'))
     const categoria = umaCategoria({ id: 'c1', nome: 'Mercado', tipo: 'gasto' })
-    renderCategorias({ dados: { categorias: [categoria] }, acoes: { salvarCategoria } })
+    renderComContas(<CategoriasPage />, {
+      dados: { categorias: [categoria] },
+      acoes: { salvarCategoria },
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
     const botoesApagar = screen.getAllByRole('button', { name: 'Apagar' })
@@ -143,7 +104,10 @@ describe('CategoriasPage', () => {
   it('apagar uma categoria sem uso confirma e avisa com Desfazer', async () => {
     const salvarCategoria = vi.fn().mockResolvedValue(undefined)
     const categoria = umaCategoria({ id: 'c1', nome: 'Mercado', tipo: 'gasto' })
-    renderCategorias({ dados: { categorias: [categoria] }, acoes: { salvarCategoria } })
+    renderComContas(<CategoriasPage />, {
+      dados: { categorias: [categoria] },
+      acoes: { salvarCategoria },
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
     const botoesApagar = screen.getAllByRole('button', { name: 'Apagar' })

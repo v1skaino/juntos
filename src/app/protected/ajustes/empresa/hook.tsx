@@ -3,7 +3,13 @@ import { useAcao, type ResultadoAcao } from '@/shared/hooks/use-acao'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useContas } from '@/shared/hooks/use-contas'
 import { mesDe } from '@/shared/domain/contas/datas'
-import { dasDoAno, impostosDoAno, notasDoAno, type StatusDas } from '@/shared/domain/contas/empresa'
+import {
+  dasDoAno,
+  dasnPendentes,
+  impostosDoAno,
+  notasDoAno,
+  type StatusDas,
+} from '@/shared/domain/contas/empresa'
 import { ocorrenciasDoMes, PREFIXO_DAS } from '@/shared/domain/contas/ocorrencias'
 import type { Centavos, Empresa, Mes } from '@/shared/domain/contas/types'
 import { hojeLocal } from '@/shared/utils/hoje-local'
@@ -53,17 +59,24 @@ export function useEmpresaPage(): UseEmpresaPage {
   const dasMeses = empresa ? dasDoAno(dados, empresa.id, ano, hoje) : []
   const impostos = empresa ? impostosDoAno(dados, empresa.id, ano, hoje) : { pago: 0, juros: 0 }
 
-  const anoInicio = empresa
-    ? Math.max(Number(empresa.dasDesde.slice(0, 4)), Number(dados.config.dataInicio.slice(0, 4)))
-    : anoDeHoje
+  // Anos pendentes vêm do próprio domínio (do mais antigo ao mais recente);
+  // o ano atual entra à parte (ainda não está "pendente" — só passa a
+  // avisar a partir de janeiro do ano seguinte — mas já dá para marcar).
+  // Um ano entregue dentro do intervalo some de `dasnPendentes` (por
+  // definição), mas continua aparecendo aqui, só que como "entregue".
+  const anosPendentes = empresa
+    ? dasnPendentes(dados, hoje)
+        .filter((p) => p.empresaId === empresa.id)
+        .map((p) => p.ano)
+    : []
+  const anosEntregues = empresa
+    ? dados.entregasDasn.filter((d) => !d.apagadoEm && d.empresaId === empresa.id).map((d) => d.ano)
+    : []
   const dasnAnos = empresa
-    ? [anoDeHoje - 1, anoDeHoje]
-        .filter((a) => a >= anoInicio)
+    ? Array.from(new Set([...anosPendentes, ...anosEntregues, anoDeHoje]))
+        .sort((a, b) => a - b)
         .map((a) => {
-          const entregue = dados.entregasDasn.some(
-            (d) => !d.apagadoEm && d.empresaId === empresa.id && d.ano === a,
-          )
-          const situacao: SituacaoDasn = entregue
+          const situacao: SituacaoDasn = anosEntregues.includes(a)
             ? 'entregue'
             : a === anoDeHoje
               ? 'a-entregar'

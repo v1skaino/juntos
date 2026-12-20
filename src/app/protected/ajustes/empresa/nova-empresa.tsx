@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { CampoValor } from '@/shared/components/contas/campo-valor'
 import { ErroDaAcao } from '@/shared/components/contas/erro-da-acao'
 import { Pilulas } from '@/shared/components/contas/pilulas'
@@ -6,9 +6,7 @@ import type { Centavos, Empresa } from '@/shared/domain/contas/types'
 import { mesDe } from '@/shared/domain/contas/datas'
 import { useAcao } from '@/shared/hooks/use-acao'
 import { useContas } from '@/shared/hooks/use-contas'
-import { useSession } from '@/shared/hooks/use-session'
-import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
-import { driveService } from '@/shared/service/drive/service'
+import { usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
 import { hojeLocal } from '@/shared/utils/hoje-local'
 
 export type NovaEmpresaProps = {
@@ -16,44 +14,6 @@ export type NovaEmpresaProps = {
   empresaExistente?: Empresa
   onSalvar(): void
   onVoltar(): void
-}
-
-function primeiroNome(nome: string): string {
-  return nome.trim().split(/\s+/)[0] ?? ''
-}
-
-type Dono = { email: string; nome: string }
-
-// Dono/dona da empresa: só pode ser uma das pessoas do casal (as mesmas que
-// têm acesso à planilha). Antes do convite aceito, só "você" mesmo.
-function usePessoasDoCasal(): Dono[] {
-  const { user } = useSession()
-  const { active } = useSpreadsheet()
-  const [pessoas, setPessoas] = useState<Dono[]>(
-    user ? [{ email: user.email, nome: primeiroNome(user.name) }] : [],
-  )
-
-  useEffect(() => {
-    if (!active) return
-    let cancelado = false
-
-    driveService
-      .listPeople(active.id)
-      .then((encontradas) => {
-        if (cancelado) return
-        setPessoas(encontradas.map((p) => ({ email: p.email, nome: primeiroNome(p.name) })))
-      })
-      .catch(() => {
-        // Sem acesso à lista (ex.: 403): segue só com quem já estava em
-        // `pessoas` (o próprio usuário), sem quebrar o formulário.
-      })
-
-    return () => {
-      cancelado = true
-    }
-  }, [active])
-
-  return pessoas
 }
 
 function ordem(n: number): CSSProperties {
@@ -64,8 +24,10 @@ function ordem(n: number): CSSProperties {
 // (valor e dia) e limite anual opcional — ver "Nova empresa" em
 // `docs/prototipos/empresa.html`.
 export function NovaEmpresa({ empresaExistente, onSalvar, onVoltar }: NovaEmpresaProps) {
-  const { acoes } = useContas()
-  const pessoas = usePessoasDoCasal()
+  const { dados, acoes } = useContas()
+  // Dono/dona da empresa: só pode ser uma das pessoas do casal (mesma lista
+  // usada pelo Resumo para "quem gastou").
+  const pessoas = usePessoasDoCasal(dados)
 
   const [nome, setNome] = useState(empresaExistente?.nome ?? '')
   const [dono, setDono] = useState(empresaExistente?.dono ?? pessoas[0]?.email ?? '')

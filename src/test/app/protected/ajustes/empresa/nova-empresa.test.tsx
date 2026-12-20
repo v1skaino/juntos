@@ -10,10 +10,10 @@ import { SessionContext } from '@/shared/contexts/session/context'
 import { SessionStatus } from '@/shared/contexts/session/types'
 import { dadosVazios, umaEmpresa } from '@/test/shared/domain/contas/dados-de-teste'
 
-vi.mock('@/shared/hooks/use-spreadsheet', () => ({
-  useSpreadsheet: () => ({ active: null }),
-}))
-
+// `usePessoasDoCasal` (de `@/shared/hooks/use-pessoas-do-casal`) lê o
+// `SpreadsheetContext` direto via `useContext` — sem um `SpreadsheetContext.Provider`
+// nestes testes, `fileId` fica `null` e ela nunca chama o `driveService`, só
+// usa quem está na sessão (e quem aparece nos dados, se houver).
 vi.mock('@/shared/service/drive/service', () => ({
   driveService: { listPeople: vi.fn().mockResolvedValue([]) },
 }))

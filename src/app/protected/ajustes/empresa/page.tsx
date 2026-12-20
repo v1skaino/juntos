@@ -44,7 +44,9 @@ function estiloDoMes(status: StatusDas): string {
     case 'pago':
       return 'bg-paga text-white'
     case 'pago-com-juros':
-      return 'bg-vencida text-white'
+      // Cor do tema (Coral 2 no padrão), como no protótipo — não é o vinho
+      // fixo de atraso/juros em dinheiro (ver "Juros de imposto" abaixo).
+      return 'bg-onda-1 text-white'
     case 'vencido':
       return 'ring-vencida text-vencida bg-white ring-1 ring-inset'
     case 'aberto':
@@ -199,7 +201,7 @@ export function EmpresaPage() {
                 pago
               </span>
               <span>
-                <b className="bg-vencida mr-1 inline-block size-2.5 rounded-sm" />
+                <b className="bg-onda-1 mr-1 inline-block size-2.5 rounded-sm" />
                 pago com juros
               </span>
               <span>
