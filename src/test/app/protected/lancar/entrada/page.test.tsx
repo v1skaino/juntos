@@ -2,7 +2,6 @@ import { fireEvent, screen } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LancarEntradaPage } from '@/app/protected/lancar/entrada/page'
-import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
 import type { AcoesContas } from '@/shared/contexts/contas/context'
 import type { DadosContas } from '@/shared/domain/contas/types'
 import { renderComContas } from '@/test/helpers/render-com-contas'
@@ -28,12 +27,10 @@ function renderEntrada(
   acoes: Partial<AcoesContas> = {},
 ) {
   return renderComContas(
-    <AvisoDesfazerProvider>
-      <Routes>
-        <Route path="/lancar/entrada" element={<LancarEntradaPage />} />
-        <Route path="*" element={<Local />} />
-      </Routes>
-    </AvisoDesfazerProvider>,
+    <Routes>
+      <Route path="/lancar/entrada" element={<LancarEntradaPage />} />
+      <Route path="*" element={<Local />} />
+    </Routes>,
     { dados: { categorias, ...dados }, acoes, rota, email: 'lucas@x.com' },
   )
 }

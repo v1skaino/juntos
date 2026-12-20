@@ -125,6 +125,10 @@ export type Recebimento = Registro & {
   /** Pausas: meses `desde` ≤ m < `ate` (sem `ate` = ainda pausado). */
   pausas?: { desde: Mes; ate?: Mes }[]
   encerradoDesde?: Mes
+  /** Valor só de um mês ("Só este mês"); vale o último de cada mês. */
+  valoresPorMes?: { mes: Mes; valor: Centavos }[]
+  /** Regra de onde esta saiu ("Este e os próximos"): liga a cadeia. */
+  origemId?: string
 }
 
 export type MovimentoDivida = Registro & {

@@ -41,28 +41,33 @@ export function FolhaRecebi({
   onFechar,
 }: FolhaRecebiProps) {
   const contas = item.tipo === 'devolucao' ? item.contas : []
-  const [credor, setCredor] = useState<string | null>(contas.length === 1 ? contas[0].credor : null)
-  const [valor, setValor] = useState<Centavos | null>(item.valor)
+  // Quem deve aos dois do casal: só confirma depois de escolher a dívida, e o
+  // valor vem o dela.
+  const escolher = contas.length > 1
+  const [credor, setCredor] = useState<string | null>(
+    contas.length === 1 ? contas[0].conta.credor : null,
+  )
+  const [valor, setValor] = useState<Centavos | null>(escolher ? null : item.valor)
   const [data, setData] = useState<Data>(hoje)
 
   function escolherConta(email: string) {
     setCredor(email)
-    const conta = contas.find((c) => c.credor === email)
-    if (conta) setValor(conta.esteMes)
+    const divida = contas.find((c) => c.conta.credor === email)
+    if (divida) setValor(divida.valor)
   }
 
   return (
     <Folha aberto titulo={titulo} onFechar={onFechar}>
       <div className="flex flex-col">
-        {contas.length > 1 && (
+        {escolher && (
           <div className="mb-2.5">
             <p className="text-texto-secundario mx-0.5 mb-1.5 text-[13px]">
               Escolha a qual dívida essa devolução se refere.
             </p>
             <Pilulas
               opcoes={contas.map((c) => ({
-                valor: c.credor,
-                rotulo: `Para ${nomeDe(c.credor)} · ${formatarReais(c.esteMes)}`,
+                valor: c.conta.credor,
+                rotulo: `Para ${nomeDe(c.conta.credor)} · ${formatarReais(c.valor)}`,
               }))}
               valor={credor}
               onChange={escolherConta}
@@ -83,7 +88,7 @@ export function FolhaRecebi({
         </label>
         <button
           type="button"
-          disabled={ocupado || valor === null || !data}
+          disabled={ocupado || valor === null || !data || (escolher && credor === null)}
           onClick={() => valor !== null && onConfirmar({ valor, data, ...(credor && { credor }) })}
           className="bg-forte mt-4 min-h-[50px] rounded-2xl font-medium text-white disabled:opacity-60"
         >

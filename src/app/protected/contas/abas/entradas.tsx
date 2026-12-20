@@ -5,18 +5,18 @@ import { ConfirmarExclusao } from '@/shared/components/contas/confirmar-exclusao
 import { ConviteVazio } from '@/shared/components/contas/convite-vazio'
 import { ErroDaAcao } from '@/shared/components/contas/erro-da-acao'
 import { LinhaDeConta, type SituacaoLinha } from '@/shared/components/contas/linha-de-conta'
+import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import type {
   EntradasDoMes,
   ItemAReceber,
   ItemRecebido,
 } from '@/shared/domain/contas/entradas-do-mes'
-import { retomarRecebimento } from '@/shared/domain/contas/ocorrencias'
 import type { DadosContas, Mes, Recebimento } from '@/shared/domain/contas/types'
 import { useAcao } from '@/shared/hooks/use-acao'
 import { useContas } from '@/shared/hooks/use-contas'
 import { primeiroNome, usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
 import { hojeLocal } from '@/shared/utils/hoje-local'
-import { diaDe } from '../textos'
+import { diaDe, diaMes } from '../textos'
 import { FolhaRecebi, type ConfirmacaoRecebi } from './recebi'
 
 type NomeDe = (dono: string) => string
@@ -24,7 +24,11 @@ type NomeDe = (dono: string) => string
 function situacaoAReceber(item: ItemAReceber, nomeDe: NomeDe): SituacaoLinha {
   const tom = item.atrasado ? 'vencida' : 'neutro'
   if (item.tipo === 'devolucao') {
-    const partes = [item.atrasado && 'atrasado', 'parte deste mês do empréstimo']
+    const partes = [
+      item.atrasado && 'atrasado',
+      'parte deste mês do empréstimo',
+      item.atrasadoAnterior > 0 && `inclui ${formatarReais(item.atrasadoAnterior)} atrasado`,
+    ]
     return { texto: partes.filter(Boolean).join(' · '), tom }
   }
   const { recebimento } = item
@@ -38,7 +42,11 @@ function situacaoAReceber(item: ItemAReceber, nomeDe: NomeDe): SituacaoLinha {
 
 function situacaoRecebida(item: ItemRecebido, nomeDe: NomeDe): SituacaoLinha {
   if (item.tipo === 'devolucao') return { texto: 'recebido · devolução', tom: 'paga' }
-  const partes = ['recebido', item.comNota && 'com nota', nomeDe(item.entrada.dono)]
+  const partes = [
+    item.noMes ? 'recebido' : `recebido em ${diaMes(item.data)}`,
+    item.comNota && 'com nota',
+    nomeDe(item.entrada.dono),
+  ]
   return { texto: partes.filter(Boolean).join(' · '), tom: 'paga' }
 }
 
@@ -87,7 +95,7 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
       avisarExclusao('Recebimento desmarcado')
     }
   })
-  const retomar = useAcao((r: Recebimento) => acoes.salvarRecebimento(retomarRecebimento(r, mes)))
+  const retomar = useAcao((r: Recebimento) => acoes.retomarRecebimento(r.id, mes))
 
   if (!dados) return null
   const nomeDeFora = (pessoaId: string) => nomeDaPessoaDeFora(dados, pessoaId)

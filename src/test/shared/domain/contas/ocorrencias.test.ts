@@ -3,10 +3,8 @@ import {
   contaDoDas,
   ocorrenciasDoMes,
   parcelasDaConta,
-  pausadoNoMes,
-  pausarRecebimento,
   recebimentosDoMes,
-  retomarRecebimento,
+  valorDoRecebimento,
 } from '@/shared/domain/contas/ocorrencias'
 import type { ExcecaoParcela } from '@/shared/domain/contas/types'
 import {
@@ -388,9 +386,11 @@ describe('recebimentosDoMes', () => {
     const dados = dadosVazios({ recebimentos: [recebimento], entradas: [entrada] })
 
     expect(recebimentosDoMes(dados, '2026-12')).toEqual([])
-    expect(recebimentosDoMes(dados, '2027-01')).toEqual([{ recebimento, vencimento: '2027-01-31' }])
+    expect(recebimentosDoMes(dados, '2027-01')).toEqual([
+      { recebimento, vencimento: '2027-01-31', valor: 150000 },
+    ])
     expect(recebimentosDoMes(dados, '2027-02')).toEqual([
-      { recebimento, vencimento: '2027-02-28', entrada },
+      { recebimento, vencimento: '2027-02-28', valor: 150000, entrada },
     ])
   })
 
@@ -498,26 +498,17 @@ describe('pausas de recebimento', () => {
   })
 })
 
-describe('pausarRecebimento / retomarRecebimento', () => {
-  it('pausar a partir de um mês tira o recebimento dali em diante', () => {
-    const pausado = pausarRecebimento(umRecebimento(), '2027-02')
-    expect(pausado.pausas).toEqual([{ desde: '2027-02' }])
-    expect(pausadoNoMes(pausado, '2027-01')).toBe(false)
-    expect(pausadoNoMes(pausado, '2027-05')).toBe(true)
-    expect(pausarRecebimento(pausado, '2027-03')).toBe(pausado)
-  })
-
-  it('retomar termina a pausa no mês; pausa que começava nele some', () => {
-    const r = umRecebimento({ pausas: [{ desde: '2027-02' }] })
-    expect(retomarRecebimento(r, '2027-04').pausas).toEqual([{ desde: '2027-02', ate: '2027-04' }])
-    expect('pausas' in retomarRecebimento(r, '2027-02')).toBe(false)
-    expect(retomarRecebimento(r, '2027-01')).toBe(r)
-  })
-
-  it('retomar converte o pausadoDesde legado', () => {
-    const retomado = retomarRecebimento(umRecebimento({ pausadoDesde: '2027-01' }), '2027-03')
-    expect('pausadoDesde' in retomado).toBe(false)
-    expect(retomado.pausas).toEqual([{ desde: '2027-01', ate: '2027-03' }])
-    expect(pausadoNoMes(retomado, '2027-03')).toBe(false)
+describe('valor do recebimento no mês', () => {
+  it('o ajuste "Só este mês" vale só no mês dele (o último ganha)', () => {
+    const r = umRecebimento({
+      valoresPorMes: [
+        { mes: '2026-12', valor: 5000 },
+        { mes: '2026-12', valor: 6000 },
+      ],
+    })
+    const dados = dadosVazios({ recebimentos: [r] })
+    expect(recebimentosDoMes(dados, '2026-12')[0].valor).toBe(6000)
+    expect(recebimentosDoMes(dados, '2027-01')[0].valor).toBe(150000)
+    expect(valorDoRecebimento(r, '2026-11')).toBe(150000)
   })
 })

@@ -6,11 +6,7 @@ import type { ParaSalvar } from '@/shared/domain/contas/comandos'
 import { mesDe } from '@/shared/domain/contas/datas'
 import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import type { EscopoEdicao } from '@/shared/domain/contas/editar-regra'
-import {
-  pausadoNoMes,
-  pausarRecebimento,
-  retomarRecebimento,
-} from '@/shared/domain/contas/ocorrencias'
+import { pausadoNoMes } from '@/shared/domain/contas/ocorrencias'
 import type { Centavos, DadosContas, Mes, Recebimento } from '@/shared/domain/contas/types'
 import { useAcao, type ResultadoAcao } from '@/shared/hooks/use-acao'
 import { useCena } from '@/shared/hooks/use-cena'
@@ -70,7 +66,7 @@ type UseLancarRecebimento = {
   naoEncontrado: boolean
   saindo: boolean
   original: Recebimento | null
-  /** Mês a partir do qual a edição vale (`?mes=`, padrão o de hoje). */
+  /** Mês aberto na tela (`?mes=`, padrão o de hoje): onde o novo começa e de onde a edição vale. */
   mes: Mes
   pausado: boolean
   opcoes: OpcoesDaEntrada
@@ -161,7 +157,7 @@ export function useLancarRecebimento(): UseLancarRecebimento {
   function montar(): ParaSalvar<Recebimento> | null {
     if (!podeSalvar || valor === null || dia === null || categoriaId === null) return null
     const recebimento: ParaSalvar<Recebimento> = {
-      ...(original ?? { desdeMes: mesDe(hoje) }),
+      ...(original ?? { desdeMes: mes }),
       descricao: descricao.trim(),
       valor,
       dia,
@@ -196,9 +192,8 @@ export function useLancarRecebimento(): UseLancarRecebimento {
   const pausado = original ? pausadoNoMes(original, mes) : false
   const pausar = useAcao(async () => {
     if (!original) return
-    await acoes.salvarRecebimento(
-      pausado ? retomarRecebimento(original, mes) : pausarRecebimento(original, mes),
-    )
+    if (pausado) await acoes.retomarRecebimento(original.id, mes)
+    else await acoes.pausarRecebimento(original.id, mes)
     irParaLista()
   })
 

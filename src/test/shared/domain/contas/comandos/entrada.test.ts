@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { receber, salvarEntrada, salvarRecebimento } from '@/shared/domain/contas/comandos'
+import {
+  pausarRecebimento,
+  receber,
+  retomarRecebimento,
+  salvarEntrada,
+  salvarRecebimento,
+} from '@/shared/domain/contas/comandos'
+import { aplicarPlano } from '@/shared/domain/contas/editar-regra'
+import { recebimentosDoMes } from '@/shared/domain/contas/ocorrencias'
+import type { Centavos, DadosContas, Recebimento } from '@/shared/domain/contas/types'
 import { dadosVazios, umaEntrada, umRecebimento } from '@/test/shared/domain/contas/dados-de-teste'
 import { agora, EMAIL, HOJE } from './base'
 
@@ -96,140 +105,262 @@ describe('receber', () => {
 })
 
 describe('salvarRecebimento com escopo', () => {
-  const desdeOut = umRecebimento({ desdeMes: '2026-10' })
-  const marcadas = [
-    umaEntrada({ id: 'e-nov', recebimentoId: 'rec-1', mesRecebimento: '2026-11' }),
-    umaEntrada({ id: 'e-dez', recebimentoId: 'rec-1', mesRecebimento: '2026-12' }),
-    umaEntrada({ id: 'e-jan', recebimentoId: 'rec-1', mesRecebimento: '2027-01' }),
-  ]
-  const dados = () => dadosVazios({ recebimentos: [desdeOut], entradas: marcadas })
+  // R$ 1.500 desde outubro/2026.
+  const base = umRecebimento({ desdeMes: '2026-10' })
+  const MESES = ['2026-11', '2026-12', '2027-01', '2027-05']
 
-  it('"todos" (ou sem escopo) muda a regra inteira', () => {
+  // Valor esperado em cada mês de MESES ([] = não aparece).
+  function valores(dados: DadosContas): Centavos[][] {
+    return MESES.map((m) => recebimentosDoMes(dados, m).map((o) => o.valor))
+  }
+  function regra(dados: DadosContas, id: string): Recebimento {
+    return dados.recebimentos.find((r) => r.id === id) as Recebimento
+  }
+
+  const inicial = () => dadosVazios({ recebimentos: [base] })
+
+  // Dezembro "Só este mês" R$ 60.
+  function comEsteMes() {
+    const d = inicial()
+    return aplicarPlano(
+      d,
+      salvarRecebimento(d, { ...base, valor: 6000 }, 'este', '2026-12', agora()).plano,
+    )
+  }
+  // Depois, dezembro "Este e os próximos" R$ 70.
+  function comProximos() {
+    const d = comEsteMes()
     const r = salvarRecebimento(
-      dados(),
-      { ...desdeOut, valor: 160000 },
-      'todos',
+      d,
+      { ...regra(d, 'rec-1'), valor: 7000 },
+      'proximos',
       '2026-12',
       agora(),
     )
+    return aplicarPlano(d, r.plano)
+  }
+
+  it('"este" é um ajuste do mês na mesma regra: nov 1.500, dez 60, jan 1.500', () => {
+    const d = inicial()
+    const r = salvarRecebimento(d, { ...base, valor: 6000 }, 'este', '2026-12', agora())
     expect(r.plano).toEqual({
       inserir: {},
-      atualizar: [{ aba: 'recebimentos', id: 'rec-1', campos: { valor: 160000 } }],
+      atualizar: [
+        {
+          aba: 'recebimentos',
+          id: 'rec-1',
+          campos: { valoresPorMes: [{ mes: '2026-12', valor: 6000 }] },
+        },
+      ],
     })
+    expect(valores(comEsteMes())).toEqual([[150000], [6000], [150000], [150000]])
   })
 
-  it('"proximos" encerra a regra antes do mês e cria outra a partir dele, levando as entradas', () => {
+  it('"este" de novo no mesmo mês troca o ajuste', () => {
+    const d = comEsteMes()
     const r = salvarRecebimento(
-      dados(),
-      { ...desdeOut, valor: 160000 },
-      'proximos',
-      '2026-12',
-      agora(),
-    )
-    expect(r.plano.inserir.recebimentos).toEqual([
-      {
-        ...desdeOut,
-        id: 'novo-1',
-        criadoEm: HOJE,
-        criadoPor: EMAIL,
-        valor: 160000,
-        desdeMes: '2026-12',
-      },
-    ])
-    expect(r.plano.atualizar).toEqual([
-      { aba: 'recebimentos', id: 'rec-1', campos: { encerradoDesde: '2026-12' } },
-      { aba: 'entradas', id: 'e-dez', campos: { recebimentoId: 'novo-1' } },
-      { aba: 'entradas', id: 'e-jan', campos: { recebimentoId: 'novo-1' } },
-    ])
-    expect(r.exclusao).toBeFalsy()
-  })
-
-  it('"proximos" a partir do primeiro mês vale como "todos"', () => {
-    const r = salvarRecebimento(
-      dados(),
-      { ...desdeOut, valor: 160000 },
-      'proximos',
-      '2026-10',
-      agora(),
-    )
-    expect(r.plano.inserir).toEqual({})
-    expect(r.plano.atualizar).toEqual([
-      { aba: 'recebimentos', id: 'rec-1', campos: { valor: 160000 } },
-    ])
-  })
-
-  it('"este" corta a regra: antes, o mês com a mudança e depois igual', () => {
-    const r = salvarRecebimento(dados(), { ...desdeOut, valor: 90000 }, 'este', '2026-12', agora())
-    expect(r.plano.inserir.recebimentos).toEqual([
-      {
-        ...desdeOut,
-        id: 'novo-1',
-        criadoEm: HOJE,
-        criadoPor: EMAIL,
-        valor: 90000,
-        desdeMes: '2026-12',
-        encerradoDesde: '2027-01',
-      },
-      { ...desdeOut, id: 'novo-2', criadoEm: HOJE, criadoPor: EMAIL, desdeMes: '2027-01' },
-    ])
-    expect(r.plano.atualizar).toEqual([
-      { aba: 'recebimentos', id: 'rec-1', campos: { encerradoDesde: '2026-12' } },
-      { aba: 'entradas', id: 'e-dez', campos: { recebimentoId: 'novo-1' } },
-      { aba: 'entradas', id: 'e-jan', campos: { recebimentoId: 'novo-2' } },
-    ])
-  })
-
-  it('"este" no último mês de uma regra encerrada não cria a continuação', () => {
-    const encerrado = umRecebimento({ desdeMes: '2026-10', encerradoDesde: '2027-01' })
-    const r = salvarRecebimento(
-      dadosVazios({ recebimentos: [encerrado] }),
-      { ...encerrado, valor: 90000 },
+      d,
+      { ...regra(d, 'rec-1'), valor: 6500 },
       'este',
       '2026-12',
       agora(),
     )
-    expect(r.plano.inserir.recebimentos).toHaveLength(1)
+    expect(valores(aplicarPlano(d, r.plano))[1]).toEqual([6500])
   })
 
-  it('sem mudança não grava nada', () => {
-    const r = salvarRecebimento(dados(), desdeOut, 'este', '2026-12', agora())
-    expect(r.plano).toEqual({ inserir: {}, atualizar: [] })
+  it('depois, "proximos" R$ 70 em dez: dez 70, jan 70, mai 70; nov continua 1.500', () => {
+    const d = comProximos()
+    expect(valores(d)).toEqual([[150000], [7000], [7000], [7000]])
+    const nova = d.recebimentos.find((r) => r.origemId === 'rec-1') as Recebimento
+    expect(nova).toMatchObject({ id: 'novo-1', desdeMes: '2026-12', valor: 7000 })
+    expect('valoresPorMes' in nova).toBe(false)
+    expect(regra(d, 'rec-1').encerradoDesde).toBe('2026-12')
   })
 
-  it('apagar "este" pausa só o mês; "proximos" encerra; ambos podem ser desfeitos', () => {
-    const apagado = { ...desdeOut, apagadoEm: HOJE }
-    const soEste = salvarRecebimento(dados(), apagado, 'este', '2026-12', agora())
-    expect(soEste.plano.atualizar).toEqual([
-      {
-        aba: 'recebimentos',
-        id: 'rec-1',
-        campos: { pausas: [{ desde: '2026-12', ate: '2027-01' }] },
-      },
-    ])
+  it('"proximos" leva as entradas marcadas dali em diante para a regra nova', () => {
+    const d = dadosVazios({
+      recebimentos: [base],
+      entradas: [
+        umaEntrada({ id: 'e-nov', recebimentoId: 'rec-1', mesRecebimento: '2026-11' }),
+        umaEntrada({ id: 'e-jan', recebimentoId: 'rec-1', mesRecebimento: '2027-01' }),
+      ],
+    })
+    const r = salvarRecebimento(d, { ...base, valor: 7000 }, 'proximos', '2026-12', agora())
+    expect(r.plano.atualizar).toContainEqual({
+      aba: 'entradas',
+      id: 'e-jan',
+      campos: { recebimentoId: 'novo-1' },
+    })
+    expect(r.plano.atualizar.some((a) => a.id === 'e-nov')).toBe(false)
+  })
+
+  it('"proximos" a partir do primeiro mês muda a regra no lugar', () => {
+    const d = inicial()
+    const r = salvarRecebimento(d, { ...base, valor: 7000 }, 'proximos', '2026-10', agora())
+    expect(r.plano).toEqual({
+      inserir: {},
+      atualizar: [{ aba: 'recebimentos', id: 'rec-1', campos: { valor: 7000 } }],
+    })
+  })
+
+  it('apagar "proximos" em dez (pela regra antiga ou pela nova): nada de dez em diante', () => {
+    const d = comProximos()
+    for (const id of ['rec-1', 'novo-1']) {
+      const r = salvarRecebimento(
+        d,
+        { ...regra(d, id), apagadoEm: HOJE },
+        'proximos',
+        '2026-12',
+        agora(),
+      )
+      expect(r.exclusao).toBe(true)
+      expect(valores(aplicarPlano(d, r.plano))).toEqual([[150000], [], [], []])
+    }
+  })
+
+  it('apagar "este" pausa só o mês; "todos" apaga a cadeia inteira', () => {
+    const d = comProximos()
+    const soEste = salvarRecebimento(
+      d,
+      { ...regra(d, 'novo-1'), apagadoEm: HOJE },
+      'este',
+      '2027-01',
+      agora(),
+    )
     expect(soEste.exclusao).toBe(true)
+    expect(valores(aplicarPlano(d, soEste.plano))).toEqual([[150000], [7000], [], [7000]])
 
-    const proximos = salvarRecebimento(dados(), apagado, 'proximos', '2026-12', agora())
-    expect(proximos.plano.atualizar).toEqual([
-      { aba: 'recebimentos', id: 'rec-1', campos: { encerradoDesde: '2026-12' } },
-    ])
-    expect(proximos.exclusao).toBe(true)
-
-    const todos = salvarRecebimento(dados(), apagado, 'todos', '2026-12', agora())
-    expect(todos.plano.atualizar).toEqual([
-      { aba: 'recebimentos', id: 'rec-1', campos: { apagadoEm: HOJE } },
-    ])
+    const todos = salvarRecebimento(
+      d,
+      { ...regra(d, 'novo-1'), apagadoEm: HOJE },
+      'todos',
+      '2027-01',
+      agora(),
+    )
     expect(todos.exclusao).toBe(true)
+    expect(valores(aplicarPlano(d, todos.plano))).toEqual([[], [], [], []])
   })
 
-  it('recebimento novo ignora o escopo', () => {
+  it('"proximos" e depois "todos": nome, categoria e dono mudam a cadeia; o valor, só a regra', () => {
+    const d = comProximos()
     const r = salvarRecebimento(
+      d,
+      { ...regra(d, 'novo-1'), descricao: 'Studio Lume', dono: 'yasmin@x.com', valor: 8000 },
+      'todos',
+      '2027-01',
+      agora(),
+    )
+    const depois = aplicarPlano(d, r.plano)
+    expect(valores(depois)).toEqual([[150000], [8000], [8000], [8000]])
+    for (const m of MESES) {
+      expect(recebimentosDoMes(depois, m)[0].recebimento).toMatchObject({
+        descricao: 'Studio Lume',
+        dono: 'yasmin@x.com',
+      })
+    }
+  })
+
+  it('"proximos" mais cedo vale também para as regras que vêm depois na cadeia', () => {
+    const d = comProximos()
+    const r = salvarRecebimento(
+      d,
+      { ...regra(d, 'rec-1'), valor: 9000 },
+      'proximos',
+      '2026-11',
+      agora(),
+    )
+    expect(valores(aplicarPlano(d, r.plano))).toEqual([[9000], [9000], [9000], [9000]])
+  })
+
+  it('"este" antes do início é recusado; "este" só muda o valor', () => {
+    const d = inicial()
+    expect(() => salvarRecebimento(d, { ...base, valor: 1 }, 'este', '2026-09', agora())).toThrow(
+      'Esse recebimento ainda não valia nesse mês.',
+    )
+    expect(() =>
+      salvarRecebimento(d, { ...base, descricao: 'Outro' }, 'este', '2026-12', agora()),
+    ).toThrow(
+      'Só este mês muda só o valor. Para mudar o resto, escolha "Este e os próximos" ou "Todos os meses".',
+    )
+  })
+
+  it('"proximos" antes do início muda a regra no lugar (não cria regra antes dela)', () => {
+    const d = inicial()
+    const r = salvarRecebimento(d, { ...base, valor: 7000 }, 'proximos', '2026-09', agora())
+    expect(r.plano.inserir).toEqual({})
+    expect(valores(aplicarPlano(d, r.plano))).toEqual([[7000], [7000], [7000], [7000]])
+  })
+
+  it('sem mudança não grava nada; recebimento novo ignora o escopo', () => {
+    expect(salvarRecebimento(inicial(), base, 'este', '2026-12', agora()).plano).toEqual({
+      inserir: {},
+      atualizar: [],
+    })
+    const novo = salvarRecebimento(
       dadosVazios(),
       { ...umRecebimento(), id: undefined },
       'proximos',
       '2026-12',
       agora(),
     )
-    expect(r.plano.inserir.recebimentos).toHaveLength(1)
-    expect(r.plano.atualizar).toEqual([])
+    expect(novo.plano.inserir.recebimentos).toHaveLength(1)
+  })
+})
+
+describe('pausarRecebimento / retomarRecebimento', () => {
+  const base = umRecebimento({ desdeMes: '2026-10' })
+  const MESES = ['2026-11', '2026-12', '2027-01', '2027-05']
+  function valores(dados: DadosContas): Centavos[][] {
+    return MESES.map((m) => recebimentosDoMes(dados, m).map((o) => o.valor))
+  }
+  // Cadeia: R$ 1.500 até nov, R$ 70 de dez em diante.
+  function cadeia() {
+    const d = dadosVazios({ recebimentos: [base] })
+    return aplicarPlano(
+      d,
+      salvarRecebimento(d, { ...base, valor: 7000 }, 'proximos', '2026-12', agora()).plano,
+    )
+  }
+
+  it('pausar em dez: pausado de dez em diante em toda a cadeia', () => {
+    const d = cadeia()
+    const pausado = aplicarPlano(d, pausarRecebimento(d, 'rec-1', '2026-12').plano)
+    expect(valores(pausado)).toEqual([[150000], [], [], []])
+  })
+
+  it('retomar em jan volta de jan em diante; dez continua pausado', () => {
+    const d = cadeia()
+    const pausado = aplicarPlano(d, pausarRecebimento(d, 'novo-1', '2026-12').plano)
+    const retomado = aplicarPlano(pausado, retomarRecebimento(pausado, 'novo-1', '2027-01').plano)
+    expect(valores(retomado)).toEqual([[150000], [], [7000], [7000]])
+  })
+
+  it('retomar converte o pausadoDesde legado e não mexe em pausa de um mês mais à frente', () => {
+    const r = umRecebimento({
+      desdeMes: '2026-10',
+      pausadoDesde: '2026-11',
+      pausas: [{ desde: '2027-05', ate: '2027-06' }],
+    })
+    const d = dadosVazios({ recebimentos: [r] })
+    const plano = retomarRecebimento(d, 'rec-1', '2026-12').plano
+    expect(plano.atualizar).toEqual([
+      {
+        aba: 'recebimentos',
+        id: 'rec-1',
+        campos: {
+          pausas: [
+            { desde: '2027-05', ate: '2027-06' },
+            { desde: '2026-11', ate: '2026-12' },
+          ],
+          pausadoDesde: undefined,
+        },
+      },
+    ])
+    expect(valores(aplicarPlano(d, plano))).toEqual([[], [150000], [150000], []])
+  })
+
+  it('pausar o que já está pausado não grava nada', () => {
+    const d = dadosVazios({ recebimentos: [umRecebimento({ pausas: [{ desde: '2026-12' }] })] })
+    expect(pausarRecebimento(d, 'rec-1', '2027-01').plano.atualizar).toEqual([])
   })
 })

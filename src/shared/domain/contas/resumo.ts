@@ -529,7 +529,7 @@ function atencaoDoMes(ctx: Contexto, mes: Mes, visao: Visao): ItemAtencao[] {
       .map((o) => ({
         tipo: 'recebimento-atrasado' as const,
         id: `${o.recebimento.id}:${m}`,
-        valor: o.recebimento.valor,
+        valor: o.valor,
         desde: o.vencimento,
       })),
   )

@@ -155,8 +155,13 @@ export function contasPorPessoa(dados: DadosContas, mes: Mes, hoje: Data): Conta
       .filter((i) => i.mesCompetencia === mes)
       .reduce((soma, i) => soma + emAberto(i, i.pago), 0)
 
+    // Nada vencido antes do início do uso do app fica atrasado.
     const atrasado = itensComData
-      .filter((i) => compararDatas(i.vencimento, hoje) < 0)
+      .filter(
+        (i) =>
+          compararDatas(i.vencimento, hoje) < 0 &&
+          compararDatas(i.vencimento, dados.config.dataInicio) >= 0,
+      )
       .reduce((soma, i) => soma + emAberto(i, i.pago), 0)
 
     const semDataBruto = g.movimentos

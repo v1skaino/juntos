@@ -2,7 +2,6 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContasPage } from '@/app/protected/contas/page'
-import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
 import type { AcoesContas } from '@/shared/contexts/contas/context'
 import type { DadosContas } from '@/shared/domain/contas/types'
 import { renderComContas } from '@/test/helpers/render-com-contas'
@@ -26,12 +25,10 @@ function Local() {
 
 function renderEntradas(dados: Partial<DadosContas> = {}, acoes: Partial<AcoesContas> = {}) {
   return renderComContas(
-    <AvisoDesfazerProvider>
-      <Routes>
-        <Route path="/contas" element={<ContasPage />} />
-        <Route path="*" element={<Local />} />
-      </Routes>
-    </AvisoDesfazerProvider>,
+    <Routes>
+      <Route path="/contas" element={<ContasPage />} />
+      <Route path="*" element={<Local />} />
+    </Routes>,
     { dados, acoes, rota: '/contas?aba=entradas&mes=2026-12', email: 'lucas@x.com' },
   )
 }
@@ -149,9 +146,11 @@ describe('Aba Entradas', () => {
     expect(
       within(folha).getByText('Escolha a qual dívida essa devolução se refere.'),
     ).toBeInTheDocument()
-    expect(within(folha).getByLabelText('Valor recebido')).toHaveValue('400,00')
+    expect(within(folha).getByLabelText('Valor recebido')).toHaveValue('')
+    expect(within(folha).getByRole('button', { name: 'Confirmar' })).toBeDisabled()
 
     fireEvent.click(within(folha).getByRole('button', { name: 'Para Yasmin · R$ 100,00' }))
+    expect(within(folha).getByRole('button', { name: 'Confirmar' })).toBeEnabled()
     expect(within(folha).getByLabelText('Valor recebido')).toHaveValue('100,00')
     fireEvent.click(within(folha).getByRole('button', { name: 'Confirmar' }))
     await vi.waitFor(() =>
@@ -187,7 +186,7 @@ describe('Aba Entradas', () => {
       pessoas: [mae],
     })
 
-    expect(screen.getByText('R$ 10.550,00 já recebidos')).toBeInTheDocument()
+    expect(screen.getByText('R$ 10.500,00 já recebidos')).toBeInTheDocument()
     expect(screen.getByText('recebido · Lucas')).toHaveClass('text-paga')
     expect(screen.getByText('recebido · com nota · Lucas')).toBeInTheDocument()
     expect(screen.getByText('recebido · devolução')).toBeInTheDocument()
@@ -229,21 +228,53 @@ describe('Aba Entradas', () => {
   })
 
   it('recebimento pausado aparece com Retomar', async () => {
-    const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const retomarRecebimento = vi.fn().mockResolvedValue(undefined)
     const pausado = umRecebimento({
       descricao: 'Aluguel do quarto',
       pausas: [{ desde: '2026-11' }],
     })
-    renderEntradas({ recebimentos: [pausado] }, { salvarRecebimento })
+    renderEntradas({ recebimentos: [pausado] }, { retomarRecebimento })
 
     expect(screen.getByText('pausado · Lucas')).toBeInTheDocument()
     fireEvent.click(within(linha('Aluguel do quarto')).getByRole('button', { name: 'Retomar' }))
-    await vi.waitFor(() =>
-      expect(salvarRecebimento).toHaveBeenCalledWith({
-        ...pausado,
-        pausas: [{ desde: '2026-11', ate: '2026-12' }],
-      }),
-    )
+    await vi.waitFor(() => expect(retomarRecebimento).toHaveBeenCalledWith('rec-1', '2026-12'))
+  })
+
+  it('salário de dezembro recebido em 02/01: aparece em dez sem contar no já recebido', () => {
+    const salarioFixo = umRecebimento({ id: 'rec-sal', descricao: 'Salário', dia: 5 })
+    const recebidoEmJaneiro = umaEntrada({
+      id: 'e-sal',
+      descricao: 'Salário',
+      valor: 150000,
+      data: '2027-01-02',
+      recebimentoId: 'rec-sal',
+      mesRecebimento: '2026-12',
+    })
+    renderEntradas({ recebimentos: [salarioFixo], entradas: [recebidoEmJaneiro] })
+
+    expect(screen.getByText('recebido em 02/01 · Lucas')).toBeInTheDocument()
+    expect(screen.getByText('R$ 0,00 já recebidos')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Recebi' })).not.toBeInTheDocument()
+  })
+
+  it('devolução com parte atrasada de meses anteriores mostra quanto inclui', () => {
+    const desdeNovembro = umMovimentoDivida({
+      id: 'emp-nov',
+      pessoaId: 'mae',
+      valor: 90000,
+      parcelas: 3,
+      primeiroVencimento: '2026-11-15',
+    })
+    renderEntradas({
+      config: { saldoInicial: 0, dataInicio: '2026-11-01' },
+      pessoas: [mae],
+      movimentosDivida: [desdeNovembro],
+    })
+
+    expect(
+      screen.getByText('atrasado · parte deste mês do empréstimo · inclui R$ 300,00 atrasado'),
+    ).toHaveClass('text-vencida')
+    expect(within(linha('Mãe da Yasmin')).getByText('R$ 600,00')).toBeInTheDocument()
   })
 
   it('sem entradas mostra o convite', () => {

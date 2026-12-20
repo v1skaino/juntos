@@ -54,6 +54,8 @@ export type AcoesContas = {
     escopo?: EscopoEdicao,
     mes?: Mes,
   ): Promise<Recebimento>
+  pausarRecebimento(recebimentoId: string, mes: Mes): Promise<Recebimento>
+  retomarRecebimento(recebimentoId: string, mes: Mes): Promise<Recebimento>
   receber(recebimentoId: string, mes: Mes, valor: Centavos, data: Data): Promise<void>
   salvarMovimentoDivida(movimento: ParaSalvar<MovimentoDivida>): Promise<MovimentoDivida>
   devolucao(

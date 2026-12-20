@@ -1,5 +1,11 @@
 import { somarMeses } from '@/shared/domain/contas/datas'
-import type { Agora, EscopoEdicao, PlanoDeEscrita } from '@/shared/domain/contas/editar-regra'
+import {
+  aplicarPlano,
+  type Agora,
+  type EscopoEdicao,
+  type PlanoDeEscrita,
+} from '@/shared/domain/contas/editar-regra'
+import { pausadoNoMes } from '@/shared/domain/contas/ocorrencias'
 import type {
   Centavos,
   DadosContas,
@@ -27,38 +33,50 @@ export function salvarEntrada(
   return montarSalvar(dados, 'entradas', entrada, agora)
 }
 
-// Entradas ligadas a `recebimentoId` cujo mês marcado passa no `filtro`
-// trocam o ponteiro para `novoId` (valor e data nunca mudam).
-function repontarEntradas(
-  dados: DadosContas,
-  recebimentoId: string,
-  filtro: (mes: Mes) => boolean,
-  novoId: string,
-): PlanoDeEscrita['atualizar'] {
-  return dados.entradas
-    .filter(
-      (e) =>
-        ativo(e) &&
-        e.recebimentoId === recebimentoId &&
-        e.mesRecebimento !== undefined &&
-        filtro(e.mesRecebimento),
-    )
-    .map((e) => ({ aba: 'entradas' as const, id: e.id, campos: { recebimentoId: novoId } }))
+type Pausa = { desde: Mes; ate?: Mes }
+type Atualizacao = PlanoDeEscrita['atualizar'][number]
+
+// Campos que, editados em "todos", valem para a cadeia inteira (a regra
+// editada e as ligadas por `origemId`). Valor e dia mudam só a regra editada,
+// como nas contas.
+const CAMPOS_DA_CADEIA = ['descricao', 'categoriaId', 'dono', 'empresaId'] as const
+
+const MENSAGEM_ANTES_DO_INICIO = 'Esse recebimento ainda não valia nesse mês.'
+const MENSAGEM_SO_VALOR =
+  'Só este mês muda só o valor. Para mudar o resto, escolha "Este e os próximos" ou "Todos os meses".'
+
+// Regras ativas da mesma cadeia: sobe pelo `origemId` até a primeira e desce
+// por todas as criadas a partir dela ("Este e os próximos").
+function cadeiaDe(dados: DadosContas, r: Recebimento): Recebimento[] {
+  const ativas = dados.recebimentos.filter(ativo)
+  let raiz = r
+  const vistas = new Set([r.id])
+  while (raiz.origemId) {
+    const origem = ativas.find((x) => x.id === raiz.origemId)
+    if (!origem || vistas.has(origem.id)) break
+    vistas.add(origem.id)
+    raiz = origem
+  }
+  const cadeia = [raiz]
+  const ids = new Set([raiz.id])
+  for (let i = 0; i < cadeia.length; i++) {
+    for (const filha of ativas) {
+      if (filha.origemId === cadeia[i].id && !ids.has(filha.id)) {
+        ids.add(filha.id)
+        cadeia.push(filha)
+      }
+    }
+  }
+  return cadeia
 }
 
-// Cópia da regra `base` como recebimento novo, de `desdeMes` até antes de
-// `encerradoDesde` (sem ele = sem fim).
-function copiaDaRegra(
-  base: Recebimento,
-  desdeMes: Mes,
-  encerradoDesde: Mes | undefined,
-  agora: Agora,
-): Recebimento {
-  const copia: Recebimento = { ...base, ...novoRegistro(agora), desdeMes }
-  delete copia.apagadoEm
-  if (encerradoDesde === undefined) delete copia.encerradoDesde
-  else copia.encerradoDesde = encerradoDesde
-  return copia
+function valeEm(r: Recebimento, mes: Mes): boolean {
+  return r.desdeMes <= mes && (r.encerradoDesde === undefined || mes < r.encerradoDesde)
+}
+
+// Se a regra tem algum mês a partir de `mes`.
+function seguePor(r: Recebimento, mes: Mes): boolean {
+  return r.encerradoDesde === undefined || r.encerradoDesde > mes
 }
 
 // Mês de fim (exclusivo) mais cedo entre o que a regra já tinha e `mes`.
@@ -66,17 +84,175 @@ function encerrarEm(r: Recebimento, mes: Mes): Mes {
   return r.encerradoDesde !== undefined && r.encerradoDesde < mes ? r.encerradoDesde : mes
 }
 
-// Cria ou edita um recebimento fixo. Na edição, `escopo` (a partir de `mes`)
-// diz até onde a mudança vale — ver "Recebimento fixo" em
+function atualizar(id: string, campos: object): Atualizacao {
+  return { aba: 'recebimentos', id, campos }
+}
+
+// Entradas ligadas a `recebimentoId` marcadas a partir de `mes` trocam o
+// ponteiro para `novoId` (valor e data nunca mudam).
+function repontarEntradas(
+  dados: DadosContas,
+  recebimentoId: string,
+  mes: Mes,
+  novoId: string,
+): Atualizacao[] {
+  return dados.entradas
+    .filter(
+      (e) =>
+        ativo(e) &&
+        e.recebimentoId === recebimentoId &&
+        e.mesRecebimento !== undefined &&
+        e.mesRecebimento >= mes,
+    )
+    .map((e) => ({ aba: 'entradas' as const, id: e.id, campos: { recebimentoId: novoId } }))
+}
+
+// Ajustes "Só este mês" de antes de `mes` (os de `mes` em diante caem quando o
+// valor muda dali para frente).
+function ajustesAntesDe(r: Recebimento, mes: Mes): Recebimento['valoresPorMes'] {
+  const antes = (r.valoresPorMes ?? []).filter((v) => v.mes < mes)
+  return antes.length > 0 ? antes : undefined
+}
+
+function resultado(
+  dados: DadosContas,
+  plano: PlanoDeEscrita,
+  id: string,
+  exclusao = false,
+): ResultadoComando<Recebimento> {
+  const depois = aplicarPlano(dados, plano).recebimentos.find((r) => r.id === id)
+  return { plano, ...(depois && { valor: depois }), ...(exclusao && { exclusao }) }
+}
+
+function editarTodos(
+  dados: DadosContas,
+  existente: Recebimento,
+  campos: Record<string, unknown>,
+): ResultadoComando<Recebimento> {
+  const cadeia = cadeiaDe(dados, existente)
+  if (campos.apagadoEm) {
+    const plano = {
+      inserir: {},
+      atualizar: cadeia.map((r) => atualizar(r.id, { apagadoEm: campos.apagadoEm })),
+    }
+    return resultado(dados, plano, existente.id, true)
+  }
+  const daEditada = { ...campos }
+  if ('valor' in campos && !('valoresPorMes' in campos) && existente.valoresPorMes) {
+    daEditada.valoresPorMes = undefined
+  }
+  const daCadeia: Record<string, unknown> = {}
+  for (const campo of CAMPOS_DA_CADEIA) if (campo in campos) daCadeia[campo] = campos[campo]
+  const outras = Object.keys(daCadeia).length > 0 ? cadeia.filter((r) => r.id !== existente.id) : []
+  const plano = {
+    inserir: {},
+    atualizar: [
+      atualizar(existente.id, daEditada),
+      ...outras.map((r) => atualizar(r.id, daCadeia)),
+    ],
+  }
+  return resultado(dados, plano, existente.id)
+}
+
+function editarEste(
+  dados: DadosContas,
+  alvo: Recebimento,
+  campos: Record<string, unknown>,
+  mes: Mes,
+): ResultadoComando<Recebimento> {
+  if (campos.apagadoEm) {
+    const pausas: Pausa[] = [...(alvo.pausas ?? []), { desde: mes, ate: somarMeses(mes, 1) }]
+    return resultado(
+      dados,
+      { inserir: {}, atualizar: [atualizar(alvo.id, { pausas })] },
+      alvo.id,
+      true,
+    )
+  }
+  if (Object.keys(campos).some((c) => c !== 'valor')) throw new Error(MENSAGEM_SO_VALOR)
+  const valor = campos.valor as Centavos
+  const valoresPorMes = [...(alvo.valoresPorMes ?? []).filter((v) => v.mes !== mes), { mes, valor }]
+  return resultado(
+    dados,
+    { inserir: {}, atualizar: [atualizar(alvo.id, { valoresPorMes })] },
+    alvo.id,
+  )
+}
+
+function editarProximos(
+  dados: DadosContas,
+  alvo: Recebimento,
+  campos: Record<string, unknown>,
+  mes: Mes,
+  agora: Agora,
+): ResultadoComando<Recebimento> {
+  // As regras da cadeia que começam depois de `mes` recebem a mesma mudança.
+  const seguintes = cadeiaDe(dados, alvo).filter((r) => r.id !== alvo.id && r.desdeMes > mes)
+  const mudaValor = 'valor' in campos
+  const naSeguinte = (r: Recebimento) =>
+    mudaValor && r.valoresPorMes ? { ...campos, valoresPorMes: undefined } : campos
+
+  if (campos.apagadoEm) {
+    const plano = {
+      inserir: {},
+      atualizar: [
+        atualizar(alvo.id, { encerradoDesde: encerrarEm(alvo, mes) }),
+        ...seguintes.map((r) => atualizar(r.id, { apagadoEm: campos.apagadoEm })),
+      ],
+    }
+    return resultado(dados, plano, alvo.id, true)
+  }
+
+  if (mes <= alvo.desdeMes) {
+    const daAlvo =
+      mudaValor && alvo.valoresPorMes
+        ? { ...campos, valoresPorMes: ajustesAntesDe(alvo, mes) }
+        : campos
+    const plano = {
+      inserir: {},
+      atualizar: [
+        atualizar(alvo.id, daAlvo),
+        ...seguintes.map((r) => atualizar(r.id, naSeguinte(r))),
+      ],
+    }
+    return resultado(dados, plano, alvo.id)
+  }
+
+  const nova: Recebimento = {
+    ...alvo,
+    ...(campos as Partial<Recebimento>),
+    ...novoRegistro(agora),
+    origemId: alvo.id,
+    desdeMes: mes,
+  }
+  const ajustes = mudaValor ? [] : (alvo.valoresPorMes ?? []).filter((v) => v.mes >= mes)
+  if (ajustes.length > 0) nova.valoresPorMes = ajustes
+  else delete nova.valoresPorMes
+  for (const [campo, valor] of Object.entries(nova)) {
+    if (valor === undefined) delete (nova as Record<string, unknown>)[campo]
+  }
+  const plano = {
+    inserir: { recebimentos: [nova] },
+    atualizar: [
+      atualizar(alvo.id, { encerradoDesde: encerrarEm(alvo, mes) }),
+      ...repontarEntradas(dados, alvo.id, mes, nova.id),
+      ...seguintes.map((r) => atualizar(r.id, naSeguinte(r))),
+    ],
+  }
+  return resultado(dados, plano, nova.id)
+}
+
+// Cria ou edita um recebimento fixo. Na edição, `escopo` diz até onde a
+// mudança vale, a partir de `mes` — ver "Recebimento fixo" em
 // docs/referencia/comandos.md:
-// - `todos` (ou sem escopo): muda a regra inteira (entradas já marcadas não
-//   mudam); apagar = apagar a regra.
-// - `proximos`: a regra antiga termina antes de `mes` e uma nova (com a
-//   mudança) começa em `mes`; apagar = encerrar a partir de `mes`.
-// - `este`: só `mes` muda (a regra é cortada em três: antes, `mes` com a
-//   mudança, depois igual a antes); apagar = pausar só `mes`.
-// As entradas dos meses que passam para uma regra nova trocam o ponteiro.
-// Começando em `mes` (ou depois), `proximos` vale como `todos`.
+// - `todos` (ou sem escopo): descrição, categoria, dono e empresa mudam a
+//   cadeia inteira; valor e dia, só a regra editada (sem os ajustes do mês);
+//   apagar = apagar a cadeia.
+// - `proximos`: a regra que vale em `mes` termina antes dele e uma nova (com
+//   a mudança e `origemId` = a antiga) começa em `mes`; as regras da cadeia
+//   que vêm depois recebem a mesma mudança; apagar = nada de `mes` em diante.
+// - `este`: só o valor de `mes` (um ajuste em `valoresPorMes` na mesma
+//   regra); apagar = pausa só de `mes`.
 export function salvarRecebimento(
   dados: DadosContas,
   recebimento: ParaSalvar<Recebimento>,
@@ -87,71 +263,79 @@ export function salvarRecebimento(
   const existente = recebimento.id
     ? dados.recebimentos.find((r) => r.id === recebimento.id && ativo(r))
     : undefined
-  if (!existente || !escopo || escopo === 'todos' || mes === undefined) {
-    return montarSalvar(dados, 'recebimentos', recebimento, agora)
-  }
-  if (escopo === 'proximos' && mes <= existente.desdeMes) {
-    return montarSalvar(dados, 'recebimentos', recebimento, agora)
-  }
+  if (!existente || !escopo) return montarSalvar(dados, 'recebimentos', recebimento, agora)
 
-  const novo = { ...existente, ...recebimento } as Recebimento
-  const apagar = !!recebimento.apagadoEm
-  const mudou = Object.keys(diferencas(existente, novo)).length > 0
-  if (!mudou) return { plano: PLANO_VAZIO, valor: existente }
+  const campos = diferencas(existente, { ...existente, ...recebimento })
+  if (Object.keys(campos).length === 0) return { plano: PLANO_VAZIO, valor: existente }
+  if (escopo === 'todos' || mes === undefined) return editarTodos(dados, existente, campos)
 
-  const atualizar = (campos: object) => ({
-    aba: 'recebimentos' as const,
-    id: existente.id,
-    campos,
+  // A regra da cadeia que vale em `mes` (a tela abre a do mês, mas pode ser
+  // uma irmã).
+  const alvo = cadeiaDe(dados, existente).find((r) => valeEm(r, mes)) ?? existente
+  if (escopo === 'este') {
+    if (!valeEm(alvo, mes)) throw new Error(MENSAGEM_ANTES_DO_INICIO)
+    return editarEste(dados, alvo, campos, mes)
+  }
+  return editarProximos(dados, alvo, campos, mes, agora)
+}
+
+// A pausa do recebimento a partir de `mes` em cada regra da cadeia que segue
+// por `mes` (sem fim, até "Retomar").
+export function pausarRecebimento(
+  dados: DadosContas,
+  recebimentoId: string,
+  mes: Mes,
+): ResultadoComando<Recebimento> {
+  const r = dados.recebimentos.find((x) => x.id === recebimentoId && ativo(x))
+  if (!r) throw new Error(`Recebimento ${recebimentoId} não encontrado`)
+  const atualizacoes = cadeiaDe(dados, r)
+    .filter((x) => seguePor(x, mes))
+    .flatMap((x) => {
+      const desde = x.desdeMes > mes ? x.desdeMes : mes
+      if (pausadoNoMes(x, desde)) return []
+      return [atualizar(x.id, { pausas: [...(x.pausas ?? []), { desde }] })]
+    })
+  return resultado(dados, { inserir: {}, atualizar: atualizacoes }, r.id)
+}
+
+// Pausas da regra sem a que cobre `mes` (termina em `mes`, ou some se começa
+// nele) e sem as pausas sem fim que começam depois. O `pausadoDesde` legado
+// vira uma pausa em `pausas`.
+function semPausaDesde(x: Recebimento, mes: Mes): object | null {
+  const todas: Pausa[] = [
+    ...(x.pausas ?? []),
+    ...(x.pausadoDesde !== undefined ? [{ desde: x.pausadoDesde }] : []),
+  ]
+  const pausas = todas.flatMap((p): Pausa[] => {
+    const cobre = p.desde <= mes && (p.ate === undefined || mes < p.ate)
+    if (cobre) return p.desde >= mes ? [] : [{ desde: p.desde, ate: mes }]
+    if (p.ate === undefined && p.desde > mes) return []
+    return [p]
   })
-
-  if (escopo === 'proximos') {
-    const fim = encerrarEm(existente, mes)
-    if (apagar) {
-      const plano = { inserir: {}, atualizar: [atualizar({ encerradoDesde: fim })] }
-      return { plano, valor: { ...existente, encerradoDesde: fim }, exclusao: true }
-    }
-    const daqui = copiaDaRegra(novo, mes, existente.encerradoDesde, agora)
-    return {
-      plano: {
-        inserir: { recebimentos: [daqui] },
-        atualizar: [
-          atualizar({ encerradoDesde: fim }),
-          ...repontarEntradas(dados, existente.id, (m) => m >= mes, daqui.id),
-        ],
-      },
-      valor: daqui,
-    }
+  if (JSON.stringify(pausas) === JSON.stringify(x.pausas ?? []) && x.pausadoDesde === undefined) {
+    return null
   }
-
-  // Só este mês.
-  if (apagar) {
-    const pausado = pausarSoUmMes(existente, mes)
-    const plano = { inserir: {}, atualizar: [atualizar({ pausas: pausado.pausas })] }
-    return { plano, valor: pausado, exclusao: true }
-  }
-  const seguinte = somarMeses(mes, 1)
-  const doMes = copiaDaRegra(novo, mes, seguinte, agora)
-  const continua = existente.encerradoDesde === undefined || seguinte < existente.encerradoDesde
-  const depois = continua
-    ? copiaDaRegra(existente, seguinte, existente.encerradoDesde, agora)
-    : null
   return {
-    plano: {
-      inserir: { recebimentos: depois ? [doMes, depois] : [doMes] },
-      atualizar: [
-        atualizar({ encerradoDesde: encerrarEm(existente, mes) }),
-        ...repontarEntradas(dados, existente.id, (m) => m === mes, doMes.id),
-        ...(depois ? repontarEntradas(dados, existente.id, (m) => m > mes, depois.id) : []),
-      ],
-    },
-    valor: doMes,
+    pausas: pausas.length > 0 ? pausas : undefined,
+    ...(x.pausadoDesde !== undefined && { pausadoDesde: undefined }),
   }
 }
 
-// Pausa de um mês só (`mes` ≤ m < mês seguinte).
-function pausarSoUmMes(r: Recebimento, mes: Mes): Recebimento {
-  return { ...r, pausas: [...(r.pausas ?? []), { desde: mes, ate: somarMeses(mes, 1) }] }
+// O recebimento de volta a partir de `mes`, em toda a cadeia.
+export function retomarRecebimento(
+  dados: DadosContas,
+  recebimentoId: string,
+  mes: Mes,
+): ResultadoComando<Recebimento> {
+  const r = dados.recebimentos.find((x) => x.id === recebimentoId && ativo(x))
+  if (!r) throw new Error(`Recebimento ${recebimentoId} não encontrado`)
+  const atualizacoes = cadeiaDe(dados, r)
+    .filter((x) => seguePor(x, mes))
+    .flatMap((x) => {
+      const campos = semPausaDesde(x, mes)
+      return campos ? [atualizar(x.id, campos)] : []
+    })
+  return resultado(dados, { inserir: {}, atualizar: atualizacoes }, r.id)
 }
 
 // Marca um recebimento recorrente como recebido no mês: vira uma entrada

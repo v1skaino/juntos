@@ -42,6 +42,8 @@ export type Parcela = {
 export type OcorrenciaRecebimento = {
   recebimento: Recebimento
   vencimento: Data
+  /** Valor esperado no mês: o de `valoresPorMes` para ele, se houver; senão, o da regra. */
+  valor: Centavos
   entrada?: Entrada
 }
 
@@ -248,26 +250,11 @@ export function pausadoNoMes(r: Recebimento, mes: Mes): boolean {
   return pausasDo(r).some((p) => pausaCobre(p, mes))
 }
 
-// O recebimento pausado a partir de `mes` (sem fim, até "Retomar"). Já
-// pausado nesse mês: volta igual.
-export function pausarRecebimento(r: Recebimento, mes: Mes): Recebimento {
-  if (pausadoNoMes(r, mes)) return r
-  return { ...r, pausas: [...(r.pausas ?? []), { desde: mes }] }
-}
-
-// O recebimento de volta a partir de `mes`: a pausa que cobre `mes` termina
-// nele (ou some, se começava nele ou depois). O `pausadoDesde` legado vira
-// uma pausa em `pausas`. Sem pausa em `mes`: volta igual.
-export function retomarRecebimento(r: Recebimento, mes: Mes): Recebimento {
-  if (!pausadoNoMes(r, mes)) return r
-  const pausas = pausasDo(r).flatMap((p): Pausa[] => {
-    if (!pausaCobre(p, mes)) return [p]
-    return p.desde >= mes ? [] : [{ desde: p.desde, ate: mes }]
-  })
-  const retomado: Recebimento = { ...r, pausas }
-  delete retomado.pausadoDesde
-  if (pausas.length === 0) delete retomado.pausas
-  return retomado
+// Valor esperado do recebimento em `mes`: o último ajuste "Só este mês"
+// desse mês, ou o valor da regra.
+export function valorDoRecebimento(r: Recebimento, mes: Mes): Centavos {
+  const ajustes = (r.valoresPorMes ?? []).filter((v) => v.mes === mes)
+  return ajustes.length > 0 ? ajustes[ajustes.length - 1].valor : r.valor
 }
 
 // Recebimentos fixos esperados em `mes`: a partir de `desdeMes`, fora das
@@ -289,6 +276,7 @@ export function recebimentosDoMes(dados: DadosContas, mes: Mes): OcorrenciaReceb
       return {
         recebimento,
         vencimento: dataNoMes(mes, recebimento.dia),
+        valor: valorDoRecebimento(recebimento, mes),
         ...(entrada && { entrada }),
       }
     })

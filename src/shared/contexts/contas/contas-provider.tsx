@@ -233,6 +233,10 @@ function ContasProvider({ children }: ContasProviderProps) {
       pagarComCartao: (parcela, opcoes) =>
         executar((d, agora) => comandos.pagarComCartao(d, parcela, opcoes, agora)),
       desmarcarPagamento: (id) => executar((d, agora) => comandos.desmarcarPagamento(d, id, agora)),
+      pausarRecebimento: (recebimentoId, mes) =>
+        executar((d) => comandos.pausarRecebimento(d, recebimentoId, mes)),
+      retomarRecebimento: (recebimentoId, mes) =>
+        executar((d) => comandos.retomarRecebimento(d, recebimentoId, mes)),
       receber: (recebimentoId, mes, valor, data) =>
         executar((d, agora) => comandos.receber(d, recebimentoId, mes, valor, data, agora)),
       devolucao: (pessoaId, valor, data, escolha, conta) =>

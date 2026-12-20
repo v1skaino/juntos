@@ -10,6 +10,24 @@ import {
 import type { MovimentoDivida } from '@/shared/domain/contas/types'
 
 describe('contasPorPessoa', () => {
+  it('nada vencido antes do início do uso do app conta como atrasado', () => {
+    const dados = dadosVazios({
+      config: { saldoInicial: 0, dataInicio: '2026-12-01' },
+      pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],
+      movimentosDivida: [
+        umMovimentoDivida({
+          pessoaId: 'pessoa-mae',
+          valor: 30000,
+          parcelas: 3,
+          primeiroVencimento: '2026-10-10',
+        }),
+      ],
+    })
+    const [conta] = contasPorPessoa(dados, '2026-12', '2026-12-20')
+    expect(conta.atrasado).toBe(10000)
+    expect(conta.itensComData.every((i) => i.vencimento >= '2026-12-01')).toBe(true)
+  })
+
   it('Mãe deve 1000: geladeira 300 este mês + 700 sem data', () => {
     const dados = dadosVazios({
       pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],

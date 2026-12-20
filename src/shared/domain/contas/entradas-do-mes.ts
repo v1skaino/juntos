@@ -34,13 +34,23 @@ export type RecebimentoAReceber = ItemBase & {
   atrasado: boolean
 }
 
+/** Uma dívida da pessoa com algo a devolver no mês. */
+export type DividaAReceber = {
+  conta: ContaPessoa
+  /** Parte do mês + o atrasado de meses anteriores. */
+  valor: Centavos
+  atrasadoAnterior: Centavos
+}
+
 export type DevolucaoAReceber = ItemBase & {
   tipo: 'devolucao'
   /** Id da `Pessoa` de fora. */
   pessoaId: string
   atrasado: boolean
-  /** As contas dela com parte em aberto no mês (mais de uma = escolher qual). */
-  contas: ContaPessoa[]
+  /** Atrasado de meses anteriores somado em `valor` ("inclui R$ X atrasado"). */
+  atrasadoAnterior: Centavos
+  /** As dívidas dela com algo no mês (mais de uma = escolher qual). */
+  contas: DividaAReceber[]
 }
 
 export type ItemAReceber = RecebimentoAReceber | DevolucaoAReceber
@@ -48,6 +58,8 @@ export type ItemAReceber = RecebimentoAReceber | DevolucaoAReceber
 export type EntradaRecebida = ItemBase & {
   tipo: 'entrada'
   entrada: Entrada
+  /** Entrou mesmo neste mês (`data` no mês); senão, marcou um recebimento deste mês e entrou noutro. */
+  noMes: boolean
   /** Ligada a uma empresa (conta como nota, com ou sem número). */
   comNota: boolean
 }
@@ -67,6 +79,7 @@ export type EntradasDoMes = {
   /** Recebimentos fixos que valeriam no mês mas estão pausados. */
   pausados: Recebimento[]
   faltaReceber: Centavos
+  /** Só as entradas com data no mês (o caixa do Resumo): sem devoluções. */
   jaRecebido: Centavos
 }
 
@@ -82,28 +95,50 @@ function somar(itens: ItemBase[]): Centavos {
   return itens.reduce((soma, i) => soma + i.valor, 0)
 }
 
-// Parte do mês que cada pessoa de fora deve devolver (uma linha por pessoa,
-// somando as contas dela com algo em aberto no mês).
+// Em aberto de um item com data.
+function falta(i: { valor: Centavos; pago: Centavos }): Centavos {
+  return Math.max(0, i.valor - i.pago)
+}
+
+// O que cada pessoa de fora deve devolver no mês (uma linha por pessoa,
+// somando as dívidas dela): a parte do mês e, do mês de hoje em diante, o
+// atrasado de meses anteriores (a devolução quita o atrasado primeiro).
+// Nada vencido antes de `config.dataInicio` conta como atrasado.
 function devolucoesAReceber(dados: DadosContas, mes: Mes, hoje: Data): DevolucaoAReceber[] {
   const deFora = new Set(dados.pessoas.filter(ativo).map((p) => p.id))
-  const porPessoa = new Map<string, ContaPessoa[]>()
+  const somaAtrasoAnterior = mes >= mesDe(hoje)
+  const vencido = (d: Data) =>
+    compararDatas(d, hoje) < 0 && compararDatas(d, dados.config.dataInicio) >= 0
+  const porPessoa = new Map<string, DividaAReceber[]>()
   for (const conta of contasPorPessoa(dados, mes, hoje)) {
-    if (conta.sentido !== 'devem' || conta.esteMes <= 0 || !deFora.has(conta.pessoaId)) continue
-    porPessoa.set(conta.pessoaId, [...(porPessoa.get(conta.pessoaId) ?? []), conta])
+    if (conta.sentido !== 'devem' || !deFora.has(conta.pessoaId)) continue
+    const atrasadoAnterior = somaAtrasoAnterior
+      ? conta.itensComData
+          .filter((i) => i.mesCompetencia < mes && vencido(i.vencimento))
+          .reduce((soma, i) => soma + falta(i), 0)
+      : 0
+    const valor = conta.esteMes + atrasadoAnterior
+    if (valor <= 0) continue
+    porPessoa.set(conta.pessoaId, [
+      ...(porPessoa.get(conta.pessoaId) ?? []),
+      { conta, valor, atrasadoAnterior },
+    ])
   }
 
   return [...porPessoa].map(([pessoaId, contas]) => {
     const abertos = contas
-      .flatMap((c) => c.itensComData)
-      .filter((i) => i.mesCompetencia === mes && i.valor - i.pago > 0)
+      .flatMap((c) => c.conta.itensComData)
+      .filter((i) => i.mesCompetencia === mes && falta(i) > 0)
       .sort((a, b) => compararDatas(a.vencimento, b.vencimento))
+    const atrasadoAnterior = contas.reduce((soma, c) => soma + c.atrasadoAnterior, 0)
     return {
       tipo: 'devolucao' as const,
       chave: `devolucao:${pessoaId}`,
       data: abertos[0]?.vencimento ?? `${mes}-01`,
-      valor: contas.reduce((soma, c) => soma + c.esteMes, 0),
+      valor: contas.reduce((soma, c) => soma + c.valor, 0),
       pessoaId,
-      atrasado: abertos.some((i) => compararDatas(i.vencimento, hoje) < 0),
+      atrasado: atrasadoAnterior > 0 || abertos.some((i) => vencido(i.vencimento)),
+      atrasadoAnterior,
       contas,
     }
   })
@@ -112,7 +147,9 @@ function devolucoesAReceber(dados: DadosContas, mes: Mes, hoje: Data): Devolucao
 // Entradas e recebimentos do mês. Recebido = entradas com data no mês (ou que
 // marcaram um recebimento fixo deste mês, mesmo recebido noutro) e
 // devoluções de pessoas de fora com data no mês (entre o casal o acerto não
-// mexe no saldo, então não aparece aqui).
+// mexe no saldo, então não aparece aqui). "Já recebido" segue o caixa do
+// Resumo: só entradas com data no mês, sem devoluções (que não contam nos
+// relatórios de entradas).
 export function entradasDoMes(dados: DadosContas, mes: Mes, hoje: Data): EntradasDoMes {
   const recebimentos: RecebimentoAReceber[] = recebimentosDoMes(dados, mes)
     .filter((o) => !o.entrada)
@@ -120,7 +157,7 @@ export function entradasDoMes(dados: DadosContas, mes: Mes, hoje: Data): Entrada
       tipo: 'recebimento',
       chave: `recebimento:${o.recebimento.id}`,
       data: o.vencimento,
-      valor: o.recebimento.valor,
+      valor: o.valor,
       recebimento: o.recebimento,
       atrasado:
         compararDatas(o.vencimento, hoje) < 0 &&
@@ -138,6 +175,7 @@ export function entradasDoMes(dados: DadosContas, mes: Mes, hoje: Data): Entrada
       data: e.data,
       valor: e.valor,
       entrada: e,
+      noMes: mesDe(e.data) === mes,
       comNota: !!e.empresaId,
     }))
   const devolucoes: DevolucaoRecebida[] = dados.movimentosDivida
@@ -171,6 +209,8 @@ export function entradasDoMes(dados: DadosContas, mes: Mes, hoje: Data): Entrada
     recebido,
     pausados,
     faltaReceber: somar(aReceber),
-    jaRecebido: somar(recebido),
+    jaRecebido: somar(
+      entradas.filter((e) => e.noMes && compararDatas(e.data, dados.config.dataInicio) >= 0),
+    ),
   }
 }

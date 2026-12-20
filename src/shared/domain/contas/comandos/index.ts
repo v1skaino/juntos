@@ -18,6 +18,12 @@ export {
 export { apagarConta, salvarConta } from './conta'
 export { contaDaDevolucao, devolucao, salvarMovimentoDivida, type ContaDaDevolucao } from './divida'
 export { marcarDasn, salvarEmpresa } from './empresa'
-export { receber, salvarEntrada, salvarRecebimento } from './entrada'
+export {
+  pausarRecebimento,
+  receber,
+  retomarRecebimento,
+  salvarEntrada,
+  salvarRecebimento,
+} from './entrada'
 export { ajustarFatura, pagarFatura } from './fatura'
 export { desmarcarPagamento, pagarComCartao, pagarParcela } from './pagamento'

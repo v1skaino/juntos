@@ -2,7 +2,6 @@ import { fireEvent, screen } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LancarRecebimentoPage } from '@/app/protected/lancar/recebimento/page'
-import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
 import type { AcoesContas } from '@/shared/contexts/contas/context'
 import type { DadosContas } from '@/shared/domain/contas/types'
 import { renderComContas } from '@/test/helpers/render-com-contas'
@@ -27,12 +26,10 @@ function renderRecebimento(
   acoes: Partial<AcoesContas> = {},
 ) {
   return renderComContas(
-    <AvisoDesfazerProvider>
-      <Routes>
-        <Route path="/lancar/recebimento" element={<LancarRecebimentoPage />} />
-        <Route path="*" element={<Local />} />
-      </Routes>
-    </AvisoDesfazerProvider>,
+    <Routes>
+      <Route path="/lancar/recebimento" element={<LancarRecebimentoPage />} />
+      <Route path="*" element={<Local />} />
+    </Routes>,
     { dados: { categorias: [salario, freela], ...dados }, acoes, rota, email: 'lucas@x.com' },
   )
 }
@@ -49,9 +46,12 @@ afterEach(() => {
 describe('LancarRecebimentoPage', () => {
   it('recebimento fixo: salvar, pausar e retomar', async () => {
     const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const pausarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const retomarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const acoes = { salvarRecebimento, pausarRecebimento, retomarRecebimento }
 
-    // Salvar um novo: começa no mês de hoje.
-    const novo = renderRecebimento('/lancar/recebimento', {}, { salvarRecebimento })
+    // Salvar um novo: começa no mês aberto na tela.
+    const novo = renderRecebimento('/lancar/recebimento?mes=2027-02', {}, acoes)
     expect(screen.getByRole('heading', { name: 'Recebimento fixo' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '1500' } })
     fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Studio Lume' } })
@@ -61,7 +61,7 @@ describe('LancarRecebimentoPage', () => {
     await vi.waitFor(() =>
       expect(salvarRecebimento).toHaveBeenCalledWith(
         {
-          desdeMes: '2026-12',
+          desdeMes: '2027-02',
           descricao: 'Studio Lume',
           valor: 150000,
           dia: 5,
@@ -75,36 +75,40 @@ describe('LancarRecebimentoPage', () => {
     novo.unmount()
 
     // Pausar a partir do mês aberto.
-    salvarRecebimento.mockClear()
     const pausar = renderRecebimento(
       '/lancar/recebimento?editar=rec-1&mes=2027-01',
       { recebimentos: [cliente] },
-      { salvarRecebimento },
+      acoes,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
-    await vi.waitFor(() =>
-      expect(salvarRecebimento).toHaveBeenCalledWith({
-        ...cliente,
-        pausas: [{ desde: '2027-01' }],
-      }),
-    )
+    await vi.waitFor(() => expect(pausarRecebimento).toHaveBeenCalledWith('rec-1', '2027-01'))
     expect(await screen.findByTestId('local')).toHaveTextContent('/contas?aba=entradas&mes=2027-01')
     pausar.unmount()
 
     // Retomar.
-    salvarRecebimento.mockClear()
     const pausado = { ...cliente, pausas: [{ desde: '2026-11' }] }
     renderRecebimento(
       '/lancar/recebimento?editar=rec-1&mes=2026-12',
       { recebimentos: [pausado] },
-      { salvarRecebimento },
+      acoes,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Retomar' }))
+    await vi.waitFor(() => expect(retomarRecebimento).toHaveBeenCalledWith('rec-1', '2026-12'))
+  })
+
+  it('novo sem mês na busca começa no mês de hoje', async () => {
+    const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
+    renderRecebimento('/lancar/recebimento', {}, { salvarRecebimento })
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'X' } })
+    fireEvent.change(screen.getByLabelText('Todo dia'), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar recebimento' }))
     await vi.waitFor(() =>
-      expect(salvarRecebimento).toHaveBeenCalledWith({
-        ...cliente,
-        pausas: [{ desde: '2026-11', ate: '2026-12' }],
-      }),
+      expect(salvarRecebimento).toHaveBeenCalledWith(
+        expect.objectContaining({ desdeMes: '2026-12' }),
+        undefined,
+        undefined,
+      ),
     )
   })
 

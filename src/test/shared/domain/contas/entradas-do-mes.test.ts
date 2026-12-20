@@ -63,7 +63,10 @@ describe('entradasDoMes', () => {
     expect(dez.aReceber).toEqual([])
     expect(dez.recebido.map((i) => i.chave)).toEqual(['entrada:e2', 'entrada:e1'])
     expect(dez.recebido[0]).toMatchObject({ tipo: 'entrada', comNota: true })
-    expect(dez.jaRecebido).toBe(194000)
+    expect(dez.recebido.map((i) => i.tipo === 'entrada' && i.noMes)).toEqual([true, false])
+    // Já recebido = o caixa do mês: a de janeiro não conta em dezembro.
+    expect(dez.jaRecebido).toBe(39000)
+    expect(entradasDoMes(dados, '2027-01', HOJE).jaRecebido).toBe(155000)
   })
 
   it('a parte do mês que a pessoa de fora deve aparece a receber; a devolução, no recebido', () => {
@@ -90,7 +93,8 @@ describe('entradasDoMes', () => {
     })
     expect(recebido).toMatchObject([{ tipo: 'devolucao', chave: 'devolvido:dev', valor: 10000 }])
     expect(faltaReceber).toBe(20000)
-    expect(jaRecebido).toBe(10000)
+    // Devolução entra no saldo, mas não nos relatórios de entradas.
+    expect(jaRecebido).toBe(0)
   })
 
   it('acerto entre o casal não entra em Entradas', () => {
@@ -110,5 +114,19 @@ describe('entradasDoMes', () => {
     const doMes = entradasDoMes(dadosVazios({ recebimentos: [pausado] }), '2026-12', HOJE)
     expect(doMes.aReceber).toEqual([])
     expect(doMes.pausados).toEqual([pausado])
+  })
+
+  it('do mês de hoje em diante, a devolução inclui o atrasado de meses anteriores', () => {
+    const dados = dadosVazios({
+      config: { saldoInicial: 0, dataInicio: '2026-11-01' },
+      pessoas: [umaPessoa({ nome: 'Mãe' })],
+      movimentosDivida: [{ ...emprestimo, primeiroVencimento: '2026-11-20' }],
+    })
+    const [dez] = entradasDoMes(dados, '2026-12', HOJE).aReceber
+    expect(dez).toMatchObject({ valor: 60000, atrasadoAnterior: 30000, atrasado: true })
+    expect(dez.tipo === 'devolucao' && dez.contas[0].valor).toBe(60000)
+    // Mês passado: só a parte dele.
+    const [nov] = entradasDoMes(dados, '2026-11', HOJE).aReceber
+    expect(nov).toMatchObject({ valor: 30000, atrasadoAnterior: 0 })
   })
 })

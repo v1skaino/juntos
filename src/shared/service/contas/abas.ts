@@ -5,7 +5,7 @@ import type { DadosContas } from '@/shared/domain/contas/types'
 // string (nunca interpretam `{`, `[`, `TRUE` etc.), `numero`/`centavos`
 // gravam/leem como `number` (centavos exige inteiro), `bool` só nas colunas
 // aqui declaradas (grava `'TRUE'`/`'FALSE'`), `json` só em `alvo`,
-// `alocacao`, `valoresParcelas`, `historicoDas` e `pausas` (objetos/arrays
+// `alocacao`, `valoresParcelas`, `historicoDas`, `pausas` e `valoresPorMes` (objetos/arrays
 // aninhados).
 export type TipoColuna = 'texto' | 'numero' | 'centavos' | 'bool' | 'json' | 'data'
 
@@ -173,6 +173,8 @@ export const ABAS: Record<keyof DadosContas, AbaDefinicao> = {
       c('pausadoDesde', 'texto'),
       c('encerradoDesde', 'texto'),
       c('pausas', 'json'),
+      c('valoresPorMes', 'json'),
+      c('origemId', 'texto'),
       c('criadoEm', 'data'),
       c('criadoPor', 'texto'),
       c('apagadoEm', 'data'),

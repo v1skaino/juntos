@@ -36,6 +36,8 @@ function acoesPadrao(): AcoesContas {
     desmarcarPagamento: resolvida(),
     salvarEntrada: resolvida(),
     salvarRecebimento: resolvida(),
+    pausarRecebimento: resolvida(),
+    retomarRecebimento: resolvida(),
     receber: resolvida(),
     salvarMovimentoDivida: resolvida(),
     devolucao: resolvida(),
