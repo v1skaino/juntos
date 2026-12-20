@@ -3,6 +3,8 @@ import { Folha } from '@/shared/components/contas/folha'
 export type ConfirmarExclusaoProps = {
   aberto: boolean
   texto: string
+  /** Rótulo do botão vinho (padrão "Apagar"; ex.: "Desmarcar" num pagamento). */
+  rotuloConfirmar?: string
   onConfirmar(): void
   onCancelar(): void
 }
@@ -12,6 +14,7 @@ export type ConfirmarExclusaoProps = {
 export function ConfirmarExclusao({
   aberto,
   texto,
+  rotuloConfirmar = 'Apagar',
   onConfirmar,
   onCancelar,
 }: ConfirmarExclusaoProps) {
@@ -24,7 +27,7 @@ export function ConfirmarExclusao({
           onClick={onConfirmar}
           className="bg-vencida min-h-11 rounded-2xl font-medium text-white"
         >
-          Apagar
+          {rotuloConfirmar}
         </button>
         <button
           type="button"

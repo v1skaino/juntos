@@ -132,6 +132,31 @@ describe('apagarConta', () => {
     ])
   })
 
+  it('apagar a compra gerada por "pagar com cartão" é recusado enquanto o pagamento vale', () => {
+    const gerada = umaConta({
+      id: 'gerada',
+      descricao: 'Luz (pago com cartão)',
+      data: '2026-12-15',
+      cartaoId: 'cartao-1',
+    })
+    const viaCartao = umPagamento({
+      id: 'pag-via',
+      alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 },
+      valor: 0,
+      viaCartaoContaId: 'gerada',
+    })
+    const dados = dadosIniciais({ contas: [compra, luz, gerada], pagamentos: [viaCartao] })
+    for (const escopo of ['este', 'proximos', 'todos'] as const) {
+      expect(() => apagarConta(dados, 'gerada', escopo, 1, agora())).toThrow(
+        'Desmarque o pagamento da conta de origem primeiro.',
+      )
+    }
+    // Com o pagamento de origem desmarcado, a compra pode ser apagada.
+    const desmarcado = { ...viaCartao, apagadoEm: HOJE }
+    const depois = dadosIniciais({ contas: [compra, luz, gerada], pagamentos: [desmarcado] })
+    expect(apagarConta(depois, 'gerada', undefined, undefined, agora()).exclusao).toBe(true)
+  })
+
   it('apagar compra com fatura paga é recusado', () => {
     const dados = dadosIniciais({ pagamentos: [umPagamentoDeFatura({ valor: 10000 })] })
     expect(() => apagarConta(dados, 'compra', undefined, undefined, agora())).toThrow(
