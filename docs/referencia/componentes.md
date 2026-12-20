@@ -692,6 +692,45 @@ const salvar = useAcao((conta: ParaSalvar<Conta>) => acoes.salvarConta(conta))
 <ErroDaAcao erro={salvar.erro} />
 ```
 
+## usePessoasDoCasal
+
+`src/shared/hooks/use-pessoas-do-casal.ts`
+
+As duas pessoas do casal (e-mail + primeiro nome), para mostrar "Lucas",
+"Yasmin" em seletores, legendas e nomes de cartão ("Inter de Yasmin") e para
+usar o e-mail como visão do `resumoDoMes`.
+
+**Assinatura**: `usePessoasDoCasal(dados: DadosContas | null): PessoaDoCasal[]`,
+com `PessoaDoCasal = { email: string; nome: string }`. Também exporta
+`primeiroNome(nome, email)`.
+
+**Comportamento importante**
+
+- Quem está logado vem primeiro; o outro vem em seguida (ou a lista tem só
+  um quando ainda não há outro).
+- O outro sai da lista de acesso da planilha (`driveService.listPeople`, uma
+  busca por planilha enquanto o app está aberto; falha não fica guardada) ou,
+  sem ela, do e-mail do casal que mais aparece nos dados (dono, credor, quem
+  pagou, quem criou, preferências) — nunca uma `Pessoa` de fora nem `'junto'`.
+- Nome: primeiro nome do Google; se não houver (ou se o "nome" for um
+  e-mail), o começo do e-mail com maiúscula (`lucas.v@x.com` → `Lucas`).
+- Funciona fora do `SpreadsheetProvider` (só pelos dados), por isso os
+  testes de tela com `renderComContas` já mostram os nomes.
+
+**Exemplo**
+
+```tsx
+const pessoas = usePessoasDoCasal(dados)
+const opcoes = [
+  { valor: 'casal', rotulo: 'Casal' },
+  ...pessoas.map((p) => ({ valor: p.email, rotulo: p.nome })),
+  { valor: 'junto', rotulo: 'junto$' },
+]
+```
+
+**Usado em**: o seletor de visão e os nomes do Resumo
+(`src/app/protected/resumo/hook.tsx`).
+
 ## lerValorDigitado / escreverValor
 
 `src/shared/utils/valor-digitado.ts`
