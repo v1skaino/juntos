@@ -101,12 +101,12 @@ function falta(i: { valor: Centavos; pago: Centavos }): Centavos {
 }
 
 // O que cada pessoa de fora deve devolver no mês (uma linha por pessoa,
-// somando as dívidas dela): a parte do mês e, do mês de hoje em diante, o
+// somando as dívidas dela): a parte do mês e, só no mês de hoje, o
 // atrasado de meses anteriores (a devolução quita o atrasado primeiro).
 // Nada vencido antes de `config.dataInicio` conta como atrasado.
 function devolucoesAReceber(dados: DadosContas, mes: Mes, hoje: Data): DevolucaoAReceber[] {
   const deFora = new Set(dados.pessoas.filter(ativo).map((p) => p.id))
-  const somaAtrasoAnterior = mes >= mesDe(hoje)
+  const somaAtrasoAnterior = mes === mesDe(hoje)
   const vencido = (d: Data) =>
     compararDatas(d, hoje) < 0 && compararDatas(d, dados.config.dataInicio) >= 0
   const porPessoa = new Map<string, DividaAReceber[]>()

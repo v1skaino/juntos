@@ -382,7 +382,10 @@ nova.
   regra da cadeia que vale em `mes` e o plano do escopo:
   - **`este`** — só o **valor** daquele mês: um ajuste `{ mes, valor }` em
     `valoresPorMes` da mesma regra (de novo no mesmo mês, troca o ajuste;
-    `recebimentosDoMes` usa o último de cada mês). Mudar outro campo em "só
+    `recebimentosDoMes` usa o último de cada mês). O valor novo é comparado
+    com o que o mês já vale (`valorDoRecebimento`): igual = nada a gravar;
+    igual ao da regra = tira o ajuste do mês (a coluna fica vazia sem
+    nenhum). A tela de edição já abre com o valor do mês. Mudar outro campo em "só
     este mês" é recusado. `mes` antes do começo da regra é recusado.
     **Apagar** = uma pausa só de `mes` (`pausas += { desde: mes, ate: mes + 1 }`).
   - **`proximos`** — a regra que vale em `mes` termina antes dele
@@ -673,8 +676,8 @@ somar por conta própria:
   marcados (`recebimentosDoMes` sem entrada, com o valor do mês — o ajuste
   "Só este mês", se houver; `atrasado` = passou do dia, desde o início do
   uso do app) e, por pessoa de fora, o que ela deve devolver: a parte do mês
-  (`esteMes` das contas `devem` dela em `contasPorPessoa`) e, do mês de hoje
-  em diante, o atrasado de meses anteriores (`atrasadoAnterior`, a devolução
+  (`esteMes` das contas `devem` dela em `contasPorPessoa`) e, só no mês de
+  hoje, o atrasado de meses anteriores (`atrasadoAnterior`, a devolução
   quita o atrasado primeiro); `contas` traz cada dívida com o valor dela
   (mais de uma = quem deve aos dois do casal escolhe qual). `recebido` (por
   data): as entradas com data no mês ou que marcaram um recebimento deste

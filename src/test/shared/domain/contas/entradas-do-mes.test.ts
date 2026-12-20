@@ -116,17 +116,26 @@ describe('entradasDoMes', () => {
     expect(doMes.pausados).toEqual([pausado])
   })
 
-  it('do mês de hoje em diante, a devolução inclui o atrasado de meses anteriores', () => {
+  it('o atrasado de meses anteriores entra só no mês de hoje', () => {
+    // R$ 100 de novembro em atraso (hoje é 11/12); parcelas de R$ 100 até fevereiro.
     const dados = dadosVazios({
       config: { saldoInicial: 0, dataInicio: '2026-11-01' },
       pessoas: [umaPessoa({ nome: 'Mãe' })],
-      movimentosDivida: [{ ...emprestimo, primeiroVencimento: '2026-11-20' }],
+      movimentosDivida: [
+        { ...emprestimo, valor: 40000, parcelas: 4, primeiroVencimento: '2026-11-20' },
+      ],
     })
     const [dez] = entradasDoMes(dados, '2026-12', HOJE).aReceber
-    expect(dez).toMatchObject({ valor: 60000, atrasadoAnterior: 30000, atrasado: true })
-    expect(dez.tipo === 'devolucao' && dez.contas[0].valor).toBe(60000)
+    expect(dez).toMatchObject({ valor: 20000, atrasadoAnterior: 10000, atrasado: true })
+    expect(dez.tipo === 'devolucao' && dez.contas[0].valor).toBe(20000)
+    expect(entradasDoMes(dados, '2026-12', HOJE).faltaReceber).toBe(20000)
+    for (const mes of ['2027-01', '2027-02']) {
+      const doMes = entradasDoMes(dados, mes, HOJE)
+      expect(doMes.aReceber[0]).toMatchObject({ valor: 10000, atrasadoAnterior: 0 })
+      expect(doMes.faltaReceber).toBe(10000)
+    }
     // Mês passado: só a parte dele.
     const [nov] = entradasDoMes(dados, '2026-11', HOJE).aReceber
-    expect(nov).toMatchObject({ valor: 30000, atrasadoAnterior: 0 })
+    expect(nov).toMatchObject({ valor: 10000, atrasadoAnterior: 0 })
   })
 })

@@ -6,7 +6,7 @@ import type { ParaSalvar } from '@/shared/domain/contas/comandos'
 import { mesDe } from '@/shared/domain/contas/datas'
 import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import type { EscopoEdicao } from '@/shared/domain/contas/editar-regra'
-import { pausadoNoMes } from '@/shared/domain/contas/ocorrencias'
+import { pausadoNoMes, valorDoRecebimento } from '@/shared/domain/contas/ocorrencias'
 import type { Centavos, DadosContas, Mes, Recebimento } from '@/shared/domain/contas/types'
 import { useAcao, type ResultadoAcao } from '@/shared/hooks/use-acao'
 import { useCena } from '@/shared/hooks/use-cena'
@@ -120,7 +120,9 @@ export function useLancarRecebimento(): UseLancarRecebimento {
     : null
 
   const opcoes = useOpcoesDaEntrada(dados, original ?? {})
-  const [valor, setValor] = useState<Centavos | null>(original?.valor ?? null)
+  // A edição parte do valor do mês aberto (o ajuste "Só este mês", se houver).
+  const valorDoMes = original ? valorDoRecebimento(original, mes) : null
+  const [valor, setValor] = useState<Centavos | null>(valorDoMes)
   const [descricao, setDescricao] = useState(original?.descricao ?? '')
   const [diaTexto, setDiaTexto] = useState(original ? String(original.dia) : '')
   const [dono, setDono] = useState(original?.dono ?? opcoes.eu)
@@ -205,7 +207,8 @@ export function useLancarRecebimento(): UseLancarRecebimento {
       return
     }
     const depois = recebimento as Recebimento
-    const mudancas = resumoDasMudancas(original, depois, opcoes, dados)
+    const antes = { ...original, valor: valorDoMes ?? original.valor }
+    const mudancas = resumoDasMudancas(antes, depois, opcoes, dados)
     if (mudancas.length === 0) {
       irParaLista()
       return
@@ -217,8 +220,16 @@ export function useLancarRecebimento(): UseLancarRecebimento {
     const atual = pergunta
     setPergunta(null)
     if (!atual) return
-    if (atual.tipo === 'editar') void salvar.executar(atual.recebimento, escopo)
-    else void apagar.executar(escopo)
+    if (atual.tipo === 'editar') {
+      // Sem mexer no valor, "Este e os próximos"/"Todos" mantêm o da regra
+      // (o valor do mês pode ser só um ajuste dele).
+      const manteveValor = atual.recebimento.valor === valorDoMes
+      const recebimento =
+        manteveValor && escopo !== 'este' && original
+          ? { ...atual.recebimento, valor: original.valor }
+          : atual.recebimento
+      void salvar.executar(recebimento, escopo)
+    } else void apagar.executar(escopo)
   }
 
   return {

@@ -5,7 +5,7 @@ import {
   type EscopoEdicao,
   type PlanoDeEscrita,
 } from '@/shared/domain/contas/editar-regra'
-import { pausadoNoMes } from '@/shared/domain/contas/ocorrencias'
+import { pausadoNoMes, valorDoRecebimento } from '@/shared/domain/contas/ocorrencias'
 import type {
   Centavos,
   DadosContas,
@@ -154,10 +154,13 @@ function editarTodos(
   return resultado(dados, plano, existente.id)
 }
 
+// "Só este mês": o valor novo é comparado com o valor que o mês já tem (o
+// ajuste dele, ou o da regra). Igual ao da regra = tira o ajuste do mês.
 function editarEste(
   dados: DadosContas,
   alvo: Recebimento,
   campos: Record<string, unknown>,
+  valorNovo: Centavos,
   mes: Mes,
 ): ResultadoComando<Recebimento> {
   if (campos.apagadoEm) {
@@ -170,8 +173,10 @@ function editarEste(
     )
   }
   if (Object.keys(campos).some((c) => c !== 'valor')) throw new Error(MENSAGEM_SO_VALOR)
-  const valor = campos.valor as Centavos
-  const valoresPorMes = [...(alvo.valoresPorMes ?? []).filter((v) => v.mes !== mes), { mes, valor }]
+  if (valorNovo === valorDoRecebimento(alvo, mes)) return { plano: PLANO_VAZIO, valor: alvo }
+  const outros = (alvo.valoresPorMes ?? []).filter((v) => v.mes !== mes)
+  const lista = valorNovo === alvo.valor ? outros : [...outros, { mes, valor: valorNovo }]
+  const valoresPorMes = lista.length > 0 ? lista : undefined
   return resultado(
     dados,
     { inserir: {}, atualizar: [atualizar(alvo.id, { valoresPorMes })] },
@@ -266,16 +271,20 @@ export function salvarRecebimento(
   if (!existente || !escopo) return montarSalvar(dados, 'recebimentos', recebimento, agora)
 
   const campos = diferencas(existente, { ...existente, ...recebimento })
-  if (Object.keys(campos).length === 0) return { plano: PLANO_VAZIO, valor: existente }
-  if (escopo === 'todos' || mes === undefined) return editarTodos(dados, existente, campos)
 
   // A regra da cadeia que vale em `mes` (a tela abre a do mês, mas pode ser
   // uma irmã).
-  const alvo = cadeiaDe(dados, existente).find((r) => valeEm(r, mes)) ?? existente
-  if (escopo === 'este') {
+  const alvo =
+    mes === undefined
+      ? existente
+      : (cadeiaDe(dados, existente).find((r) => valeEm(r, mes)) ?? existente)
+  if (escopo === 'este' && mes !== undefined) {
     if (!valeEm(alvo, mes)) throw new Error(MENSAGEM_ANTES_DO_INICIO)
-    return editarEste(dados, alvo, campos, mes)
+    return editarEste(dados, alvo, campos, recebimento.valor ?? alvo.valor, mes)
   }
+
+  if (Object.keys(campos).length === 0) return { plano: PLANO_VAZIO, valor: existente }
+  if (escopo === 'todos' || mes === undefined) return editarTodos(dados, existente, campos)
   return editarProximos(dados, alvo, campos, mes, agora)
 }
 

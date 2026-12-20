@@ -138,6 +138,51 @@ describe('LancarRecebimentoPage', () => {
     )
   })
 
+  it('editar parte do valor do mês: com ajuste de R$ 1 em jan, mostra 1,00 e volta a 70 só em jan', async () => {
+    const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const comAjuste = { ...cliente, valor: 7000, valoresPorMes: [{ mes: '2027-01', valor: 100 }] }
+    renderRecebimento(
+      '/lancar/recebimento?editar=rec-1&mes=2027-01',
+      { recebimentos: [comAjuste] },
+      { salvarRecebimento },
+    )
+
+    expect(screen.getByLabelText('Valor')).toHaveValue('1,00')
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '70,00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar recebimento' }))
+    expect(screen.getByText('Valor: R$ 1,00 → R$ 70,00')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Só este mês' }))
+
+    await vi.waitFor(() =>
+      expect(salvarRecebimento).toHaveBeenCalledWith(
+        { ...comAjuste, valor: 7000 },
+        'este',
+        '2027-01',
+      ),
+    )
+  })
+
+  it('mudar só o nome num mês com ajuste mantém o valor da regra em "Todos os meses"', async () => {
+    const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const comAjuste = { ...cliente, valor: 7000, valoresPorMes: [{ mes: '2027-01', valor: 100 }] }
+    renderRecebimento(
+      '/lancar/recebimento?editar=rec-1&mes=2027-01',
+      { recebimentos: [comAjuste] },
+      { salvarRecebimento },
+    )
+    fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Studio' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar recebimento' }))
+    expect(screen.queryByText(/^Valor:/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Todos os meses' }))
+    await vi.waitFor(() =>
+      expect(salvarRecebimento).toHaveBeenCalledWith(
+        { ...comAjuste, descricao: 'Studio' },
+        'todos',
+        '2027-01',
+      ),
+    )
+  })
+
   it('editar sem mudar nada volta sem perguntar nem gravar', async () => {
     const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
     renderRecebimento(

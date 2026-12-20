@@ -156,6 +156,45 @@ describe('salvarRecebimento com escopo', () => {
     expect(valores(comEsteMes())).toEqual([[150000], [6000], [150000], [150000]])
   })
 
+  it('"este" compara com o valor do mês; voltar ao valor da regra tira o ajuste', () => {
+    const r = umRecebimento({
+      desdeMes: '2026-10',
+      valor: 7000,
+      valoresPorMes: [
+        { mes: '2026-12', valor: 500 },
+        { mes: '2027-01', valor: 100 },
+      ],
+    })
+    const d = dadosVazios({ recebimentos: [r] })
+    const volta = salvarRecebimento(d, { ...r, valor: 7000 }, 'este', '2027-01', agora())
+    expect(volta.plano.atualizar).toEqual([
+      {
+        aba: 'recebimentos',
+        id: 'rec-1',
+        campos: { valoresPorMes: [{ mes: '2026-12', valor: 500 }] },
+      },
+    ])
+    const depois = aplicarPlano(d, volta.plano)
+    expect(recebimentosDoMes(depois, '2027-01')[0].valor).toBe(7000)
+    expect(recebimentosDoMes(depois, '2026-12')[0].valor).toBe(500)
+
+    // O mesmo valor que o mês já tem: nada a gravar.
+    expect(
+      salvarRecebimento(d, { ...r, valor: 100 }, 'este', '2027-01', agora()).plano.atualizar,
+    ).toEqual([])
+
+    // Último ajuste tirado: a coluna fica vazia.
+    const so = umRecebimento({ valor: 7000, valoresPorMes: [{ mes: '2027-01', valor: 100 }] })
+    const limpo = salvarRecebimento(
+      dadosVazios({ recebimentos: [so] }),
+      { ...so, valor: 7000 },
+      'este',
+      '2027-01',
+      agora(),
+    )
+    expect(limpo.plano.atualizar[0].campos).toEqual({ valoresPorMes: undefined })
+  })
+
   it('"este" de novo no mesmo mês troca o ajuste', () => {
     const d = comEsteMes()
     const r = salvarRecebimento(
