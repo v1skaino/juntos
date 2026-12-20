@@ -5,7 +5,8 @@ import { ContasPage } from '@/app/protected/contas/page'
 import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
 import type { DadosContas } from '@/shared/domain/contas/types'
 import { renderComContas } from '@/test/helpers/render-com-contas'
-import { CHAVE_MAE, CHAVE_PAI, HOJE, dadosDasDividas } from '../../dividas/dados'
+import { umMovimentoDivida } from '@/test/shared/domain/contas/dados-de-teste'
+import { CHAVE_MAE, CHAVE_PAI, HOJE, dadosDasDividas, mae } from '../../dividas/dados'
 
 vi.mock('@/shared/hooks/use-cena', () => ({ useCena: vi.fn() }))
 
@@ -71,17 +72,41 @@ describe('AbaDividas', () => {
     expect(linha.getByText('R$ 300,00 este mês')).toBeInTheDocument()
   })
 
-  it('dívidas entre o casal ficam no grupo Entre vocês, e as quitadas no fim', () => {
+  it('dívidas entre o casal ficam em Devem pra vocês (fora do topo) e as quitadas no fim', () => {
     renderAba(dadosDasDividas())
     const titulos = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(titulos).toEqual(['Vocês devem', 'Devem pra vocês', 'Entre vocês', 'Quitadas'])
+    expect(titulos).toEqual(['Vocês devem', 'Devem pra vocês', 'Quitadas'])
 
-    const entreVoces = within(linkDe(encodeURIComponent('lucas@x.com:devem:yasmin@x.com')))
-    expect(entreVoces.getByText('Lucas')).toBeInTheDocument()
-    expect(entreVoces.getByText('deve pra Yasmin')).toBeInTheDocument()
-    expect(entreVoces.getByText('R$ 120,00')).toBeInTheDocument()
+    const casal = within(linkDe(encodeURIComponent('lucas@x.com:devem:yasmin@x.com')))
+    expect(casal.getByText('Lucas')).toBeInTheDocument()
+    expect(casal.getByText('deve pra Yasmin')).toBeInTheDocument()
+    expect(casal.getByText('R$ 120,00')).toBeInTheDocument()
+    // O topo continua só com gente de fora.
+    expect(screen.getByText('Devem pra vocês R$ 3.230,00')).toBeInTheDocument()
 
     expect(screen.getByText('Caixa · quitada em ago/2026')).toBeInTheDocument()
+  })
+
+  it('linha fica em vinho com atraso de outro mês, mesmo sem nada este mês', () => {
+    renderAba({
+      config: { saldoInicial: 0, dataInicio: '2026-11-01' },
+      pessoas: [mae],
+      movimentosDivida: [
+        umMovimentoDivida({
+          id: 'mae-nov',
+          pessoaId: 'p-mae',
+          sentido: 'devem',
+          valor: 10000,
+          data: '2026-10-20',
+          credor: 'yasmin@x.com',
+          parcelas: 1,
+          primeiroVencimento: '2026-11-10',
+        }),
+      ],
+    })
+    const linha = within(linkDe(CHAVE_MAE))
+    expect(linha.queryByText(/este mês/)).not.toBeInTheDocument()
+    expect(linha.getByText('R$ 100,00 atrasado')).toHaveClass('text-vencida')
   })
 
   it('tocar numa dívida abre a dívida por dentro', () => {

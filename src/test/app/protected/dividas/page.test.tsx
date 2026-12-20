@@ -93,6 +93,18 @@ describe('Dívida por dentro (vocês devem)', () => {
     expect(await screen.findByRole('heading', { name: 'Dívida com Pai' })).toBeInTheDocument()
   })
 
+  it('Abater com data antes do início das contas não diz de que mês é o gasto', () => {
+    renderDivida(`/dividas/${CHAVE_PAI}/abater`)
+    digitar('Quanto você pagou', '300')
+    fireEvent.change(screen.getByLabelText(/^Data/), { target: { value: '2026-11-20' } })
+    expect(
+      screen.getByText(
+        (_, el) => el?.tagName === 'P' && el.textContent === 'Depois disso, falta R$ 14.400,00.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/contam como gasto/)).not.toBeInTheDocument()
+  })
+
   it('Aumentar dívida soma', async () => {
     const salvarMovimentoDivida = vi.fn().mockResolvedValue(undefined)
     renderDivida(`/dividas/${CHAVE_PAI}`, { salvarMovimentoDivida })

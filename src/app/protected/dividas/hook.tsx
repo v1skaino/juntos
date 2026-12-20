@@ -29,16 +29,20 @@ export function chaveDaDivida(conta: ChaveDivida): string {
   return encodeURIComponent(`${conta.pessoaId}:${conta.sentido}:${conta.credor}`)
 }
 
-// Lê a chave (já decodificada pelo router): o sentido fica no meio, entre o
-// primeiro e o último ":".
+// Lê a chave (já decodificada pelo router) separando pelo sentido
+// (":devemos:" ou ":devem:"), e não pelos ":" soltos: o que vem antes é a
+// pessoa, o que vem depois é o credor.
 export function lerChave(chave: string | undefined): ChaveDivida | null {
   if (!chave) return null
-  const inicio = chave.indexOf(':')
-  const fim = chave.lastIndexOf(':')
-  if (inicio <= 0 || fim <= inicio) return null
-  const sentido = chave.slice(inicio + 1, fim)
-  if (sentido !== 'devemos' && sentido !== 'devem') return null
-  return { pessoaId: chave.slice(0, inicio), sentido, credor: chave.slice(fim + 1) }
+  for (const sentido of ['devemos', 'devem'] as const) {
+    const separador = `:${sentido}:`
+    const posicao = chave.indexOf(separador)
+    if (posicao <= 0) continue
+    const credor = chave.slice(posicao + separador.length)
+    if (!credor) continue
+    return { pessoaId: chave.slice(0, posicao), sentido, credor }
+  }
+  return null
 }
 
 export function mesmaConta(a: ChaveDivida, b: ChaveDivida): boolean {

@@ -576,7 +576,11 @@ somar por conta própria:
   "Emprestado para" e de empréstimos parcelados) e o sem data. Traz `total`
   (o que falta), `devido` (tudo o que já entrou na conta antes dos
   abatimentos — o "de R$ Y" do "falta X de Y"), `esteMes`, `semData`,
-  `atrasado`, `quitada`, os itens com data e os movimentos. A aba Dívidas, a
+  `atrasado`, `quitada`, os itens com data e os movimentos. Compra
+  emprestada em assinatura só conta até o mês de `hoje` (nunca meses
+  futuros); à vista e parcelada contam todas as parcelas. Por isso `total`,
+  `devido`, `semData` e `atrasado` não dependem do `mes` escolhido — só
+  `esteMes` (itens com data no `mes`). A aba Dívidas, a
   dívida por dentro e o "Abater/Recebi de volta" leem daqui;
   `alocarDevolucao(conta, valor, mes, escolha?)` mostra como um valor se
   divide (atrasados → do mês → futuros → sem data) e recusa com as mesmas

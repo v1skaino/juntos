@@ -129,8 +129,11 @@ export function AbaterPage() {
     setEscolhendo(true)
   }
 
+  // Antes do início das contas o valor não entra em mês nenhum do saldo:
+  // a frase do mês some.
   function textoDoSaldo(v: Centavos): string {
     if (doCasal) return 'Não mexe no saldo do casal.'
+    if (!data || data < dados.config.dataInicio) return ''
     return devemos
       ? `Os ${formatarReais(v)} contam como gasto de ${mesDoSaldo}.`
       : `Os ${formatarReais(v)} voltam para o saldo de ${mesDoSaldo}.`
@@ -169,12 +172,12 @@ export function AbaterPage() {
           <p className="bg-paga/10 text-paga mt-3 rounded-[14px] px-3.5 py-3 text-sm leading-snug">
             {depois > 0 ? (
               <>
-                Depois disso, falta <b className="font-semibold">{formatarReais(depois)}</b>.{' '}
+                Depois disso, falta <b className="font-semibold">{formatarReais(depois)}</b>.
               </>
             ) : (
-              'Depois disso, fica quitada. '
+              'Depois disso, fica quitada.'
             )}
-            {textoDoSaldo(valor)}
+            {textoDoSaldo(valor) && ` ${textoDoSaldo(valor)}`}
           </p>
         )}
 

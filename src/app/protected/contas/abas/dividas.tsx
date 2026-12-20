@@ -19,10 +19,10 @@ import { diaComMes, nomeDoMes } from '../textos'
 
 type GruposDeDividas = {
   vocesDevem: ContaPessoa[]
+  /** Pessoas de fora que devem e as dívidas entre o casal ("Lucas deve pra Yasmin"). */
   devemPraVoces: ContaPessoa[]
-  /** Dívidas entre o próprio casal (Lucas ↔ Yasmin), à parte. */
-  entreVoces: ContaPessoa[]
   quitadas: ContaPessoa[]
+  /** Topo: só com gente de fora. */
   totalVocesDevem: Centavos
   totalDevemPraVoces: Centavos
 }
@@ -31,22 +31,23 @@ function somarTotais(lista: ContaPessoa[]): Centavos {
   return lista.reduce((soma, c) => soma + c.total, 0)
 }
 
-// Contas por pessoa do mês separadas em grupos: com gente de fora, por
-// sentido; entre o casal, num grupo só delas (no fim, fácil de mudar de
-// lugar); quitadas (que já tiveram algo devido) por último.
+// Contas por pessoa do mês em grupos (protótipo aprovado): "Vocês devem"
+// (com gente de fora), "Devem pra vocês" (gente de fora e, por último, as
+// dívidas entre o casal) e as quitadas (que já tiveram algo devido) no fim.
+// Os totais do topo deixam de fora as dívidas entre o casal.
 function agrupar(dados: DadosContas, mes: Mes): GruposDeDividas {
   const contas = contasPorPessoa(dados, mes, hojeLocal())
   const abertas = contas.filter((c) => !c.quitada)
+  const doCasal = abertas.filter((c) => ehDoCasal(dados, c.pessoaId))
   const deFora = abertas.filter((c) => !ehDoCasal(dados, c.pessoaId))
   const vocesDevem = deFora.filter((c) => c.sentido === 'devemos')
-  const devemPraVoces = deFora.filter((c) => c.sentido === 'devem')
+  const devemDeFora = deFora.filter((c) => c.sentido === 'devem')
   return {
     vocesDevem,
-    devemPraVoces,
-    entreVoces: abertas.filter((c) => ehDoCasal(dados, c.pessoaId)),
+    devemPraVoces: [...devemDeFora, ...doCasal],
     quitadas: contas.filter((c) => c.quitada && c.devido > 0),
     totalVocesDevem: somarTotais(vocesDevem),
-    totalDevemPraVoces: somarTotais(devemPraVoces),
+    totalDevemPraVoces: somarTotais(devemDeFora),
   }
 }
 
@@ -118,17 +119,31 @@ function BarraDePago({ conta }: { conta: ContaPessoa }) {
   )
 }
 
+// À direita da linha: o que vence no mês; com qualquer atraso (de qualquer
+// mês passado), em vinho — e, sem nada no mês, quanto está atrasado.
+function SituacaoDoMes({ conta }: { conta: ContaPessoa }) {
+  const atrasada = conta.atrasado > 0
+  if (conta.esteMes <= 0 && !atrasada) return null
+  return (
+    <span className={atrasada ? 'text-vencida' : 'text-forte'}>
+      {conta.esteMes > 0
+        ? `${formatarReais(conta.esteMes)} este mês`
+        : `${formatarReais(conta.atrasado)} atrasado`}
+    </span>
+  )
+}
+
 // Dívidas do mês: "Vocês devem" (falta X de Y, barra e último abatimento),
-// "Devem pra vocês" (total, quanto vence no mês e para quem deve), "Entre
-// vocês" e as quitadas no fim. Sem nada em aberto, o convite para lançar.
+// "Devem pra vocês" (total, quanto vence no mês e para quem deve; inclui
+// as dívidas entre o casal) e as quitadas no fim. Sem nada em aberto, o convite para lançar.
 export function AbaDividas({ mes }: AbaDividasProps) {
   const navigate = useNavigate()
   const grupos = useGrupos(mes)
   const nomeDe = useNomeDaPessoa()
   if (!grupos) return null
 
-  const { vocesDevem, devemPraVoces, entreVoces, quitadas } = grupos
-  const nenhumaAberta = vocesDevem.length + devemPraVoces.length + entreVoces.length === 0
+  const { vocesDevem, devemPraVoces, quitadas } = grupos
+  const nenhumaAberta = vocesDevem.length + devemPraVoces.length === 0
   let secoes = 0
   const primeiro = () => secoes++ === 0
 
@@ -159,6 +174,11 @@ export function AbaDividas({ mes }: AbaDividasProps) {
                   </span>
                   <span>de {formatarReais(conta.devido)}</span>
                 </div>
+                {conta.atrasado > 0 && (
+                  <p className="text-vencida mb-1.5 text-xs">
+                    {formatarReais(conta.atrasado)} atrasado
+                  </p>
+                )}
                 <BarraDePago conta={conta} />
               </LinhaDeDivida>
             )
@@ -168,28 +188,8 @@ export function AbaDividas({ mes }: AbaDividasProps) {
 
       {devemPraVoces.length > 0 && (
         <Grupo titulo="Devem pra vocês" primeiro={primeiro()}>
-          {devemPraVoces.map((conta) => (
-            <LinhaDeDivida key={chaveDaDivida(conta)} conta={conta}>
-              <div className="flex justify-between gap-2 text-[15px]">
-                <span>{nomeDe(conta.pessoaId)}</span>
-                <span>{formatarReais(conta.total)}</span>
-              </div>
-              <div className="text-texto-secundario mt-[3px] flex justify-between gap-2 text-xs">
-                <span>deve pra {nomeDe(conta.credor)}</span>
-                {conta.esteMes > 0 && (
-                  <span className={conta.atrasado > 0 ? 'text-vencida' : 'text-forte'}>
-                    {formatarReais(conta.esteMes)} este mês
-                  </span>
-                )}
-              </div>
-            </LinhaDeDivida>
-          ))}
-        </Grupo>
-      )}
-
-      {entreVoces.length > 0 && (
-        <Grupo titulo="Entre vocês" primeiro={primeiro()}>
-          {entreVoces.map((conta) => {
+          {devemPraVoces.map((conta) => {
+            // Entre o casal com sentido "devemos", quem deve é o credor.
             const devedor = conta.sentido === 'devem' ? conta.pessoaId : conta.credor
             const recebe = conta.sentido === 'devem' ? conta.credor : conta.pessoaId
             return (
@@ -200,11 +200,7 @@ export function AbaDividas({ mes }: AbaDividasProps) {
                 </div>
                 <div className="text-texto-secundario mt-[3px] flex justify-between gap-2 text-xs">
                   <span>deve pra {nomeDe(recebe)}</span>
-                  {conta.esteMes > 0 && (
-                    <span className={conta.atrasado > 0 ? 'text-vencida' : 'text-forte'}>
-                      {formatarReais(conta.esteMes)} este mês
-                    </span>
-                  )}
+                  <SituacaoDoMes conta={conta} />
                 </div>
               </LinhaDeDivida>
             )

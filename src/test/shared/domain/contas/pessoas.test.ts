@@ -10,6 +10,56 @@ import {
 import type { MovimentoDivida } from '@/shared/domain/contas/types'
 
 describe('contasPorPessoa', () => {
+  it('assinatura emprestada conta só até o mês de hoje e o total não depende do mês escolhido', () => {
+    const dados = dadosVazios({
+      config: { saldoInicial: 0, dataInicio: '2026-10-01' },
+      pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],
+      contas: [
+        umaConta({
+          id: 'netflix',
+          descricao: 'Netflix',
+          tipo: 'assinatura',
+          valorTotal: 5000,
+          data: '2026-10-15',
+          dono: 'lucas@x.com',
+          emprestadoPara: 'pessoa-mae',
+        }),
+      ],
+    })
+
+    const [dezembro] = contasPorPessoa(dados, '2026-12', '2026-12-20')
+    expect(dezembro.total).toBe(15000)
+    expect(dezembro.devido).toBe(15000)
+    expect(dezembro.itensComData).toHaveLength(3)
+
+    const [marco] = contasPorPessoa(dados, '2027-03', '2026-12-20')
+    expect(marco.total).toBe(15000)
+    expect(marco.esteMes).toBe(0)
+
+    const [outubro] = contasPorPessoa(dados, '2026-10', '2026-12-20')
+    expect(outubro.total).toBe(15000)
+  })
+
+  it('parcelada emprestada mantém todas as parcelas, inclusive as futuras', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],
+      contas: [
+        umaConta({
+          id: 'tv',
+          tipo: 'parcelada',
+          valorTotal: 60000,
+          parcelas: 6,
+          jaPagas: 0,
+          data: '2026-12-15',
+          emprestadoPara: 'pessoa-mae',
+        }),
+      ],
+    })
+    const [conta] = contasPorPessoa(dados, '2026-12', '2026-12-05')
+    expect(conta.itensComData).toHaveLength(6)
+    expect(conta.total).toBe(60000)
+  })
+
   it('Mãe deve 1000: geladeira 300 este mês + 700 sem data', () => {
     const dados = dadosVazios({
       pessoas: [umaPessoa({ id: 'pessoa-mae', nome: 'Mãe' })],

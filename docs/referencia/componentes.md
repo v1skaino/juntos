@@ -794,7 +794,7 @@ o `ContasProvider` nem relê a planilha.
 Barra fixa no rodapé com o recorte curvo no centro e o "+" redondo (cor
 `onda-1`) encaixado nele. Resumo e Contas à esquerda, Cartões e Ajustes à
 direita (ícones lucide, rótulo de 12 px, aba ativa na cor `forte`; as telas de
-dentro de uma aba, como `/contas/:id`, também marcam a aba). Tocar no "+" abre
+dentro de uma aba, como `/contas/:id`, também marcam a aba; as dívidas, `/dividas/*`, marcam Contas). Tocar no "+" abre
 o `MenuLancar` (`aria-expanded`). Aberto, a barra fica atrás do escurecido e
 o "+" girado 45° na cor `forte`, que vira "Fechar", é desenhado pelo próprio
 menu no mesmo lugar, dentro do diálogo (último focável do foco preso). Ao

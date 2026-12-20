@@ -104,10 +104,11 @@ export function contasPorPessoa(dados: DadosContas, mes: Mes, hoje: Data): Conta
     )
   }
 
-  // Horizonte bem distante para não cortar parcelas futuras de contas
-  // emprestadas do tipo assinatura (não afeta à vista/parcelada: ver
-  // `parcelasDaConta`, que só usa `conta.ateMes` nesses casos).
-  const horizonte = somarMeses(mes, 120)
+  // Assinatura emprestada só conta até o mês de hoje (as próximas ainda não
+  // aconteceram); à vista e parcelada trazem todas as parcelas (o
+  // `parcelasDaConta` só usa este limite em assinaturas). Assim o total não
+  // depende do mês escolhido na tela.
+  const horizonte = mesDe(hoje)
 
   for (const conta of dados.contas) {
     if (!ativo(conta) || !conta.emprestadoPara) continue
