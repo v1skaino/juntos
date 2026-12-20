@@ -92,14 +92,21 @@ Cria uma conta nova (entra como está) ou edita a conta existente — inclusive
 a conta virtual do DAS (`das:<empresaId>`) — a partir da parcela `indice`, no
 `escopo` pedido (ver `editar-regra.ts`).
 
-- Regras, em ordem: 1) `validarConta`: `parcelas` inteiro ≥ 1; `valorTotal`
-  em centavos inteiros e diferente de zero; `valorTotal` negativo só com
-  `cartaoId`; `dia` (se informado) entre 1 e 31. 2) se a conta existe e nada
-  mudou, não grava nada. 3) se mudou, monta o plano da edição no escopo
-  pedido. 4) em criação ou edição, recusa se a mudança alterar o total de
-  alguma fatura já paga.
+- Regras, em ordem: 1) `validarConta`: `parcelas` inteiro ≥ 1 (na
+  assinatura, `parcelas` ausente — célula vazia na planilha — é aceito, porque
+  ela repete sem fim); parcelada com pelo menos 2 parcelas e `jaPagas` (se
+  informado; célula vazia vale zero) inteiro de 0 até `parcelas` (todas
+  pagas = compra quitada) — essas duas só na criação ou quando tipo,
+  parcelas ou já pagas fazem parte da mudança (renomear uma linha antiga
+  nunca trava); `valorTotal` em centavos inteiros e diferente de zero;
+  `valorTotal` negativo só com `cartaoId`; `dia` (se informado) entre 1 e
+  31. 2) se a conta existe e nada mudou, não grava nada. 3) se mudou, monta
+  o plano da edição no escopo pedido. 4) em criação ou edição, recusa se a
+  mudança alterar o total de alguma fatura já paga.
 - Mensagens: `'O número de parcelas precisa ser um número inteiro maior que zero.'`
-  · `'O valor precisa estar em centavos inteiros.'` ·
+  · `'Parcelada precisa de pelo menos 2 parcelas.'` ·
+  `'As parcelas já pagas precisam ser de 0 até o número de parcelas.'` ·
+  `'O valor precisa estar em centavos inteiros.'` ·
   `'O valor precisa ser maior que zero.'` ·
   `'Valor negativo (estorno) só vale para compra no cartão.'` ·
   `'O dia precisa estar entre 1 e 31.'` ·
@@ -110,10 +117,37 @@ a conta virtual do DAS (`das:<empresaId>`) — a partir da parcela `indice`, no
   dívida só trocam o ponteiro da parcela quando a regra muda em "próximos".
 - Retorna: nada.
 - Desfazer: não (não é exclusão).
-- Escopo: `este` (exceção só daquela parcela) · `proximos` (corta a série
-  dali e cria uma regra nova) · `todos` (o padrão — edita a regra toda; os
-  campos de `CAMPOS_DA_SERIE` — descrição, categoria, dono, emprestado para,
-  apagar — também valem pras regras ligadas por `origemId`).
+- Escopo — o que cada um espera na `conta` enviada (contrato de
+  `editar-regra.ts`; a tela manda o campo igual ao atual quando não mexeu
+  nele, e só o que difere vira mudança):
+  - `este` (exceção só daquela parcela): `valorTotal` = o **valor da
+    parcela**; `data` = o novo vencimento (sem cartão) ou uma data de compra
+    que caia na fatura escolhida (com cartão — `dataDeCompraDaFatura(mes,
+    cartao)`, de `fatura-calendario.ts`). Os dois são comparados com a
+    **parcela como está hoje** (com as exceções — `parcelaBaseEAtual`, de
+    `editar-regra.ts`), não com a regra: igual não muda nada; igual ao que a
+    regra daria limpa aquele campo da exceção (a parcela volta a seguir a
+    regra); diferente grava na exceção. Sem nada mudando, nenhuma exceção é
+    criada. `valorTotal` igual ao total da regra só conta como valor da
+    parcela quando é também o valor da parcela pela regra (assim só renomear
+    uma parcelada não vira valor de parcela); `data` igual à da regra só
+    conta na 1ª parcela.
+  - `proximos` (corta a série dali e cria uma regra nova): `data` = a data da
+    parcela editada (mesmas regras de cima); `valorTotal` = o total da série
+    inteira (redividido e cortado a partir da parcela) ou `valoresParcelas`
+    da série inteira (valores à mão por parcela). As exceções das parcelas
+    que passam para a regra nova vão junto, **menos** os campos editados
+    agora (valor, ou vencimento/fatura quando a data ou o cartão mudam); o
+    resto delas (ex.: `removida`) continua. Sobrando uma parcela só, a regra
+    nova é **à vista**.
+  - `todos` (o padrão — edita a regra toda): `data` e `valorTotal` da própria
+    regra (1ª parcela e total). Mudando valor (total, parcelas ou valores à
+    mão) ou data/cartão, as exceções das parcelas desta regra perdem esse
+    campo (o editado vale mais); o resto delas fica.
+  - Em **qualquer** escopo, os campos de `CAMPOS_DA_SERIE` — descrição,
+    categoria, dono, emprestado para — valem para toda a série (a regra
+    editada e as ligadas por `origemId`), no mesmo plano ("nome, categoria e
+    dono mudam em tudo"); apagar (`apagadoEm`) segue o escopo.
 
 ```tsx
 try {

@@ -5,7 +5,7 @@ import {
   garantirFaturasPagasIntactas,
   type EscopoEdicao,
 } from '@/shared/domain/contas/editar-regra'
-import { faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
+import { dataDeCompraDaFatura, faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
 import { parcelasDaConta } from '@/shared/domain/contas/ocorrencias'
 import type { Conta, DadosContas, ExcecaoParcela, Pagamento } from '@/shared/domain/contas/types'
 import {
@@ -121,8 +121,9 @@ describe('editarRegra', () => {
       agora(),
     )
 
+    // O nome novo vale também para as parcelas de antes (regra encerrada).
     expect(plano.atualizar).toEqual([
-      { aba: 'contas', id: 'conta-1', campos: { ateMes: '2027-03' } },
+      { aba: 'contas', id: 'conta-1', campos: { ateMes: '2027-03', descricao: 'Geladeira nova' } },
     ])
     const nova = plano.inserir.contas?.[0] as Conta
     expect(nova).toMatchObject({
@@ -201,7 +202,7 @@ describe('editarRegra', () => {
     const plano = editarRegra(dados, 'conta-1', 2, { descricao: 'x' }, 'proximos', agora())
     const nova = plano.inserir.contas?.[0] as Conta
 
-    expect(plano.atualizar[0].campos).toEqual({ ateMes: '2027-01' })
+    expect(plano.atualizar[0].campos).toEqual({ ateMes: '2027-01', descricao: 'x' })
     expect(faturaDaCompra(nova.data, cartao).mes).toBe('2027-02')
     expect(parcelasDaConta(nova, dados, '2030-01').map((p) => p.mesFatura)).toEqual([
       '2027-02',
@@ -581,5 +582,178 @@ describe('aplicarPlano', () => {
     expect(resultado.contas[1]).toBe(nova)
     // não muda o original
     expect(dados.contas).toEqual([conta])
+  })
+})
+
+describe('editarRegra: nome, categoria, dono e emprestado mudam em tudo', () => {
+  const a = umaConta({ id: 'a', tipo: 'parcelada', parcelas: 10, valorTotal: 100000 })
+  const b = umaConta({ id: 'b', origemId: 'a', tipo: 'parcelada', parcelas: 4 })
+  const outra = umaConta({ id: 'outra' })
+  const dados = dadosVazios({ contas: [a, b, outra] })
+
+  it('só este com só a descrição não cria exceção vazia e renomeia a série inteira', () => {
+    const plano = editarRegra(dados, 'b', 2, { descricao: 'Nova' }, 'este', agora())
+
+    expect(plano).toEqual({
+      inserir: {},
+      atualizar: [
+        { aba: 'contas', id: 'a', campos: { descricao: 'Nova' } },
+        { aba: 'contas', id: 'b', campos: { descricao: 'Nova' } },
+      ],
+    })
+  })
+
+  it('só este com valor e categoria: o valor fica na exceção, a categoria vai para a série', () => {
+    const plano = editarRegra(
+      dados,
+      'a',
+      3,
+      { valorTotal: 15000, categoriaId: 'cat-x', dono: 'yasmin@x.com' },
+      'este',
+      agora(),
+    )
+
+    expect(plano.inserir.excecoes).toEqual([
+      expect.objectContaining({ contaId: 'a', indice: 3, valor: 15000 }),
+    ])
+    expect(plano.inserir.excecoes?.[0]).not.toHaveProperty('categoriaId')
+    expect(plano.atualizar).toEqual([
+      { aba: 'contas', id: 'a', campos: { categoriaId: 'cat-x', dono: 'yasmin@x.com' } },
+      { aba: 'contas', id: 'b', campos: { categoriaId: 'cat-x', dono: 'yasmin@x.com' } },
+    ])
+  })
+
+  it('este e os próximos com a descrição renomeia também as regras de antes', () => {
+    const plano = editarRegra(dados, 'a', 3, { descricao: 'Nova' }, 'proximos', agora())
+
+    expect(plano.inserir.contas).toEqual([expect.objectContaining({ descricao: 'Nova' })])
+    expect(plano.atualizar).toEqual([
+      { aba: 'contas', id: 'a', campos: { ateMes: '2027-01', descricao: 'Nova' } },
+      { aba: 'contas', id: 'b', campos: { descricao: 'Nova' } },
+    ])
+  })
+})
+
+describe('editarRegra: o que foi editado vale mais que as exceções', () => {
+  const cartao = umCartao({ id: 'nubank', diaFechamento: 3, diaVencimento: 10 })
+  // 10x de R$ 300 comprado em 03/12 (1ª fatura em janeiro); a parcela 3
+  // (março) tem exceção: R$ 350 e movida para maio.
+  const notebook = umaConta({
+    id: 'note',
+    tipo: 'parcelada',
+    valorTotal: 300000,
+    parcelas: 10,
+    data: '2026-12-03',
+    cartaoId: 'nubank',
+  })
+  const excecao: ExcecaoParcela = {
+    id: 'exc-3',
+    criadoEm: '2026-12-05',
+    criadoPor: 'lucas@x.com',
+    contaId: 'note',
+    indice: 3,
+    valor: 35000,
+    mesFatura: '2027-05',
+  }
+  const dados = dadosVazios({ cartoes: [cartao], contas: [notebook], excecoes: [excecao] })
+
+  function parcelasDepois(plano: ReturnType<typeof editarRegra>) {
+    const depois = aplicarPlano(dados, plano)
+    return depois.contas.flatMap((c) => parcelasDaConta(c, depois, '2030-12'))
+  }
+
+  it('este e os próximos movendo a data: a parcela 3 vai para junho e maio fica vazio', () => {
+    const plano = editarRegra(
+      dados,
+      'note',
+      3,
+      { data: dataDeCompraDaFatura('2027-06', cartao) },
+      'proximos',
+      agora(),
+    )
+    const faturas = parcelasDepois(plano).map((p) => p.mesFatura)
+
+    expect(faturas).not.toContain('2027-05')
+    expect(faturas).toContain('2027-06')
+    // o valor da exceção (não mexido) continua valendo na parcela movida
+    const copiada = plano.inserir.excecoes?.[0]
+    expect(copiada).toMatchObject({ indice: 1, valor: 35000 })
+    expect(copiada).not.toHaveProperty('mesFatura')
+  })
+
+  it('todos com valor novo: a exceção de valor deixa de valer, a de fatura fica', () => {
+    const plano = editarRegra(dados, 'note', 3, { valorTotal: 400000 }, 'todos', agora())
+    const terceira = parcelasDepois(plano).find((p) => p.indice === 3)
+
+    expect(plano.atualizar).toContainEqual({
+      aba: 'excecoes',
+      id: 'exc-3',
+      campos: { valor: undefined },
+    })
+    expect(terceira).toMatchObject({ valor: 40000, mesFatura: '2027-05' })
+  })
+
+  it('todos com data nova limpa a fatura das exceções e mantém o valor', () => {
+    const plano = editarRegra(dados, 'note', 1, { data: '2027-01-02' }, 'todos', agora())
+
+    expect(plano.atualizar).toContainEqual({
+      aba: 'excecoes',
+      id: 'exc-3',
+      campos: { vencimento: undefined, mesFatura: undefined },
+    })
+  })
+
+  it('exceção que só marca removida não é tocada', () => {
+    const removida: ExcecaoParcela = { ...excecao, id: 'exc-r', indice: 4, removida: true }
+    delete removida.valor
+    delete removida.mesFatura
+    const comRemovida = { ...dados, excecoes: [removida] }
+    const plano = editarRegra(comRemovida, 'note', 1, { valorTotal: 400000 }, 'todos', agora())
+
+    expect(plano.atualizar.filter((a) => a.aba === 'excecoes')).toEqual([])
+  })
+})
+
+describe('editarRegra: só este compara com a parcela, não com a regra', () => {
+  const streaming = umaConta({ id: 'stream', tipo: 'assinatura', valorTotal: 4000 })
+  const excecao: ExcecaoParcela = {
+    id: 'exc-2',
+    criadoEm: '2026-12-05',
+    criadoPor: 'lucas@x.com',
+    contaId: 'stream',
+    indice: 2,
+    valor: 5000,
+  }
+  const dados = dadosVazios({ contas: [streaming], excecoes: [excecao] })
+
+  it('voltar ao valor da regra limpa a exceção da parcela', () => {
+    const plano = editarRegra(dados, 'stream', 2, { valorTotal: 4000 }, 'este', agora())
+
+    expect(plano).toEqual({
+      inserir: {},
+      atualizar: [{ aba: 'excecoes', id: 'exc-2', campos: { valor: undefined } }],
+    })
+    const depois = aplicarPlano(dados, plano)
+    const segunda = parcelasDaConta(streaming, depois, '2027-12').find((p) => p.indice === 2)
+    expect(segunda?.valor).toBe(4000)
+  })
+
+  it('o mesmo valor que a parcela já tem não grava nada', () => {
+    const plano = editarRegra(dados, 'stream', 2, { valorTotal: 5000 }, 'este', agora())
+    expect(plano).toEqual({ inserir: {}, atualizar: [] })
+  })
+
+  it('valor da regra numa parcela sem exceção não cria exceção', () => {
+    const plano = editarRegra(dados, 'stream', 3, { valorTotal: 4000 }, 'este', agora())
+    expect(plano).toEqual({ inserir: {}, atualizar: [] })
+  })
+})
+
+describe('editarRegra: este e os próximos que sobra 1 parcela', () => {
+  it('a regra nova vira à vista', () => {
+    const dados = dadosVazios({ contas: [parcelada] })
+    const plano = editarRegra(dados, 'conta-1', 10, { descricao: 'Última' }, 'proximos', agora())
+
+    expect(plano.inserir.contas?.[0]).toMatchObject({ tipo: 'avista', parcelas: 1 })
   })
 })

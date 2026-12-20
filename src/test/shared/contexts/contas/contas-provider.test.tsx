@@ -511,7 +511,7 @@ describe('ContasProvider', () => {
       expect(plano.inserir.contas).toHaveLength(1)
       expect(plano.atualizar).toEqual(
         expect.arrayContaining([
-          { aba: 'contas', id: 'sofa', campos: { ateMes: '2026-12' } },
+          { aba: 'contas', id: 'sofa', campos: { ateMes: '2026-12', descricao: 'Sofá novo' } },
           expect.objectContaining({ aba: 'pagamentos', id: 'pag-3' }),
         ]),
       )

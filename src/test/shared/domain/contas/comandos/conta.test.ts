@@ -49,6 +49,48 @@ describe('salvarConta', () => {
     })
   })
 
+  it('assinatura sem parcelas na planilha (célula vazia) pode ser editada', () => {
+    const netflix = umaConta({
+      id: 'netflix',
+      descricao: 'Netflix',
+      tipo: 'assinatura',
+      valorTotal: 5590,
+      parcelas: undefined as unknown as number,
+      data: '2026-12-15',
+    })
+    const dados = dadosIniciais({ contas: [netflix] })
+    const { plano } = salvarConta(
+      dados,
+      { ...netflix, descricao: 'Netflix família' },
+      'todos',
+      1,
+      agora(),
+    )
+    expect(plano.atualizar).toEqual([
+      { aba: 'contas', id: 'netflix', campos: { descricao: 'Netflix família' } },
+    ])
+  })
+
+  it('só este compara o valor com o da parcela (exceção) e volta ao da regra', () => {
+    const assinatura = umaConta({ id: 'stream', tipo: 'assinatura', valorTotal: 4000 })
+    const excecao = {
+      id: 'exc-2',
+      criadoEm: '2026-12-05',
+      criadoPor: EMAIL,
+      contaId: 'stream',
+      indice: 2,
+      valor: 5000,
+    }
+    const dados = dadosIniciais({ contas: [assinatura], excecoes: [excecao] })
+
+    // A conta enviada é igual à regra: em "só este", o que conta é a parcela.
+    const { plano } = salvarConta(dados, assinatura, 'este', 2, agora())
+    expect(plano).toEqual({
+      inserir: {},
+      atualizar: [{ aba: 'excecoes', id: 'exc-2', campos: { valor: undefined } }],
+    })
+  })
+
   it('conta existente sem mudança não tem nada a gravar', () => {
     expect(salvarConta(dadosIniciais(), luz, 'todos', 1, agora())).toEqual({
       plano: { inserir: {}, atualizar: [] },

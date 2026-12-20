@@ -248,6 +248,50 @@ em vez da pílula estática — evitando cadastrar duplicada.
 ("De quem é", "Categoria", "Pagamento", "Emprestado para (opcional)" — essa
 última já mostra o padrão `novo` com `"+ Nova pessoa"`).
 
+## EscolherPessoa
+
+`src/shared/components/contas/escolher-pessoa.tsx`
+
+"Emprestado para" (e qualquer escolha de "com quem"): pílulas com
+**Ninguém**, as pessoas de fora cadastradas (`dados.pessoas`, sem as
+arquivadas/apagadas) e **o outro do casal** (de `usePessoasDoCasal`, sem quem está
+usando). Com `permitirNova`, "+ Nova pessoa" cadastra na hora via
+`acoes.salvarPessoa`, sugerindo as parecidas para não duplicar.
+
+**Props**
+
+| Prop | Tipo | Padrão |
+| --- | --- | --- |
+| `valor` | `string \| null` (id de `Pessoa`, e-mail do casal, ou `null` = ninguém) | — |
+| `onChange` | `(v: string \| null) => void` | — |
+| `permitirNova` | `boolean` | `false` |
+
+**Comportamento importante**
+
+- "Ninguém" devolve `null`; a pessoa do casal devolve o e-mail; a de fora, o id.
+- Pessoa arquivada só aparece se for a escolhida (`valor`).
+- "+ Nova pessoa" abre o campo "Nome da pessoa" (focado) e o botão
+  "Adicionar". Ao digitar (2 letras ou mais), mostra "Já cadastrada:" com as
+  pessoas de nome parecido — comparado por `normalizarNome` (sem acento, sem
+  caixa, espaços juntados) — e tocar numa delas escolhe sem criar.
+- "Adicionar" (ou Enter) com um nome igual a um já cadastrado (mesmo
+  normalizado) escolhe o existente; com nome novo chama
+  `acoes.salvarPessoa({ nome })` (espaços sobrando tirados), escolhe a pessoa
+  criada e fecha o campo. Recusa aparece logo abaixo (`ErroDaAcao`) e o campo
+  continua com o que foi digitado. Esc fecha o campo.
+- Precisa de `ContasContext` e da sessão (usa `useContas`, `useSession` e
+  `usePessoasDoCasal`).
+
+**Exemplo**
+
+```tsx
+<EscolherPessoa valor={emprestadoPara} onChange={setEmprestadoPara} permitirNova />
+```
+
+**Nos protótipos**: "Emprestado para (opcional)" em
+`docs/prototipos/cadastro.html` ("Ninguém", "Mãe da Yasmin", "Yasmin",
+"+ Nova pessoa").
+
 ## Folha
 
 `src/shared/components/contas/folha.tsx`
@@ -309,8 +353,12 @@ assinatura ou recebimento fixo: mostra o que mudou e pede o escopo
 | `mudancas` | `string[]` | — |
 | `onEscolher` | `(e: EscopoEdicao) => void` | — |
 | `onCancelar` | `() => void` | — |
+| `escopos` | `EscopoEdicao[] \| undefined` | os três |
 
-`EscopoEdicao` é `'este' \| 'proximos' \| 'todos'`.
+`EscopoEdicao` é `'este' \| 'proximos' \| 'todos'`. `escopos` limita as
+opções (sempre na ordem fixa dos botões) — ex.: ao mudar tipo, parcelas ou
+cartão de uma conta, "Só este mês" não faz sentido e o formulário passa
+`['proximos', 'todos']`.
 
 **Comportamento importante**
 
@@ -852,8 +900,9 @@ const [aberto, setAberto] = useState(false)
 ```
 
 Hoje só a `BarraNavegacao` usa. As rotas `/lancar/*` são registradas pelas
-tasks de cada formulário; até lá, caem no "qualquer caminho" de dentro de
-`ContasRoutes` (`/resumo`), sem desmontar o `ContasProvider`.
+tasks de cada formulário (`/lancar/conta` e `/lancar/cartao` já existem); as
+que ainda não existem caem no "qualquer caminho" de dentro de `ContasRoutes`
+(`/resumo`), sem desmontar o `ContasProvider`.
 
 **Nos protótipos**: `docs/prototipos/cadastro.html`, "1. Ao tocar no +".
 

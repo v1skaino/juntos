@@ -35,4 +35,21 @@ describe('PerguntaEscopo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(onCancelar).toHaveBeenCalledTimes(1)
   })
+
+  it('com escopos, oferece só esses (ex.: sem "Só este mês")', () => {
+    const onEscolher = vi.fn()
+    render(
+      <PerguntaEscopo
+        mudancas={[]}
+        onEscolher={onEscolher}
+        onCancelar={vi.fn()}
+        escopos={['proximos', 'todos']}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Só este mês' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Este e os próximos' }))
+    expect(onEscolher).toHaveBeenCalledWith('proximos')
+    expect(screen.getByRole('button', { name: 'Todos os meses' })).toBeInTheDocument()
+  })
 })
