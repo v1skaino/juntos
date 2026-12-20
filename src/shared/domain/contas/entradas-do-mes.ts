@@ -7,7 +7,7 @@
 // recebimentos fixos" em docs/superpowers/specs/2026-12-11-contas-design.md.
 
 import { compararDatas, mesDe } from '@/shared/domain/contas/datas'
-import { pausadoNoMes, recebimentosDoMes } from '@/shared/domain/contas/ocorrencias'
+import { naoVemNoMes, pausadoNoMes, recebimentosDoMes } from '@/shared/domain/contas/ocorrencias'
 import { contasPorPessoa, type ContaPessoa } from '@/shared/domain/contas/pessoas'
 import type {
   Centavos,
@@ -78,8 +78,10 @@ export type EntradasDoMes = {
   recebido: ItemRecebido[]
   /** Recebimentos fixos que valeriam no mês mas estão pausados. */
   pausados: Recebimento[]
+  /** Recebimentos fixos apagados "Só este mês" (não vêm neste mês). */
+  naoVem: Recebimento[]
   faltaReceber: Centavos
-  /** Só as entradas com data no mês (o caixa do Resumo): sem devoluções. */
+  /** Só as entradas com data no mês, sem devoluções (o "Entrou" do Resumo as inclui). */
   jaRecebido: Centavos
 }
 
@@ -147,9 +149,10 @@ function devolucoesAReceber(dados: DadosContas, mes: Mes, hoje: Data): Devolucao
 // Entradas e recebimentos do mês. Recebido = entradas com data no mês (ou que
 // marcaram um recebimento fixo deste mês, mesmo recebido noutro) e
 // devoluções de pessoas de fora com data no mês (entre o casal o acerto não
-// mexe no saldo, então não aparece aqui). "Já recebido" segue o caixa do
-// Resumo: só entradas com data no mês, sem devoluções (que não contam nos
-// relatórios de entradas).
+// mexe no saldo, então não aparece aqui). "Já recebido" = só as entradas com
+// data no mês (desde o início), sem devoluções. Difere de propósito do
+// "Entrou" do Resumo, que inclui as devoluções (elas entram no saldo); a aba
+// mostra as devoluções num grupo próprio, abaixo das entradas.
 export function entradasDoMes(dados: DadosContas, mes: Mes, hoje: Data): EntradasDoMes {
   const recebimentos: RecebimentoAReceber[] = recebimentosDoMes(dados, mes)
     .filter((o) => !o.entrada)
@@ -196,18 +199,18 @@ export function entradasDoMes(dados: DadosContas, mes: Mes, hoje: Data): Entrada
     }))
   const recebido = [...entradas, ...devolucoes].sort(porData)
 
-  const pausados = dados.recebimentos.filter(
-    (r) =>
-      ativo(r) &&
-      r.desdeMes <= mes &&
-      (r.encerradoDesde === undefined || mes < r.encerradoDesde) &&
-      pausadoNoMes(r, mes),
+  const valeriaNoMes = (r: Recebimento) =>
+    ativo(r) && r.desdeMes <= mes && (r.encerradoDesde === undefined || mes < r.encerradoDesde)
+  const pausados = dados.recebimentos.filter((r) => valeriaNoMes(r) && pausadoNoMes(r, mes))
+  const naoVem = dados.recebimentos.filter(
+    (r) => valeriaNoMes(r) && !pausadoNoMes(r, mes) && naoVemNoMes(r, mes),
   )
 
   return {
     aReceber,
     recebido,
     pausados,
+    naoVem,
     faltaReceber: somar(aReceber),
     jaRecebido: somar(
       entradas.filter((e) => e.noMes && compararDatas(e.data, dados.config.dataInicio) >= 0),

@@ -257,7 +257,32 @@ describe('salvarRecebimento com escopo', () => {
     }
   })
 
-  it('apagar "este" pausa só o mês; "todos" apaga a cadeia inteira', () => {
+  it('apagar "este" grava o mês como "não vem" (ajuste de R$ 0), sem pausa', () => {
+    const d = comProximos()
+    const soEste = salvarRecebimento(
+      d,
+      { ...regra(d, 'novo-1'), apagadoEm: HOJE },
+      'este',
+      '2027-01',
+      agora(),
+    )
+    expect(soEste.plano.atualizar).toEqual([
+      {
+        aba: 'recebimentos',
+        id: 'novo-1',
+        campos: { valoresPorMes: [{ mes: '2027-01', valor: 0 }] },
+      },
+    ])
+    const depois = aplicarPlano(d, soEste.plano)
+    expect(regra(depois, 'novo-1').pausas).toBeUndefined()
+
+    // "Voltar a receber" (retomar no mês) tira o "não vem".
+    const deVolta = aplicarPlano(depois, retomarRecebimento(depois, 'novo-1', '2027-01').plano)
+    expect(valores(deVolta)).toEqual(valores(d))
+    expect(regra(deVolta, 'novo-1').valoresPorMes).toBeUndefined()
+  })
+
+  it('apagar "este" tira o mês; "todos" apaga a cadeia inteira', () => {
     const d = comProximos()
     const soEste = salvarRecebimento(
       d,

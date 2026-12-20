@@ -257,9 +257,15 @@ export function valorDoRecebimento(r: Recebimento, mes: Mes): Centavos {
   return ajustes.length > 0 ? ajustes[ajustes.length - 1].valor : r.valor
 }
 
+// Se o recebimento "não vem" em `mes`: apagado "Só este mês" (o ajuste do mês
+// é R$ 0). Diferente de uma pausa, que vem de "Pausar" e tem "Retomar".
+export function naoVemNoMes(r: Recebimento, mes: Mes): boolean {
+  return (r.valoresPorMes ?? []).some((v) => v.mes === mes) && valorDoRecebimento(r, mes) === 0
+}
+
 // Recebimentos fixos esperados em `mes`: a partir de `desdeMes`, fora das
-// pausas e antes de `encerradoDesde`; junto, a entrada que o marcou como
-// recebido naquele mês, se houver.
+// pausas, antes de `encerradoDesde` e sem os que "não vêm" no mês; junto, a
+// entrada que o marcou como recebido naquele mês, se houver.
 export function recebimentosDoMes(dados: DadosContas, mes: Mes): OcorrenciaRecebimento[] {
   return dados.recebimentos
     .filter(
@@ -267,6 +273,7 @@ export function recebimentosDoMes(dados: DadosContas, mes: Mes): OcorrenciaReceb
         ativo(r) &&
         r.desdeMes <= mes &&
         !pausadoNoMes(r, mes) &&
+        !naoVemNoMes(r, mes) &&
         (r.encerradoDesde === undefined || mes < r.encerradoDesde),
     )
     .map((recebimento) => {

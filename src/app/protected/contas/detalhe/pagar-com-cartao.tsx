@@ -111,7 +111,10 @@ export function PagarComCartao({ conta, parcela, hoje, onVoltar, onPago }: Pagar
         ) : (
           <p className="text-sm">
             Nenhum cartão cadastrado.{' '}
-            <Link to="/lancar/cartao" className="text-forte font-medium underline">
+            <Link
+              to="/lancar/cartao"
+              className="text-forte inline-flex min-h-11 items-center font-medium underline"
+            >
               + Novo cartão
             </Link>
           </p>

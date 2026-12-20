@@ -59,7 +59,9 @@ export type AbaEntradasProps = {
 
 // Lista "Entradas": a receber em cima (recebimentos fixos e a parte do mês
 // das devoluções, com "Recebi"; atrasados em vinho), os pausados (com
-// "Retomar") e o recebido embaixo (tudo que entrou no mês, com ✓ verde).
+// "Retomar"), os apagados "Só este mês" ("não vem este mês", com "Voltar a
+// receber") e o recebido embaixo (as entradas do mês e, num grupo próprio,
+// as devoluções, com ✓ verde).
 // Tocar numa entrada ou recebimento abre o formulário dele; o ✓ de um
 // recebimento fixo ou de uma devolução desmarca (com "Desfazer").
 export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
@@ -95,8 +97,13 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
 
   if (!dados) return null
 
-  const { aReceber, recebido, pausados } = entradas
-  if (aReceber.length === 0 && recebido.length === 0 && pausados.length === 0) {
+  const { aReceber, recebido, pausados, naoVem } = entradas
+  if (
+    aReceber.length === 0 &&
+    recebido.length === 0 &&
+    pausados.length === 0 &&
+    naoVem.length === 0
+  ) {
     return (
       <ConviteVazio
         texto="Nenhuma entrada neste mês."
@@ -132,6 +139,27 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
     if (!atual) return
     setUltimo(atual.item.chave)
     void desmarcar.executar(atual.item)
+  }
+
+  // Entradas em cima (batem com o "já recebidos" do topo) e as devoluções
+  // num grupo próprio embaixo (entram no saldo, mas não no "já recebidos").
+  const devolucoesRecebidas = recebido.filter((item) => item.tipo === 'devolucao')
+  function linhaRecebida(item: ItemRecebido) {
+    return (
+      <div key={item.chave}>
+        <LinhaDeConta
+          dia={diaDe(item.data)}
+          nome={item.tipo === 'entrada' ? item.entrada.descricao : nomeDe(item.movimento.pessoaId)}
+          situacao={situacaoRecebida(item, nomeDe)}
+          valor={item.valor}
+          paga
+          rotuloMarcada="Recebido"
+          onTogglePaga={() => alternarRecebido(item)}
+          onClick={item.tipo === 'entrada' ? () => editarEntrada(item.entrada.id) : undefined}
+        />
+        {ultimo === item.chave && <ErroDaAcao erro={desmarcar.erro} />}
+      </div>
+    )
   }
 
   function tituloDoRecebi(item: ItemAReceber): string {
@@ -184,27 +212,38 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
             {ultimo === `pausado:${r.id}` && <ErroDaAcao erro={retomar.erro} />}
           </div>
         ))}
-      </section>
-
-      <section aria-label="Recebido">
-        {recebido.map((item) => (
-          <div key={item.chave}>
+        {naoVem.map((r) => (
+          <div key={`nao-vem:${r.id}`}>
             <LinhaDeConta
-              dia={diaDe(item.data)}
-              nome={
-                item.tipo === 'entrada' ? item.entrada.descricao : nomeDe(item.movimento.pessoaId)
-              }
-              situacao={situacaoRecebida(item, nomeDe)}
-              valor={item.valor}
-              paga
-              rotuloMarcada="Recebido"
-              onTogglePaga={() => alternarRecebido(item)}
-              onClick={item.tipo === 'entrada' ? () => editarEntrada(item.entrada.id) : undefined}
+              dia={r.dia}
+              nome={r.descricao}
+              situacao={{ texto: `não vem este mês · ${nomeDe(r.dono)}`, tom: 'neutro' }}
+              valor={r.valor}
+              paga={false}
+              acao={{
+                rotulo: 'Voltar a receber',
+                desabilitada: retomar.ocupado,
+                onClick: () => {
+                  setUltimo(`nao-vem:${r.id}`)
+                  void retomar.executar(r)
+                },
+              }}
+              onClick={() => editarRecebimento(r.id)}
             />
-            {ultimo === item.chave && <ErroDaAcao erro={desmarcar.erro} />}
+            {ultimo === `nao-vem:${r.id}` && <ErroDaAcao erro={retomar.erro} />}
           </div>
         ))}
       </section>
+
+      <section aria-label="Recebido">
+        {recebido.filter((item) => item.tipo === 'entrada').map(linhaRecebida)}
+      </section>
+      {devolucoesRecebidas.length > 0 && (
+        <section aria-label="Devoluções" className="mt-4">
+          <h3 className="text-texto-secundario mb-1 text-xs font-medium">Devoluções</h3>
+          {devolucoesRecebidas.map(linhaRecebida)}
+        </section>
+      )}
 
       {recebendo && (
         <FolhaRecebi
@@ -227,6 +266,9 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
               ? `Desmarcar a devolução de ${desmarcando.nome}?`
               : `Desmarcar o recebimento de ${desmarcando.nome}?`
             : ''
+        }
+        titulo={
+          desmarcando?.item.tipo === 'devolucao' ? 'Desmarcar devolução' : 'Desmarcar recebimento'
         }
         rotuloConfirmar="Desmarcar"
         onConfirmar={confirmarDesmarcar}

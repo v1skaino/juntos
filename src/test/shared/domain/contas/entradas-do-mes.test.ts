@@ -24,6 +24,7 @@ describe('entradasDoMes', () => {
       aReceber: [],
       recebido: [],
       pausados: [],
+      naoVem: [],
       faltaReceber: 0,
       jaRecebido: 0,
     })
@@ -137,5 +138,24 @@ describe('entradasDoMes', () => {
     // Mês passado: só a parte dele.
     const [nov] = entradasDoMes(dados, '2026-11', HOJE).aReceber
     expect(nov).toMatchObject({ valor: 10000, atrasadoAnterior: 0 })
+  })
+
+  it('recebimento que "não vem este mês" sai do a receber e vai para naoVem; pausa de verdade fica em pausados', () => {
+    const naoVem = umRecebimento({
+      id: 'rec-nv',
+      descricao: 'Studio Lume',
+      valoresPorMes: [{ mes: '2026-12', valor: 0 }],
+    })
+    const pausado = umRecebimento({ id: 'rec-p', pausas: [{ desde: '2026-12', ate: '2027-01' }] })
+    const r = entradasDoMes(dadosVazios({ recebimentos: [naoVem, pausado] }), '2026-12', HOJE)
+    expect(r.aReceber).toEqual([])
+    expect(r.naoVem.map((x) => x.id)).toEqual(['rec-nv'])
+    expect(r.pausados.map((x) => x.id)).toEqual(['rec-p'])
+    expect(r.faltaReceber).toBe(0)
+
+    // Nos outros meses ele vem normalmente.
+    const jan = entradasDoMes(dadosVazios({ recebimentos: [naoVem] }), '2027-01', HOJE)
+    expect(jan.naoVem).toEqual([])
+    expect(jan.aReceber.map((x) => x.chave)).toEqual(['recebimento:rec-nv'])
   })
 })

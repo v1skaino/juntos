@@ -1,11 +1,10 @@
-import { somarMeses } from '@/shared/domain/contas/datas'
 import {
   aplicarPlano,
   type Agora,
   type EscopoEdicao,
   type PlanoDeEscrita,
 } from '@/shared/domain/contas/editar-regra'
-import { pausadoNoMes, valorDoRecebimento } from '@/shared/domain/contas/ocorrencias'
+import { naoVemNoMes, pausadoNoMes, valorDoRecebimento } from '@/shared/domain/contas/ocorrencias'
 import type {
   Centavos,
   DadosContas,
@@ -163,11 +162,17 @@ function editarEste(
   valorNovo: Centavos,
   mes: Mes,
 ): ResultadoComando<Recebimento> {
+  // Apagar só este mês: o mês "não vem" (ajuste de R$ 0), e não uma pausa —
+  // assim a tela mostra "não vem este mês" com "Voltar a receber", e as
+  // pausas de verdade continuam com "Retomar".
   if (campos.apagadoEm) {
-    const pausas: Pausa[] = [...(alvo.pausas ?? []), { desde: mes, ate: somarMeses(mes, 1) }]
+    const valoresPorMes = [
+      ...(alvo.valoresPorMes ?? []).filter((v) => v.mes !== mes),
+      { mes, valor: 0 },
+    ]
     return resultado(
       dados,
-      { inserir: {}, atualizar: [atualizar(alvo.id, { pausas })] },
+      { inserir: {}, atualizar: [atualizar(alvo.id, { valoresPorMes })] },
       alvo.id,
       true,
     )
@@ -257,7 +262,7 @@ function editarProximos(
 //   a mudança e `origemId` = a antiga) começa em `mes`; as regras da cadeia
 //   que vêm depois recebem a mesma mudança; apagar = nada de `mes` em diante.
 // - `este`: só o valor de `mes` (um ajuste em `valoresPorMes` na mesma
-//   regra); apagar = pausa só de `mes`.
+//   regra); apagar = o mês "não vem" (ajuste de R$ 0 em `valoresPorMes`).
 export function salvarRecebimento(
   dados: DadosContas,
   recebimento: ParaSalvar<Recebimento>,
@@ -330,7 +335,15 @@ function semPausaDesde(x: Recebimento, mes: Mes): object | null {
   }
 }
 
-// O recebimento de volta a partir de `mes`, em toda a cadeia.
+// Sem o "não vem" de `mes` (ajuste de R$ 0 do "Só este mês" apagado).
+function semNaoVem(x: Recebimento, mes: Mes): object | null {
+  if (!naoVemNoMes(x, mes)) return null
+  const resto = (x.valoresPorMes ?? []).filter((v) => v.mes !== mes)
+  return { valoresPorMes: resto.length > 0 ? resto : undefined }
+}
+
+// O recebimento de volta a partir de `mes`, em toda a cadeia (sem a pausa
+// que cobre `mes`); também desfaz o "não vem" de `mes` ("Voltar a receber").
 export function retomarRecebimento(
   dados: DadosContas,
   recebimentoId: string,
@@ -341,8 +354,8 @@ export function retomarRecebimento(
   const atualizacoes = cadeiaDe(dados, r)
     .filter((x) => seguePor(x, mes))
     .flatMap((x) => {
-      const campos = semPausaDesde(x, mes)
-      return campos ? [atualizar(x.id, campos)] : []
+      const campos = { ...semPausaDesde(x, mes), ...semNaoVem(x, mes) }
+      return Object.keys(campos).length > 0 ? [atualizar(x.id, campos)] : []
     })
   return resultado(dados, { inserir: {}, atualizar: atualizacoes }, r.id)
 }

@@ -387,7 +387,15 @@ nova.
     igual ao da regra = tira o ajuste do mês (a coluna fica vazia sem
     nenhum). A tela de edição já abre com o valor do mês. Mudar outro campo em "só
     este mês" é recusado. `mes` antes do começo da regra é recusado.
-    **Apagar** = uma pausa só de `mes` (`pausas += { desde: mes, ate: mes + 1 }`).
+    **Apagar** = o mês "não vem": um ajuste `{ mes, valor: 0 }` em
+    `valoresPorMes` (troca o ajuste que o mês já tinha), e não uma pausa —
+    uma pausa de um mês (`{ desde, ate: desde + 1 }`) é igual a "Pausar" e
+    depois "Retomar" no mês seguinte, então os dados não diriam qual foi.
+    `naoVemNoMes(r, mes)` (`ocorrencias.ts`) diz se o mês "não vem";
+    `recebimentosDoMes` deixa esse mês de fora (nada a receber, nada
+    atrasado) e a aba Entradas mostra "não vem este mês" com "Voltar a
+    receber" (`retomarRecebimento` no mês). Pausas antigas de um mês, de
+    antes dessa mudança, continuam aparecendo como pausa ("Retomar").
   - **`proximos`** — a regra que vale em `mes` termina antes dele
     (`encerradoDesde = mes`, ou o fim que já tinha, se mais cedo) e uma
     regra nova, com a mudança e `origemId` = a antiga, começa em `mes` (os
@@ -439,10 +447,13 @@ dela).
 Volta o recebimento a partir de `mes`, em toda a cadeia: a pausa que cobre
 `mes` termina nele (ou some, se começava nele), as pausas sem fim que
 começam depois somem e o `pausadoDesde` legado vira uma pausa em `pausas`.
-Pausas de um mês só mais à frente ("Só este mês" apagado) ficam.
+Pausas de um mês só mais à frente ficam. Se `mes` "não vem" ("Só este mês"
+apagado, ajuste de R$ 0), o ajuste do mês sai: é o "Voltar a receber" da aba
+Entradas.
 
 - Regras e mensagens: como `pausarRecebimento`.
-- Grava: aba `recebimentos` (`pausas`, limpa `pausadoDesde`).
+- Grava: aba `recebimentos` (`pausas`, limpa `pausadoDesde`; `valoresPorMes`
+  quando tira o "não vem").
 - Retorna: o recebimento. Desfazer: não. Escopo: não se aplica.
 
 ```tsx
@@ -690,7 +701,8 @@ somar por conta própria:
   mês (`noMes` = a data é do mês; `comNota` = ligada a uma empresa) e as
   devoluções (abatimentos `devem`) de pessoas de fora com data no mês —
   acerto entre o casal não aparece. `pausados`: recebimentos que valeriam no
-  mês mas estão pausados. `faltaReceber` soma o `aReceber`; `jaRecebido`
+  mês mas estão pausados. `naoVem`: os apagados "Só este mês" naquele mês
+  (`naoVemNoMes`), fora do `aReceber`. `faltaReceber` soma o `aReceber`; `jaRecebido`
   soma só as entradas com data no mês (desde o início), **sem** devoluções.
   Por isso difere de propósito do "Entrou" do Resumo, que inclui as
   devoluções (elas entram no saldo). Na lista, as devoluções recebidas ficam

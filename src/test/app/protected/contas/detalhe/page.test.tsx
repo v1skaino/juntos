@@ -168,6 +168,15 @@ describe('DetalheContaPage', () => {
     )
   })
 
+  it('pagar com cartão sem cartão cadastrado: o + Novo cartão tem alvo de toque de 44px', () => {
+    renderDetalhe('/contas/luz?indice=4', dadosDaLuz({ cartoes: [] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pagar com cartão' }))
+    expect(screen.getByText(/Nenhum cartão cadastrado/)).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: '+ Novo cartão' })
+    expect(link).toHaveAttribute('href', '/lancar/cartao')
+    expect(link).toHaveClass('min-h-11')
+  })
+
   it('pagar com cartão numa fatura já paga mostra a mensagem do domínio', async () => {
     const mensagem =
       'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'

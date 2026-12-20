@@ -208,8 +208,10 @@ describe('Aba Entradas', () => {
     renderEntradas({ recebimentos: [studio], entradas: [marcada] }, { salvarEntrada })
 
     fireEvent.click(within(linha('Studio Lume')).getByRole('button', { name: 'Recebido' }))
-    expect(screen.getByText('Desmarcar o recebimento de Studio Lume?')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Desmarcar' }))
+    const folha = screen.getByRole('dialog', { name: 'Desmarcar recebimento' })
+    expect(within(folha).getByText('Desmarcar recebimento')).toBeInTheDocument()
+    expect(within(folha).getByText('Desmarcar o recebimento de Studio Lume?')).toBeInTheDocument()
+    fireEvent.click(within(folha).getByRole('button', { name: 'Desmarcar' }))
 
     await vi.waitFor(() =>
       expect(salvarEntrada).toHaveBeenCalledWith({ ...marcada, apagadoEm: '2026-12-11' }),
@@ -225,6 +227,50 @@ describe('Aba Entradas', () => {
 
     fireEvent.click(screen.getByText('Salário'))
     expect(screen.getByTestId('local')).toHaveTextContent('/lancar/entrada?editar=sal')
+  })
+
+  it('Recebido: devoluções num grupo próprio, e as entradas acima batem com o já recebidos', () => {
+    renderEntradas({
+      entradas: [
+        umaEntrada({ id: 'sal', descricao: 'Salário', valor: 660000, data: '2026-12-05' }),
+        umaEntrada({ id: 'freela', descricao: 'Freela', valor: 390000, data: '2026-12-10' }),
+      ],
+      movimentosDivida: [
+        umMovimentoDivida({
+          id: 'dev',
+          pessoaId: 'mae',
+          tipo: 'abatimento',
+          valor: 5000,
+          data: '2026-12-09',
+        }),
+      ],
+      pessoas: [mae],
+    })
+
+    expect(screen.getByText('R$ 10.500,00 já recebidos')).toBeInTheDocument()
+    const recebido = screen.getByRole('region', { name: 'Recebido' })
+    const entradas = within(recebido).getAllByRole('button', { name: 'Recebido' })
+    expect(entradas).toHaveLength(2)
+
+    const devolucoes = screen.getByRole('region', { name: 'Devoluções' })
+    expect(within(devolucoes).getByText('Devoluções')).toBeInTheDocument()
+    expect(within(devolucoes).getByText('Mãe da Yasmin')).toBeInTheDocument()
+    expect(within(recebido).queryByText('Mãe da Yasmin')).not.toBeInTheDocument()
+  })
+
+  it('recebimento apagado "Só este mês" aparece como não vem este mês, com Voltar a receber', async () => {
+    const retomarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const naoVem = umRecebimento({
+      descricao: 'Studio Lume',
+      valoresPorMes: [{ mes: '2026-12', valor: 0 }],
+    })
+    renderEntradas({ recebimentos: [naoVem] }, { retomarRecebimento })
+
+    expect(screen.getByText('não vem este mês · Lucas')).toBeInTheDocument()
+    expect(screen.queryByText(/pausado/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Recebi' })).not.toBeInTheDocument()
+    fireEvent.click(within(linha('Studio Lume')).getByRole('button', { name: 'Voltar a receber' }))
+    await vi.waitFor(() => expect(retomarRecebimento).toHaveBeenCalledWith('rec-1', '2026-12'))
   })
 
   it('recebimento pausado aparece com Retomar', async () => {
