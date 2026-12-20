@@ -205,6 +205,45 @@ describe('ContasPage', () => {
     expect(screen.getByTestId('local')).toHaveTextContent('/cartoes/cartao-1/2026-12')
   })
 
+  it.each([false, true])(
+    'quadradinho da fatura (paga: %s) abre o pagamento da fatura sem pagar direto',
+    async (paga) => {
+      const pagarFatura = vi.fn().mockResolvedValue(undefined)
+      const desmarcarPagamento = vi.fn().mockResolvedValue(undefined)
+      const compra = umaConta({
+        id: 'compra',
+        descricao: 'Mercado',
+        valorTotal: 50000,
+        data: '2026-12-01',
+        cartaoId: 'cartao-1',
+      })
+      const pagamentos = paga
+        ? [
+            umPagamento({
+              id: 'pag-fatura',
+              alvo: { tipo: 'fatura', cartaoId: 'cartao-1', mes: '2026-12' },
+              valor: 50000,
+              data: '2026-12-10',
+            }),
+          ]
+        : []
+      renderContas(
+        { cartoes: [umCartao({ apelido: 'Nubank' })], contas: [compra], pagamentos },
+        { pagarFatura, desmarcarPagamento },
+      )
+      fireEvent.click(
+        within(linha('Fatura Nubank')).getByRole('button', {
+          name: paga ? 'Paga' : 'Marcar como paga',
+        }),
+      )
+      expect(await screen.findByTestId('local')).toHaveTextContent(
+        '/cartoes/cartao-1/2026-12?acao=pagar',
+      )
+      expect(pagarFatura).not.toHaveBeenCalled()
+      expect(desmarcarPagamento).not.toHaveBeenCalled()
+    },
+  )
+
   it('tocar na conta abre o detalhe da parcela', () => {
     renderContas(dadosDoMes())
     fireEvent.click(screen.getByText('Carro'))

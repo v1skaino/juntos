@@ -12,6 +12,7 @@ import {
   dadosVazios,
   umaCategoria,
   umaConta,
+  umaEmpresa,
   umCartao,
   umPagamento,
 } from '@/test/shared/domain/contas/dados-de-teste'
@@ -258,6 +259,19 @@ describe('DetalheContaPage', () => {
     )
     expect(screen.getByRole('heading', { name: 'Luz (pago com cartão)' })).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('DAS não tem Editar e leva para a empresa', () => {
+    renderDetalhe('/contas/das:emp-1', {
+      ...dadosDaLuz(),
+      empresas: [umaEmpresa({ nome: 'Lucas MEI', dasValor: 8000, dasDesde: '2026-12' })],
+    })
+    expect(screen.getByRole('heading', { name: 'DAS Lucas MEI' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Editar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver empresa' })).toHaveAttribute(
+      'href',
+      '/ajustes/empresa',
+    )
   })
 
   it('conta que não existe mostra que não foi encontrada', () => {

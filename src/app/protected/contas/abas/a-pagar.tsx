@@ -92,12 +92,7 @@ function situacaoDaFatura(item: FaturaAPagar, usuario: Usuario): SituacaoLinha {
   }
 }
 
-function pagamentoDoItem(item: ItemAPagar): Pagamento | undefined {
-  return item.tipo === 'parcela' ? item.estado.pagamento : item.fatura.pagamento
-}
-
-function textoDoDesmarcar(item: ItemAPagar): string {
-  if (item.tipo === 'fatura') return `Desmarcar o pagamento da fatura ${item.cartao.apelido}?`
+function textoDoDesmarcar(item: ParcelaAPagar): string {
   if (item.estado.status === 'paga-via-cartao') {
     return `Desmarcar o pagamento de ${item.conta.descricao}? A compra no cartão também é apagada.`
   }
@@ -110,9 +105,10 @@ export type AbaAPagarProps = {
 }
 
 // Lista "A pagar": em aberto por vencimento e as pagas esmaecidas no fim. O
-// quadradinho marca como paga pelo valor previsto na data de hoje (a fatura,
-// pelo total) ou, se já está paga, pede para desmarcar; tocar na linha abre
-// o detalhe da conta (ou a fatura do cartão).
+// quadradinho de uma conta fora do cartão marca como paga pelo valor previsto
+// na data de hoje ou, se já está paga, pede para desmarcar; o de uma fatura
+// abre o pagamento da fatura. Tocar na linha abre o detalhe da conta (ou a
+// fatura do cartão).
 export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
   const navigate = useNavigate()
   const { dados, acoes } = useContas()
@@ -121,7 +117,7 @@ export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
   // Item da última ação (marcar ou desmarcar): o erro dela aparece logo
   // abaixo da linha dele.
   const [ultimo, setUltimo] = useState<string | null>(null)
-  const [desmarcando, setDesmarcando] = useState<ItemAPagar | null>(null)
+  const [desmarcando, setDesmarcando] = useState<ParcelaAPagar | null>(null)
 
   const acao = useAcao(async (item: ItemAPagar, pagamentoId?: string) => {
     if (pagamentoId) {
@@ -129,9 +125,9 @@ export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
       avisarExclusao('Pagamento desmarcado')
       return
     }
-    const hoje = hojeLocal()
-    if (item.tipo === 'parcela') await acoes.pagarParcela(item.parcela, item.parcela.valor, hoje)
-    else await acoes.pagarFatura(item.cartao.id, mes, item.fatura.total, hoje)
+    if (item.tipo === 'parcela') {
+      await acoes.pagarParcela(item.parcela, item.parcela.valor, hojeLocal())
+    }
   })
 
   if (!dados) return null
@@ -147,6 +143,12 @@ export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
   }
 
   function alternar(item: ItemAPagar) {
+    // Fatura nunca é paga com um toque: abre o pagamento dela, para conferir
+    // valor e data (e ver o aviso de juros).
+    if (item.tipo === 'fatura') {
+      navigate(`/cartoes/${item.cartao.id}/${mes}?acao=pagar`)
+      return
+    }
     if (acao.ocupado) return
     if (item.paga) {
       setDesmarcando(item)
@@ -159,7 +161,7 @@ export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
   function confirmarDesmarcar() {
     const item = desmarcando
     setDesmarcando(null)
-    const pagamento = item && pagamentoDoItem(item)
+    const pagamento = item?.estado.pagamento
     if (!item || !pagamento) return
     setUltimo(item.chave)
     void acao.executar(item, pagamento.id)

@@ -8,9 +8,6 @@ import { contasComDas } from '@/shared/domain/contas/ocorrencias'
 import { pagamentosDeParcelasApagadas } from '@/shared/domain/contas/pagamentos'
 import type { Conta, DadosContas } from '@/shared/domain/contas/types'
 import { validarConta } from '@/shared/domain/contas/validacoes'
-
-/** Recusa de apagar direto a compra gerada por "pagar com cartão". */
-const MENSAGEM_ORIGEM_PAGA_COM_CARTAO = 'Desmarque o pagamento da conta de origem primeiro.'
 import {
   aplicarSemMexerEmFaturaPaga,
   ativo,
@@ -20,6 +17,9 @@ import {
   type ParaSalvar,
   type ResultadoComando,
 } from './comum'
+
+/** Recusa de apagar direto a compra gerada por "pagar com cartão". */
+const MENSAGEM_ORIGEM_PAGA_COM_CARTAO = 'Desmarque o pagamento da conta de origem primeiro.'
 
 // Conta nova entra como está; conta existente (inclusive o DAS) é editada no
 // escopo pedido a partir da parcela `indice`. Nos dois casos, nada pode mudar

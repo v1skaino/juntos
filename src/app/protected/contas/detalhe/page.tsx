@@ -205,11 +205,16 @@ export function DetalheContaPage() {
           ‹
         </Link>
         <h1 className="flex-1 truncate text-center font-medium">{conta.descricao}</h1>
+        {/* O DAS vem da empresa: muda-se por lá, não no formulário de conta. */}
         <Link
-          to={`/lancar/conta?editar=${encodeURIComponent(conta.id)}&indice=${parcela.indice}`}
+          to={
+            ehDas
+              ? '/ajustes/empresa'
+              : `/lancar/conta?editar=${encodeURIComponent(conta.id)}&indice=${parcela.indice}`
+          }
           className="-mr-1 flex min-h-11 items-center text-[13px]"
         >
-          Editar
+          {ehDas ? 'Ver empresa' : 'Editar'}
         </Link>
       </header>
 

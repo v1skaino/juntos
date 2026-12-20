@@ -115,6 +115,49 @@ describe('aPagarDoMes', () => {
     expect(item).toMatchObject({ tipo: 'parcela', critica: { percentual: 34 } })
   })
 
+  it('parcela paga via cartão conta como paga pelo valor previsto', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [luz],
+      pagamentos: [
+        umPagamento({
+          alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 },
+          valor: 0,
+          viaCartaoContaId: 'gerada',
+          jurosMarcados: 500,
+        }),
+      ],
+    })
+    const { itens, jaPago, faltaPagar, pagas } = aPagarDoMes(dados, '2026-12', HOJE)
+    expect(itens[0]).toMatchObject({ paga: true, valor: 24100 })
+    expect(itens[0].tipo === 'parcela' && itens[0].estado.status).toBe('paga-via-cartao')
+    expect(jaPago).toBe(24100)
+    expect(faltaPagar).toBe(0)
+    expect(pagas).toBe(1)
+  })
+
+  it('deixa de fora parcelas anteriores ao início do uso do app', () => {
+    const parcelada = umaConta({
+      id: 'carro',
+      tipo: 'parcelada',
+      valorTotal: 30000,
+      parcelas: 3,
+      jaPagas: 2,
+      data: '2026-10-20',
+    })
+    const antiga = umaConta({ id: 'antiga', valorTotal: 5000, data: '2026-11-25' })
+    const dados = dadosVazios({
+      config: { saldoInicial: 0, dataInicio: '2026-12-01' },
+      contas: [parcelada, antiga],
+    })
+    // Dezembro é a 3ª parcela (depois das 2 já pagas): entra.
+    expect(aPagarDoMes(dados, '2026-12', HOJE).itens.map((i) => i.chave)).toEqual([
+      'parcela:carro:3',
+    ])
+    // Novembro: parcela 2 já paga antes do app e conta vencida antes do início.
+    expect(aPagarDoMes(dados, '2026-11', HOJE).itens).toEqual([])
+  })
+
   it('mês sem nada não tem itens e soma zero', () => {
     expect(aPagarDoMes(dadosVazios(), '2027-01', HOJE)).toEqual({
       itens: [],

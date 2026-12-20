@@ -141,7 +141,9 @@ voltam juntos no desfazer).
   `'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'`
 - Grava: aba `contas` (`apagadoEm`, ou a exceção/encerramento do escopo
   escolhido); aba `excecoes` quando o escopo é "este"; aba `pagamentos`
-  (apaga os pagamentos das parcelas que sumiram).
+  (apaga os pagamentos das parcelas que sumiram). Apagar a conta de origem
+  paga com cartão apaga o pagamento dela, mas a compra "(pago com cartão)"
+  continua no cartão.
 - Retorna: nada.
 - Desfazer: sim, sempre (toda chamada é exclusão).
 - Escopo: `este` · `proximos` · `todos` (o padrão).
