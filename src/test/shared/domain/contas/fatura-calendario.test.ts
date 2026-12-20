@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  dataDeCompraDaFatura,
   datasDaFatura,
   faturaDaCompra,
   faturaSeguinte,
@@ -168,4 +169,23 @@ describe('faturaDaCompra — sem colisão entre fechamentos consecutivos', () =>
       })
     }
   }
+})
+
+describe('dataDeCompraDaFatura', () => {
+  it('é a véspera do fechamento e cai exatamente na fatura pedida', () => {
+    expect(dataDeCompraDaFatura('2027-03', fecha3Vence10)).toBe('2027-03-02')
+    expect(faturaDaCompra('2027-03-02', fecha3Vence10).mes).toBe('2027-03')
+  })
+
+  it('fechamento no dia 1 volta para o último dia do mês anterior', () => {
+    const fecha1Vence8 = { diaFechamento: 1, diaVencimento: 8 }
+    expect(dataDeCompraDaFatura('2027-03', fecha1Vence8)).toBe('2027-02-28')
+    expect(faturaDaCompra('2027-02-28', fecha1Vence8).mes).toBe('2027-03')
+  })
+
+  it('cartão que vence no mês seguinte ao fechamento (fecha 25, vence 5)', () => {
+    const fecha25Vence5 = { diaFechamento: 25, diaVencimento: 5 }
+    expect(dataDeCompraDaFatura('2027-01', fecha25Vence5)).toBe('2026-12-24')
+    expect(faturaDaCompra('2026-12-24', fecha25Vence5).mes).toBe('2027-01')
+  })
 })

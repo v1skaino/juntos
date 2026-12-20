@@ -254,7 +254,7 @@ em vez da pílula estática — evitando cadastrar duplicada.
 
 "Emprestado para" (e qualquer escolha de "com quem"): pílulas com
 **Ninguém**, as pessoas de fora cadastradas (`dados.pessoas`, sem as
-arquivadas/apagadas) e **o outro do casal** (de `useCasal`, sem quem está
+arquivadas/apagadas) e **o outro do casal** (de `usePessoasDoCasal`, sem quem está
 usando). Com `permitirNova`, "+ Nova pessoa" cadastra na hora via
 `acoes.salvarPessoa`, sugerindo as parecidas para não duplicar.
 
@@ -280,7 +280,7 @@ usando). Com `permitirNova`, "+ Nova pessoa" cadastra na hora via
   criada e fecha o campo. Recusa aparece logo abaixo (`ErroDaAcao`) e o campo
   continua com o que foi digitado. Esc fecha o campo.
 - Precisa de `ContasContext` e da sessão (usa `useContas`, `useSession` e
-  `useCasal`).
+  `usePessoasDoCasal`).
 
 **Exemplo**
 
@@ -291,39 +291,6 @@ usando). Com `permitirNova`, "+ Nova pessoa" cadastra na hora via
 **Nos protótipos**: "Emprestado para (opcional)" em
 `docs/prototipos/cadastro.html` ("Ninguém", "Mãe da Yasmin", "Yasmin",
 "+ Nova pessoa").
-
-## useCasal
-
-`src/shared/hooks/use-casal.ts`
-
-As pessoas do casal, com o primeiro nome, para as pílulas de "De quem é",
-"Dono" e para achar "o outro do casal".
-
-**Assinatura**: `useCasal(): MembroDoCasal[]` — `MembroDoCasal` é
-`{ email: string; nome: string }`.
-
-**Comportamento importante**
-
-- Quem está usando vem primeiro; antes do convite ser aceito, é o único.
-- Os e-mails vêm da lista de acesso da planilha ativa
-  (`driveService.listPeople`, buscada uma vez por planilha e guardada; falha
-  é ignorada) e dos e-mails já gravados nos dados (preferências, quem criou,
-  donos de contas/cartões/entradas, "emprestado para" que não é pessoa de
-  fora).
-- Nome: o primeiro nome do Drive (ou da sessão); sem nome conhecido, o começo
-  do e-mail com a primeira letra maiúscula (`yasmin.s@x.com` → "Yasmin").
-- Fora do `SpreadsheetProvider` (ex.: testes de tela) não consulta o Drive:
-  usa só a sessão e os dados.
-
-**Exemplo**
-
-```tsx
-const casal = useCasal()
-const opcoesDono = [
-  ...casal.map((m) => ({ valor: m.email, rotulo: m.nome })),
-  { valor: 'junto', rotulo: 'junto$' },
-]
-```
 
 ## Folha
 

@@ -3,8 +3,8 @@ import { ErroDaAcao } from '@/shared/components/contas/erro-da-acao'
 import { Pilulas } from '@/shared/components/contas/pilulas'
 import type { Pessoa } from '@/shared/domain/contas/types'
 import { useAcao } from '@/shared/hooks/use-acao'
-import { useCasal } from '@/shared/hooks/use-casal'
 import { useContas } from '@/shared/hooks/use-contas'
+import { usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
 import { useSession } from '@/shared/hooks/use-session'
 
 export type EscolherPessoaProps = {
@@ -39,7 +39,7 @@ function ativa(p: Pessoa): boolean {
 export function EscolherPessoa({ valor, onChange, permitirNova = false }: EscolherPessoaProps) {
   const { dados, acoes } = useContas()
   const { user } = useSession()
-  const casal = useCasal()
+  const casal = usePessoasDoCasal(dados)
   const [criando, setCriando] = useState(false)
   const [nome, setNome] = useState('')
   const campoRef = useRef<HTMLInputElement>(null)

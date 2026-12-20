@@ -6,9 +6,9 @@ import type { ParaSalvar } from '@/shared/domain/contas/comandos'
 import type { Cartao, Centavos } from '@/shared/domain/contas/types'
 import { validarCartao } from '@/shared/domain/contas/validacoes'
 import { useAcao } from '@/shared/hooks/use-acao'
-import { useCasal } from '@/shared/hooks/use-casal'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useContas } from '@/shared/hooks/use-contas'
+import { usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
 import { useSession } from '@/shared/hooks/use-session'
 
 export type CorDoCartao = { cor: string; nome: string }
@@ -34,7 +34,7 @@ export function useLancarCartaoPage() {
 
   const { dados, acoes } = useContas()
   const { user } = useSession()
-  const casal = useCasal()
+  const casal = usePessoasDoCasal(dados)
   const [params] = useSearchParams()
   const voltar = useVoltar('/cartoes')
 

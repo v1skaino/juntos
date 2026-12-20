@@ -27,6 +27,26 @@ describe('validarConta', () => {
     expect(() => validarConta(umaConta({ parcelas: semParcelas }))).toThrow(mensagem)
   })
 
+  it('parcelada precisa de pelo menos 2 parcelas', () => {
+    expect(() => validarConta(umaConta({ tipo: 'parcelada', parcelas: 1 }))).toThrow(
+      'Parcelada precisa de pelo menos 2 parcelas.',
+    )
+    expect(() => validarConta(umaConta({ tipo: 'parcelada', parcelas: 2 }))).not.toThrow()
+  })
+
+  it('já pagas vai de 0 até uma a menos que as parcelas', () => {
+    const mensagem = 'As parcelas já pagas precisam ser de 0 até uma a menos que o total.'
+    const parcelada = { tipo: 'parcelada' as const, parcelas: 10 }
+    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 9 }))).not.toThrow()
+    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 10 }))).toThrow(mensagem)
+    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: -1 }))).toThrow(mensagem)
+    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 1.5 }))).toThrow(mensagem)
+    // Célula vazia na planilha conta como zero.
+    expect(() =>
+      validarConta(umaConta({ ...parcelada, jaPagas: undefined as unknown as number })),
+    ).not.toThrow()
+  })
+
   it('recusa valor zero e valor negativo fora do cartão', () => {
     expect(() => validarConta(umaConta({ valorTotal: 0 }))).toThrow(
       'O valor precisa ser maior que zero.',

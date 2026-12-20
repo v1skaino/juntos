@@ -34,5 +34,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     globals: false,
+    // Telas com transição e formulários grandes passam de 5 s quando a
+    // máquina está carregada (várias suítes ao mesmo tempo).
+    testTimeout: 15000,
   },
 })

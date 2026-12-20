@@ -121,8 +121,9 @@ describe('editarRegra', () => {
       agora(),
     )
 
+    // O nome novo vale também para as parcelas de antes (regra encerrada).
     expect(plano.atualizar).toEqual([
-      { aba: 'contas', id: 'conta-1', campos: { ateMes: '2027-03' } },
+      { aba: 'contas', id: 'conta-1', campos: { ateMes: '2027-03', descricao: 'Geladeira nova' } },
     ])
     const nova = plano.inserir.contas?.[0] as Conta
     expect(nova).toMatchObject({
@@ -201,7 +202,7 @@ describe('editarRegra', () => {
     const plano = editarRegra(dados, 'conta-1', 2, { descricao: 'x' }, 'proximos', agora())
     const nova = plano.inserir.contas?.[0] as Conta
 
-    expect(plano.atualizar[0].campos).toEqual({ ateMes: '2027-01' })
+    expect(plano.atualizar[0].campos).toEqual({ ateMes: '2027-01', descricao: 'x' })
     expect(faturaDaCompra(nova.data, cartao).mes).toBe('2027-02')
     expect(parcelasDaConta(nova, dados, '2030-01').map((p) => p.mesFatura)).toEqual([
       '2027-02',
@@ -581,5 +582,54 @@ describe('aplicarPlano', () => {
     expect(resultado.contas[1]).toBe(nova)
     // não muda o original
     expect(dados.contas).toEqual([conta])
+  })
+})
+
+describe('editarRegra: nome, categoria, dono e emprestado mudam em tudo', () => {
+  const a = umaConta({ id: 'a', tipo: 'parcelada', parcelas: 10, valorTotal: 100000 })
+  const b = umaConta({ id: 'b', origemId: 'a', tipo: 'parcelada', parcelas: 4 })
+  const outra = umaConta({ id: 'outra' })
+  const dados = dadosVazios({ contas: [a, b, outra] })
+
+  it('só este com só a descrição não cria exceção vazia e renomeia a série inteira', () => {
+    const plano = editarRegra(dados, 'b', 2, { descricao: 'Nova' }, 'este', agora())
+
+    expect(plano).toEqual({
+      inserir: {},
+      atualizar: [
+        { aba: 'contas', id: 'a', campos: { descricao: 'Nova' } },
+        { aba: 'contas', id: 'b', campos: { descricao: 'Nova' } },
+      ],
+    })
+  })
+
+  it('só este com valor e categoria: o valor fica na exceção, a categoria vai para a série', () => {
+    const plano = editarRegra(
+      dados,
+      'a',
+      3,
+      { valorTotal: 15000, categoriaId: 'cat-x', dono: 'yasmin@x.com' },
+      'este',
+      agora(),
+    )
+
+    expect(plano.inserir.excecoes).toEqual([
+      expect.objectContaining({ contaId: 'a', indice: 3, valor: 15000 }),
+    ])
+    expect(plano.inserir.excecoes?.[0]).not.toHaveProperty('categoriaId')
+    expect(plano.atualizar).toEqual([
+      { aba: 'contas', id: 'a', campos: { categoriaId: 'cat-x', dono: 'yasmin@x.com' } },
+      { aba: 'contas', id: 'b', campos: { categoriaId: 'cat-x', dono: 'yasmin@x.com' } },
+    ])
+  })
+
+  it('este e os próximos com a descrição renomeia também as regras de antes', () => {
+    const plano = editarRegra(dados, 'a', 3, { descricao: 'Nova' }, 'proximos', agora())
+
+    expect(plano.inserir.contas).toEqual([expect.objectContaining({ descricao: 'Nova' })])
+    expect(plano.atualizar).toEqual([
+      { aba: 'contas', id: 'a', campos: { ateMes: '2027-01', descricao: 'Nova' } },
+      { aba: 'contas', id: 'b', campos: { descricao: 'Nova' } },
+    ])
   })
 })

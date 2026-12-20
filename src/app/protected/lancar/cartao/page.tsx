@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   BotaoSalvar,
   Cabecalho,
@@ -46,6 +46,12 @@ function PreviaDoCartao({
 
 // Lançar ou editar cartão (`docs/prototipos/cadastro.html`, "3. Novo cartão").
 export function LancarCartaoPage() {
+  const [params] = useSearchParams()
+  // Trocar de cartão na mesma rota recomeça o formulário.
+  return <FormularioCartao key={params.get('editar') ?? ''} />
+}
+
+function FormularioCartao() {
   const tela = useLancarCartaoPage()
 
   if (tela.naoEncontrado) {

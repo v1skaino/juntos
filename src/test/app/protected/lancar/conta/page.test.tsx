@@ -3,10 +3,15 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LancarContaPage } from '@/app/protected/lancar/conta/page'
 import type { AcoesContas } from '@/shared/contexts/contas/context'
-import type { DadosContas } from '@/shared/domain/contas/types'
+import { salvarConta as comandoSalvarConta } from '@/shared/domain/contas/comandos'
+import type { EscopoEdicao, PlanoDeEscrita } from '@/shared/domain/contas/editar-regra'
+import { aplicarPlano } from '@/shared/domain/contas/editar-regra'
+import { parcelasDaConta } from '@/shared/domain/contas/ocorrencias'
+import type { Conta, DadosContas } from '@/shared/domain/contas/types'
 import { useCena } from '@/shared/hooks/use-cena'
 import { renderComContas } from '@/test/helpers/render-com-contas'
 import {
+  dadosVazios,
   umaCategoria,
   umaConta,
   umaPessoa,
@@ -309,7 +314,9 @@ describe('LancarContaPage', () => {
     tocar('Salvar conta')
 
     const pergunta = screen.getByRole('dialog')
-    expect(within(pergunta).getByText('Descrição: Notebook → Notebook novo')).toBeInTheDocument()
+    expect(
+      within(pergunta).getByText('Descrição: Notebook → Notebook novo (todos os meses)'),
+    ).toBeInTheDocument()
     expect(salvarConta).not.toHaveBeenCalled()
 
     fireEvent.click(within(pergunta).getByRole('button', { name: 'Este e os próximos' }))
@@ -372,7 +379,7 @@ describe('LancarContaPage', () => {
       acoes: { salvarConta },
     })
 
-    preencher('Valor', '59,90')
+    preencher('Valor deste mês', '59,90')
     tocar('Salvar conta')
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Todos os meses' }),
@@ -380,10 +387,12 @@ describe('LancarContaPage', () => {
 
     await screen.findByText('Tela de contas')
     expect(salvarConta).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'netflix', valorTotal: 5990, parcelas: undefined }),
+      expect.objectContaining({ id: 'netflix', valorTotal: 5990 }),
       'todos',
       1,
     )
+    // A célula vazia continua vazia (não vira "1 parcela").
+    expect(salvarConta.mock.calls[0][0]).not.toHaveProperty('parcelas')
   })
 
   it('editar conta que não existe mais avisa em vez de abrir o formulário', () => {
@@ -403,5 +412,211 @@ describe('LancarContaPage', () => {
     abrir()
     tocar('Voltar')
     expect(await screen.findByText('Tela de contas')).toBeInTheDocument()
+  })
+
+  describe('editar a parcela 3 de uma compra de 10x no cartão', () => {
+    // Compra em 03/12 no cartão que fecha dia 3: 1ª na fatura de janeiro,
+    // a 3ª em março (vence 10/03).
+    const notebook = umaConta({
+      id: 'note',
+      descricao: 'Notebook',
+      tipo: 'parcelada',
+      valorTotal: 300000,
+      parcelas: 10,
+      data: '2026-12-03',
+      cartaoId: 'nubank',
+      dono: 'lucas@x.com',
+      categoriaId: 'cat-compras',
+    })
+    const dados = dadosVazios(dadosPadrao({ contas: [notebook] }))
+
+    // `salvarConta` de verdade (o comando do domínio), guardando o plano.
+    function abrirComDominio() {
+      const planos: PlanoDeEscrita[] = []
+      const salvarConta = vi.fn(async (conta: Conta, escopo?: EscopoEdicao, indice?: number) => {
+        let n = 0
+        const agora = { id: () => `nova-${++n}`, hoje: '2026-12-11', quem: 'lucas@x.com' }
+        planos.push(comandoSalvarConta(dados, conta, escopo, indice, agora).plano)
+      })
+      abrir({ rota: '/lancar/conta?editar=note&indice=3', dados, acoes: { salvarConta } })
+      return { planos, salvarConta }
+    }
+
+    function escolher(escopo: string) {
+      tocar('Salvar conta')
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: escopo }))
+    }
+
+    function faturasDepois(plano: PlanoDeEscrita): string[] {
+      const depois = aplicarPlano(dados, plano)
+      return depois.contas
+        .flatMap((c) => parcelasDaConta(c, depois, '2030-12'))
+        .map((p) => p.mesFatura ?? '')
+        .sort()
+    }
+
+    it('abre com o valor e o vencimento da parcela, e o total à parte', () => {
+      abrirComDominio()
+
+      expect(screen.getByLabelText('Valor da parcela 3 de 10')).toHaveValue('300,00')
+      expect(screen.getByLabelText('Total da compra')).toHaveValue('3.000,00')
+      expect(screen.getByLabelText('Vencimento da parcela')).toHaveValue('2027-03-10')
+      expect(screen.getByText('Fica na fatura de março (vence 10/mar).')).toBeInTheDocument()
+    })
+
+    it('total para 3.200 em Só este mês grava só a parte desta parcela (R$ 320,00)', async () => {
+      const { planos } = abrirComDominio()
+
+      preencher('Total da compra', '3.200,00')
+      expect(screen.getByLabelText('Valor da parcela 3 de 10')).toHaveValue('320,00')
+      tocar('Salvar conta')
+      expect(
+        screen.getByText(
+          'Total da compra: R$ 3.000,00 → R$ 3.200,00 (nos meses que você escolher)',
+        ),
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Só este mês' }))
+
+      await screen.findByText('Tela de contas')
+      expect(planos[0]).toEqual({
+        inserir: {
+          excecoes: [expect.objectContaining({ contaId: 'note', indice: 3, valor: 32000 })],
+        },
+        atualizar: [],
+      })
+    })
+
+    it('mudar o vencimento em Este e os próximos não duplica janeiro nem encurta a série', async () => {
+      const { planos } = abrirComDominio()
+
+      preencher('Vencimento da parcela', '2027-04-10')
+      expect(screen.getByText('Fica na fatura de abril (vence 10/abr).')).toBeInTheDocument()
+      escolher('Este e os próximos')
+
+      await screen.findByText('Tela de contas')
+      expect(faturasDepois(planos[0])).toEqual([
+        '2027-01',
+        '2027-02',
+        '2027-04',
+        '2027-05',
+        '2027-06',
+        '2027-07',
+        '2027-08',
+        '2027-09',
+        '2027-10',
+        '2027-11',
+      ])
+    })
+
+    it('só a descrição em Só este mês não cria exceção vazia e renomeia a série', async () => {
+      const { planos } = abrirComDominio()
+
+      preencher('Descrição', 'Notebook novo')
+      tocar('Salvar conta')
+      expect(
+        screen.getByText('Descrição: Notebook → Notebook novo (todos os meses)'),
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Só este mês' }))
+
+      await screen.findByText('Tela de contas')
+      expect(planos[0]).toEqual({
+        inserir: {},
+        atualizar: [{ aba: 'contas', id: 'note', campos: { descricao: 'Notebook novo' } }],
+      })
+    })
+
+    it('valor da parcela em Este e os próximos vale desta em diante', async () => {
+      const { planos } = abrirComDominio()
+
+      preencher('Valor da parcela 3 de 10', '350,00')
+      escolher('Este e os próximos')
+
+      await screen.findByText('Tela de contas')
+      const nova = planos[0].inserir.contas?.[0] as Conta
+      expect(nova).toMatchObject({ parcelas: 8, valorTotal: 280000 })
+      expect(nova.valoresParcelas).toEqual(Array(8).fill(35000))
+    })
+
+    it('valor da parcela em Todos os meses vira o total das 10', async () => {
+      const { planos } = abrirComDominio()
+
+      preencher('Valor da parcela 3 de 10', '350,00')
+      escolher('Todos os meses')
+
+      await screen.findByText('Tela de contas')
+      expect(planos[0].atualizar).toEqual([
+        { aba: 'contas', id: 'note', campos: { valorTotal: 350000 } },
+      ])
+    })
+
+    it('vencimento em Todos os meses move a série inteira', async () => {
+      const { planos } = abrirComDominio()
+
+      preencher('Vencimento da parcela', '2027-04-10')
+      escolher('Todos os meses')
+
+      await screen.findByText('Tela de contas')
+      expect(faturasDepois(planos[0])).toEqual([
+        '2027-02',
+        '2027-03',
+        '2027-04',
+        '2027-05',
+        '2027-06',
+        '2027-07',
+        '2027-08',
+        '2027-09',
+        '2027-10',
+        '2027-11',
+      ])
+    })
+
+    it('sem mudar nada, Salvar só volta (sem pergunta e sem gravar)', async () => {
+      const { salvarConta } = abrirComDominio()
+
+      tocar('Salvar conta')
+
+      expect(await screen.findByText('Tela de contas')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(salvarConta).not.toHaveBeenCalled()
+    })
+  })
+
+  it('célula vazia (já pagas) não vira mudança', async () => {
+    const salvarConta = vi.fn().mockResolvedValue(undefined)
+    const luz = umaConta({
+      id: 'luz',
+      jaPagas: undefined as unknown as number,
+      categoriaId: 'cat-mercado',
+    })
+    abrir({
+      rota: '/lancar/conta?editar=luz',
+      dados: dadosPadrao({ contas: [luz] }),
+      acoes: { salvarConta },
+    })
+
+    tocar('Salvar conta')
+    expect(await screen.findByText('Tela de contas')).toBeInTheDocument()
+    expect(salvarConta).not.toHaveBeenCalled()
+  })
+
+  it('editar conta de um cartão apagado mantém o cartão', async () => {
+    const salvarConta = vi.fn().mockResolvedValue(undefined)
+    const velho = umCartao({ id: 'velho', apelido: 'Inter', apagadoEm: '2026-12-01' })
+    const compra = umaConta({ id: 'compra', cartaoId: 'velho', categoriaId: 'cat-mercado' })
+    abrir({
+      rota: '/lancar/conta?editar=compra',
+      dados: dadosPadrao({ cartoes: [NUBANK, velho], contas: [compra] }),
+      acoes: { salvarConta },
+    })
+
+    expect(screen.getByRole('button', { name: 'Inter (apagado)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    preencher('Descrição', 'Geladeira nova')
+    tocar('Salvar conta')
+
+    await screen.findByText('Tela de contas')
+    expect(salvarConta.mock.calls[0][0]).toMatchObject({ cartaoId: 'velho' })
   })
 })

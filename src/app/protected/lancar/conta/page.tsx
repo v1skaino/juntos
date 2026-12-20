@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   BotaoSalvar,
   Cabecalho,
@@ -25,6 +25,12 @@ const TIPOS: { valor: TipoConta; rotulo: string }[] = [
 // conta"): valor grande nas ondas, tipo, descrição, parcelas, de quem é,
 // categoria, pagamento, data com a explicação ao vivo e "Emprestado para".
 export function LancarContaPage() {
+  const [params] = useSearchParams()
+  // Trocar de conta (ou de parcela) na mesma rota recomeça o formulário.
+  return <FormularioConta key={`${params.get('editar')}|${params.get('indice')}`} />
+}
+
+function FormularioConta() {
   const tela = useLancarContaPage()
 
   if (tela.naoEncontrada) {
@@ -46,7 +52,12 @@ export function LancarContaPage() {
       <Cabecalho titulo={tela.titulo} onVoltar={tela.voltar} />
 
       <div className="entra mt-[18px]" style={ordem(1)}>
-        <CampoValor valor={tela.valor} onChange={tela.setValor} rotulo="Valor" grande />
+        <CampoValor
+          valor={tela.valor}
+          onChange={tela.setValor}
+          rotulo={tela.rotuloDoValor}
+          grande
+        />
       </div>
 
       <div className="entra mt-[72px]" style={ordem(2)}>
@@ -60,6 +71,12 @@ export function LancarContaPage() {
             className={CLASSE_ENTRADA}
           />
         </Campo>
+
+        {tela.comTotal && (
+          <div className="mt-2.5">
+            <CampoValor valor={tela.total} onChange={tela.setTotal} rotulo="Total da compra" />
+          </div>
+        )}
 
         {tela.tipo === 'parcelada' && (
           <div className="flex gap-2.5">
@@ -101,7 +118,7 @@ export function LancarContaPage() {
         <RotuloDaFileira>Pagamento</RotuloDaFileira>
         <Pilulas opcoes={tela.opcoesPagamento} valor={tela.cartaoId} onChange={tela.setCartaoId} />
 
-        <Campo rotulo={tela.comCartao ? 'Data da compra' : 'Vencimento'} dica={tela.explicacao}>
+        <Campo rotulo={tela.rotuloDaData} dica={tela.explicacao}>
           <input
             type="date"
             value={tela.data}

@@ -8,12 +8,15 @@
 //   próximas → só encerra a regra; todas → marca a série como apagada).
 // - Só esta: `valorTotal` é o valor daquela parcela; `data` é o novo
 //   vencimento (sem cartão) ou uma data de compra cuja fatura passa a ser a
-//   da parcela (com cartão). Outros campos não valem para uma parcela só.
+//   da parcela (com cartão). `CAMPOS_DA_SERIE` (nome, categoria, dono,
+//   emprestado para) mudam a série inteira, no mesmo plano; sem valor nem
+//   data, nenhuma exceção é criada.
 // - Esta e as próximas: `valorTotal` é o total da série inteira (como no
 //   cadastro), redividido e cortado a partir da parcela; `data` é a nova
 //   data da parcela editada. Exceções, pagamentos e alocações de dívida das
 //   parcelas a partir da editada passam para a regra nova (só muda o
-//   ponteiro, nunca valor/data).
+//   ponteiro, nunca valor/data). `CAMPOS_DA_SERIE` mudam também a regra
+//   encerrada e as outras da série.
 // - Todas: campos de valor (valor, parcelas, data…) mudam só a regra editada;
 //   `CAMPOS_DA_SERIE` mudam também as regras ligadas por `origemId`.
 // - DAS (`das:<empresaId>`): só esta = exceção; esta e as próximas = nova
@@ -22,7 +25,7 @@
 
 import { somarMeses } from '@/shared/domain/contas/datas'
 import { dividirEmParcelas } from '@/shared/domain/contas/dinheiro'
-import { datasDaFatura, faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
+import { dataDeCompraDaFatura, faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
 import { faturaDoMes } from '@/shared/domain/contas/faturas'
 import {
   cartaoDaConta,
@@ -62,6 +65,16 @@ const CAMPOS_DA_SERIE = [
   'apagadoEm',
 ] as const satisfies readonly (keyof Conta)[]
 
+// Campos de `CAMPOS_DA_SERIE` (menos apagar) presentes em `mudancas`.
+function camposDaSerie(mudancas: Partial<Conta>, comApagar: boolean): Partial<Conta> {
+  const daSerie: Partial<Conta> = {}
+  for (const campo of CAMPOS_DA_SERIE) {
+    if (campo === 'apagadoEm' && !comApagar) continue
+    if (campo in mudancas) Object.assign(daSerie, { [campo]: mudancas[campo] })
+  }
+  return daSerie
+}
+
 // Campos de registro que nunca vêm da edição.
 function semCamposDeRegistro(mudancas: Partial<Conta>): Partial<Conta> {
   const campos: Partial<Conta> = { ...mudancas }
@@ -70,11 +83,6 @@ function semCamposDeRegistro(mudancas: Partial<Conta>): Partial<Conta> {
   delete campos.criadoPor
   delete campos.origemId
   return campos
-}
-
-function diaAnterior(d: Data): Data {
-  const [ano, mes, dia] = d.split('-').map(Number)
-  return new Date(Date.UTC(ano, mes - 1, dia - 1)).toISOString().slice(0, 10)
 }
 
 // Campos de registro (id, criadoEm, criadoPor) de um item novo.
@@ -98,6 +106,20 @@ function editarSoEsta(
     else campos.vencimento = mudancas.data
   }
 
+  // Nome, categoria, dono e "emprestado para" valem para a série inteira
+  // mesmo editando uma parcela só (no mesmo plano, tudo ou nada). O DAS não
+  // é uma linha de `contas`: lá só a exceção vale.
+  const daSerie = conta.id.startsWith(PREFIXO_DAS) ? {} : camposDaSerie(mudancas, false)
+  const serie: PlanoDeEscrita['atualizar'] =
+    Object.keys(daSerie).length > 0
+      ? regrasDaSerie(dados, conta).map((c) => ({
+          aba: 'contas' as const,
+          id: c.id,
+          campos: daSerie,
+        }))
+      : []
+  if (Object.keys(campos).length === 0) return { inserir: {}, atualizar: serie }
+
   // Atualiza a exceção mais recente (em empate, a última da lista), que é a
   // que vale por último na mesclagem.
   const existente = dados.excecoes
@@ -107,10 +129,13 @@ function editarSoEsta(
       undefined,
     )
   if (existente) {
-    return { inserir: {}, atualizar: [{ aba: 'excecoes', id: existente.id, campos }] }
+    return {
+      inserir: {},
+      atualizar: [{ aba: 'excecoes', id: existente.id, campos }, ...serie],
+    }
   }
   const excecao: ExcecaoParcela = { ...novoRegistro(agora), contaId: conta.id, indice, ...campos }
-  return { inserir: { excecoes: [excecao] }, atualizar: [] }
+  return { inserir: { excecoes: [excecao] }, atualizar: serie }
 }
 
 function editarEstaEProximas(
@@ -125,8 +150,19 @@ function editarEstaEProximas(
   const mesAnterior = somarMeses(posicao.mesCompetencia, -1)
   const ateMes =
     conta.ateMes !== undefined && conta.ateMes < mesAnterior ? conta.ateMes : mesAnterior
-  const encerrar = { aba: 'contas' as const, id: conta.id, campos: { ateMes } }
-  if (mudancas.apagadoEm) return { inserir: {}, atualizar: [encerrar] }
+  if (mudancas.apagadoEm) {
+    return { inserir: {}, atualizar: [{ aba: 'contas', id: conta.id, campos: { ateMes } }] }
+  }
+  // Nome, categoria, dono e "emprestado para" valem também para os meses de
+  // antes (a regra encerrada e as outras regras da série).
+  const daSerie = camposDaSerie(mudancas, false)
+  const encerrar = { aba: 'contas' as const, id: conta.id, campos: { ateMes, ...daSerie } }
+  const outrasDaSerie: PlanoDeEscrita['atualizar'] =
+    Object.keys(daSerie).length > 0
+      ? regrasDaSerie(dados, conta)
+          .filter((c) => c.id !== conta.id)
+          .map((c) => ({ aba: 'contas' as const, id: c.id, campos: daSerie }))
+      : []
 
   const campos = semCamposDeRegistro(mudancas)
   const base: Conta = { ...conta, ...campos }
@@ -136,7 +172,7 @@ function editarEstaEProximas(
   let data: Data
   if (campos.data !== undefined) data = campos.data
   else if (novoCartao) {
-    data = diaAnterior(datasDaFatura(posicao.mesCompetencia, novoCartao).fechamento)
+    data = dataDeCompraDaFatura(posicao.mesCompetencia, novoCartao)
   } else data = posicao.vencimento
 
   let serie: { valorTotal: Centavos; parcelas: number; valoresParcelas?: Centavos[] }
@@ -229,7 +265,7 @@ function editarEstaEProximas(
 
   return {
     inserir: { contas: [nova], ...(excecoes.length > 0 && { excecoes }) },
-    atualizar: [encerrar, ...pagamentos, ...alocacoes],
+    atualizar: [encerrar, ...outrasDaSerie, ...pagamentos, ...alocacoes],
   }
 }
 
@@ -265,10 +301,7 @@ function editarTodas(dados: DadosContas, conta: Conta, mudancas: Partial<Conta>)
     campos.valoresParcelas = undefined
   }
 
-  const daSerie: Partial<Conta> = {}
-  for (const campo of CAMPOS_DA_SERIE) {
-    if (campo in campos) Object.assign(daSerie, { [campo]: campos[campo] })
-  }
+  const daSerie = camposDaSerie(campos, true)
   const outras =
     Object.keys(daSerie).length > 0
       ? regrasDaSerie(dados, conta).filter((c) => c.id !== conta.id)
