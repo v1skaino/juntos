@@ -5,6 +5,7 @@ import { EmpresaPage } from '@/app/protected/ajustes/empresa/page'
 import { InicioPage } from '@/app/protected/ajustes/inicio/page'
 import { AjustesPage } from '@/app/protected/ajustes/page'
 import { CartoesPage } from '@/app/protected/cartoes/page'
+import { DetalheContaPage } from '@/app/protected/contas/detalhe/page'
 import { ContasPage } from '@/app/protected/contas/page'
 import { ConvitePage } from '@/app/protected/convite/page'
 import { PlanilhaPage } from '@/app/protected/planilha/page'
@@ -67,6 +68,7 @@ function ProtectedRoutesSwitch() {
             <Route element={<ContasRoutes />}>
               <Route path="/resumo" element={<ResumoPage />} />
               <Route path="/contas" element={<ContasPage />} />
+              <Route path="/contas/:contaId" element={<DetalheContaPage />} />
               <Route path="/cartoes" element={<CartoesPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />

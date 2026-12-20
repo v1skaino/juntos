@@ -59,6 +59,7 @@ vi.mock('@/shared/components/contas/aviso-desfazer', () => ({
   AvisoDesfazerProvider: ({ children }: { children: ReactNode }) => (
     <div data-testid="aviso-desfazer">{children}</div>
   ),
+  useAvisoDesfazer: () => ({ avisarExclusao: () => undefined }),
 }))
 
 // Marca onde o `TemaProvider` envolve a árvore, com um tema fixo.

@@ -18,6 +18,9 @@ import {
   type ResultadoComando,
 } from './comum'
 
+/** Recusa de apagar direto a compra gerada por "pagar com cartão". */
+const MENSAGEM_ORIGEM_PAGA_COM_CARTAO = 'Desmarque o pagamento da conta de origem primeiro.'
+
 // Conta nova entra como está; conta existente (inclusive o DAS) é editada no
 // escopo pedido a partir da parcela `indice`. Nos dois casos, nada pode mudar
 // o total de uma fatura já paga.
@@ -45,7 +48,11 @@ export function salvarConta(
 }
 
 // Apaga a conta no escopo pedido. Os pagamentos das parcelas que deixam de
-// existir vão junto (e voltam no desfazer).
+// existir vão junto (e voltam no desfazer). A compra gerada por "pagar com
+// cartão" não pode ser apagada direto enquanto o pagamento da conta de
+// origem aponta para ela (a origem ficaria "paga via cartão" valendo zero e
+// o gasto sumiria): é preciso desmarcar esse pagamento, que apaga a compra
+// junto.
 export function apagarConta(
   dados: DadosContas,
   id: string,
@@ -54,6 +61,9 @@ export function apagarConta(
   agora: Agora,
 ): ResultadoComando {
   const regra = editarRegra(dados, id, indice, { apagadoEm: agora.hoje }, escopo, agora)
+  if (dados.pagamentos.some((p) => ativo(p) && p.viaCartaoContaId === id)) {
+    throw new Error(MENSAGEM_ORIGEM_PAGA_COM_CARTAO)
+  }
   const depois = aplicarSemMexerEmFaturaPaga(dados, regra, agora.hoje)
   const plano: PlanoDeEscrita = {
     ...regra,
