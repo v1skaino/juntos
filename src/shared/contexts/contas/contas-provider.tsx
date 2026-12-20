@@ -212,8 +212,8 @@ function ContasProvider({ children }: ContasProviderProps) {
     () => ({
       salvarCartao: (cartao) => executar((d, agora) => comandos.salvarCartao(d, cartao, agora)),
       salvarEntrada: (entrada) => executar((d, agora) => comandos.salvarEntrada(d, entrada, agora)),
-      salvarRecebimento: (recebimento) =>
-        executar((d, agora) => comandos.salvarRecebimento(d, recebimento, agora)),
+      salvarRecebimento: (recebimento, escopo, mes) =>
+        executar((d, agora) => comandos.salvarRecebimento(d, recebimento, escopo, mes, agora)),
       salvarMovimentoDivida: (movimento) =>
         executar((d, agora) => comandos.salvarMovimentoDivida(d, movimento, agora)),
       salvarPessoa: (pessoa) => executar((d, agora) => comandos.salvarPessoa(d, pessoa, agora)),

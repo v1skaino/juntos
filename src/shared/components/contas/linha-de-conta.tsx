@@ -9,15 +9,27 @@ export type SituacaoLinha = {
   tom: TomDaSituacao
 }
 
+/** Botão pequeno no lugar do quadradinho (ex.: "Recebi"). */
+export type AcaoDaLinha = {
+  rotulo: string
+  onClick(): void
+  desabilitada?: boolean
+}
+
 export type LinhaDeContaProps = {
   dia: number
   nome: string
   situacao: SituacaoLinha
-  dono: string
+  /** Sem `dono`, a etiqueta de quem é não aparece. */
+  dono?: string
   valor: Centavos
   paga: boolean
   onTogglePaga?(): void
   onClick?(): void
+  /** Troca o quadradinho por um botão pequeno na cor forte. */
+  acao?: AcaoDaLinha
+  /** Nome do quadradinho marcado para o leitor de tela (padrão "Paga"). */
+  rotuloMarcada?: string
 }
 
 const COR_DO_TOM: Record<TomDaSituacao, string> = {
@@ -39,6 +51,8 @@ export function LinhaDeConta({
   paga,
   onTogglePaga,
   onClick,
+  acao,
+  rotuloMarcada = 'Paga',
 }: LinhaDeContaProps) {
   return (
     <div className="border-divisoria flex items-center gap-2.5 border-b py-2.5 text-[15px]">
@@ -54,27 +68,42 @@ export function LinhaDeConta({
         <div className="truncate">{nome}</div>
         <div className={cn('truncate text-xs', COR_DO_TOM[situacao.tom])}>{situacao.texto}</div>
       </button>
-      <span className="bg-fundo text-forte shrink-0 rounded-full px-2 py-0.5 text-[11px]">
-        {dono}
-      </span>
-      <div className="w-[78px] shrink-0 text-right">{formatarReais(valor)}</div>
-      <button
-        type="button"
-        aria-pressed={paga}
-        aria-label={paga ? 'Paga' : 'Marcar como paga'}
-        onClick={onTogglePaga}
-        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center"
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            'flex h-6 w-6 items-center justify-center rounded-lg text-[13px]',
-            paga ? 'bg-paga text-white' : 'ring-divisoria ring-1',
-          )}
-        >
-          {paga && '✓'}
+      {dono !== undefined && (
+        <span className="bg-fundo text-forte shrink-0 rounded-full px-2 py-0.5 text-[11px]">
+          {dono}
         </span>
-      </button>
+      )}
+      <div className="w-[78px] shrink-0 text-right">{formatarReais(valor)}</div>
+      {acao ? (
+        <button
+          type="button"
+          onClick={acao.onClick}
+          disabled={acao.desabilitada}
+          className="flex min-h-11 shrink-0 items-center justify-center disabled:opacity-60"
+        >
+          <span className="bg-forte rounded-full px-2.5 py-1.5 text-xs font-medium text-white">
+            {acao.rotulo}
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-pressed={paga}
+          aria-label={paga ? rotuloMarcada : 'Marcar como paga'}
+          onClick={onTogglePaga}
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex h-6 w-6 items-center justify-center rounded-lg text-[13px]',
+              paga ? 'bg-paga text-white' : 'ring-divisoria ring-1',
+            )}
+          >
+            {paga && '✓'}
+          </span>
+        </button>
+      )}
     </div>
   )
 }

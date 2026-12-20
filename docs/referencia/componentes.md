@@ -486,11 +486,13 @@ lista, sem abrir o detalhe.
 | `dia` | `number` | — |
 | `nome` | `string` | — |
 | `situacao` | `SituacaoLinha` (`{ texto: string; tom: TomDaSituacao }`) | — |
-| `dono` | `string` | — |
+| `dono` | `string \| undefined` | — |
 | `valor` | `Centavos` | — |
 | `paga` | `boolean` | — |
 | `onTogglePaga` | `(() => void) \| undefined` | — |
 | `onClick` | `(() => void) \| undefined` | — |
+| `acao` | `AcaoDaLinha \| undefined` (`{ rotulo: string; onClick(): void; desabilitada?: boolean }`) | — |
+| `rotuloMarcada` | `string \| undefined` | `'Paga'` |
 
 `TomDaSituacao` é `'vencida' \| 'atencao' \| 'neutro' \| 'paga'` — cada um
 colore o dia e o texto da situação (`vencida` → `text-vencida`, `atencao` →
@@ -506,6 +508,14 @@ colore o dia e o texto da situação (`vencida` → `text-vencida`, `atencao` �
 - Sem `onClick`, o botão da linha (nome + situação) fica `disabled` — não dá
   pra tocar nela.
 - `paga` deixa o nome/situação com `opacity-55`.
+- Sem `dono`, a etiqueta de quem é não aparece (a aba Entradas põe o dono no
+  texto da situação, como no protótipo).
+- Com `acao`, um botão pequeno na cor forte (`"Recebi"`, `"Retomar"`) fica no
+  lugar do quadradinho, com alvo de toque `min-h-11`; `desabilitada` o
+  desliga.
+- `rotuloMarcada` troca o nome do quadradinho marcado para o leitor de tela
+  (ex.: `"Recebido"` na aba Entradas); desmarcado continua
+  `"Marcar como paga"`.
 
 **Exemplo**
 

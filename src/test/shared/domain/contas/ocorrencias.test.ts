@@ -3,7 +3,10 @@ import {
   contaDoDas,
   ocorrenciasDoMes,
   parcelasDaConta,
+  pausadoNoMes,
+  pausarRecebimento,
   recebimentosDoMes,
+  retomarRecebimento,
 } from '@/shared/domain/contas/ocorrencias'
 import type { ExcecaoParcela } from '@/shared/domain/contas/types'
 import {
@@ -492,5 +495,29 @@ describe('pausas de recebimento', () => {
     const dados = dadosVazios({ recebimentos: [umRecebimento({ pausas: [{ desde: '2027-02' }] })] })
 
     expect(recebimentosDoMes(dados, '2027-08')).toEqual([])
+  })
+})
+
+describe('pausarRecebimento / retomarRecebimento', () => {
+  it('pausar a partir de um mês tira o recebimento dali em diante', () => {
+    const pausado = pausarRecebimento(umRecebimento(), '2027-02')
+    expect(pausado.pausas).toEqual([{ desde: '2027-02' }])
+    expect(pausadoNoMes(pausado, '2027-01')).toBe(false)
+    expect(pausadoNoMes(pausado, '2027-05')).toBe(true)
+    expect(pausarRecebimento(pausado, '2027-03')).toBe(pausado)
+  })
+
+  it('retomar termina a pausa no mês; pausa que começava nele some', () => {
+    const r = umRecebimento({ pausas: [{ desde: '2027-02' }] })
+    expect(retomarRecebimento(r, '2027-04').pausas).toEqual([{ desde: '2027-02', ate: '2027-04' }])
+    expect('pausas' in retomarRecebimento(r, '2027-02')).toBe(false)
+    expect(retomarRecebimento(r, '2027-01')).toBe(r)
+  })
+
+  it('retomar converte o pausadoDesde legado', () => {
+    const retomado = retomarRecebimento(umRecebimento({ pausadoDesde: '2027-01' }), '2027-03')
+    expect('pausadoDesde' in retomado).toBe(false)
+    expect(retomado.pausas).toEqual([{ desde: '2027-01', ate: '2027-03' }])
+    expect(pausadoNoMes(retomado, '2027-03')).toBe(false)
   })
 })

@@ -299,19 +299,53 @@ try {
 }
 ```
 
-**`salvarRecebimento(recebimento: ParaSalvar<Recebimento>): Promise<Recebimento>`**
+**`salvarRecebimento(recebimento: ParaSalvar<Recebimento>, escopo?: EscopoEdicao, mes?: Mes): Promise<Recebimento>`**
 
-Cria ou atualiza um recebimento fixo (sem regra própria além do "salvar"
-comum).
+Cria ou atualiza um recebimento fixo. Na edição, `escopo` (a partir de `mes`,
+o mês aberto na tela) diz até onde a mudança vale — a tela pergunta depois
+do "Salvar" ("Só este mês" / "Este e os próximos" / "Todos os meses"), como
+nas contas. Entradas já marcadas ("Recebi") nunca mudam de valor nem de data;
+só trocam o ponteiro `recebimentoId` quando o mês delas passa para uma regra
+nova.
 
-- Grava: aba `recebimentos`.
-- Retorna: o recebimento salvo.
-- Desfazer: sim, só quando a mudança é apagar um recebimento ativo.
-- Escopo: não se aplica.
+- Regras, em ordem: 1) recebimento novo (sem `id`, ou `id` que não existe),
+  sem `escopo`/`mes` ou com `todos`: o "salvar" comum (`montarSalvar`); 2)
+  `proximos` com `mes` ≤ `desdeMes` (a mudança vale desde o começo): também
+  o "salvar" comum; 3) sem nenhuma mudança: não grava nada; 4) senão, o plano
+  do escopo:
+  - **`proximos`** — a regra antiga termina antes de `mes` (`encerradoDesde =
+    mes`, ou o fim que ela já tinha, se for mais cedo) e uma regra nova (com
+    a mudança) começa em `mes` (`desdeMes = mes`, mesmo fim da antiga). As
+    entradas marcadas de `mes` em diante passam para a nova. **Apagar**
+    (`apagadoEm`) = só encerrar a partir de `mes` ("encerrar" do spec).
+  - **`este`** — a regra é cortada em três: a antiga até antes de `mes`, uma
+    só de `mes` (com a mudança; `encerradoDesde = mes + 1`) e uma
+    continuação igual à antiga a partir de `mes + 1` (só se a antiga ia
+    além de `mes`). A entrada de `mes` passa para a regra do mês, e as
+    seguintes para a continuação. **Apagar** = uma pausa só de `mes`
+    (`pausas += { desde: mes, ate: mes + 1 }`).
+  - **`todos`** — muda a regra inteira; apagar = `apagadoEm`.
+- Mensagens: nenhuma recusa própria.
+- Grava: aba `recebimentos` (insere a(s) regra(s) nova(s) e encerra a
+  antiga, ou atualiza os campos); aba `entradas` (só o `recebimentoId` das
+  entradas que mudam de regra).
+- Retorna: o recebimento salvo (em `proximos`/`este`, a regra nova que vale
+  em `mes`).
+- Desfazer: sim, quando apaga — em qualquer escopo (apagar `este` e
+  `proximos` também são exclusões e voltam com "Desfazer").
+- Escopo: `este` · `proximos` · `todos` (o padrão, como sem escopo).
+
+"Pausar" e "Retomar" não são ações à parte: a tela monta o recebimento com
+`pausarRecebimento(r, mes)` / `retomarRecebimento(r, mes)` (puras, em
+`ocorrencias.ts`; `pausadoNoMes(r, mes)` diz se ele está pausado) e chama
+`salvarRecebimento` sem escopo. Pausar abre uma pausa sem fim a partir de
+`mes`; retomar termina em `mes` a pausa que o cobre (ou a tira, se começava
+nele ou depois) e converte o `pausadoDesde` legado em `pausas`.
 
 ```tsx
 try {
-  await acoes.salvarRecebimento({ ...recebimento, valor: novoValor })
+  await acoes.salvarRecebimento({ ...recebimento, valor: novoValor }, 'proximos', mes)
+  await acoes.salvarRecebimento(pausarRecebimento(recebimento, mes))
 } catch (erro) {
   setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar o recebimento.')
 }
@@ -534,6 +568,21 @@ somar por conta própria:
   Itens em aberto vêm por vencimento e os pagos no fim; `faltaPagar` soma o
   previsto dos em aberto e `jaPago` o que foi pago (pago via cartão conta o
   previsto), com `pagas` de `total`.
+- **`entradasDoMes(dados, mes, hoje)`**
+  (`src/shared/domain/contas/entradas-do-mes.ts`) — a aba "Entradas" da tela
+  Contas. `aReceber` (por vencimento): os recebimentos fixos do mês ainda não
+  marcados (`recebimentosDoMes` sem entrada; `atrasado` = passou do dia,
+  desde o início do uso do app) e, por pessoa de fora, a parte do mês que ela
+  deve devolver (`esteMes` das contas `devem` dela em `contasPorPessoa`;
+  `atrasado` = algum item do mês já venceu; `contas` lista as dívidas — mais
+  de uma quando ela deve aos dois do casal). `recebido` (por data): as
+  entradas com data no mês ou que marcaram um recebimento deste mês
+  (`comNota` = ligada a uma empresa, com ou sem número) e as devoluções
+  (abatimentos `devem`) de pessoas de fora com data no mês — acerto entre o
+  casal não mexe no saldo e não aparece. `pausados`: recebimentos que
+  valeriam no mês mas estão pausados. `faltaReceber` soma o `aReceber` e
+  `jaRecebido` o `recebido` (com as devoluções, que entram no saldo; os
+  relatórios de entradas do Resumo continuam sem elas).
 
 ## Peças comuns de `comum.ts`
 

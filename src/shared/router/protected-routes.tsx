@@ -5,6 +5,8 @@ import { CartoesPage } from '@/app/protected/cartoes/page'
 import { DetalheContaPage } from '@/app/protected/contas/detalhe/page'
 import { ContasPage } from '@/app/protected/contas/page'
 import { ConvitePage } from '@/app/protected/convite/page'
+import { LancarEntradaPage } from '@/app/protected/lancar/entrada/page'
+import { LancarRecebimentoPage } from '@/app/protected/lancar/recebimento/page'
 import { PlanilhaPage } from '@/app/protected/planilha/page'
 import { ResumoPage } from '@/app/protected/resumo/page'
 import { AppLayout } from '@/shared/components/app-layout/app-layout'
@@ -69,6 +71,8 @@ function ProtectedRoutesSwitch() {
               <Route path="/cartoes" element={<CartoesPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
+              <Route path="/lancar/entrada" element={<LancarEntradaPage />} />
+              <Route path="/lancar/recebimento" element={<LancarRecebimentoPage />} />
               <Route path="*" element={<Navigate to="/resumo" replace />} />
             </Route>
           </>

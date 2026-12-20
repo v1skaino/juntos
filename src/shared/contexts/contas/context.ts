@@ -49,7 +49,11 @@ export type AcoesContas = {
   pagarComCartao(parcela: Parcela, opcoes: OpcoesPagarComCartao): Promise<void>
   desmarcarPagamento(id: string): Promise<void>
   salvarEntrada(entrada: ParaSalvar<Entrada>): Promise<Entrada>
-  salvarRecebimento(recebimento: ParaSalvar<Recebimento>): Promise<Recebimento>
+  salvarRecebimento(
+    recebimento: ParaSalvar<Recebimento>,
+    escopo?: EscopoEdicao,
+    mes?: Mes,
+  ): Promise<Recebimento>
   receber(recebimentoId: string, mes: Mes, valor: Centavos, data: Data): Promise<void>
   salvarMovimentoDivida(movimento: ParaSalvar<MovimentoDivida>): Promise<MovimentoDivida>
   devolucao(

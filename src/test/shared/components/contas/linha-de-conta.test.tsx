@@ -78,4 +78,40 @@ describe('LinhaDeConta', () => {
     fireEvent.click(screen.getByText('Fatura Nubank'))
     expect(onClick).toHaveBeenCalledTimes(1)
   })
+
+  it('com `acao`, mostra o botão pequeno no lugar do quadradinho', () => {
+    const onClick = vi.fn()
+    render(
+      <LinhaDeConta
+        dia={5}
+        nome="Studio Lume"
+        situacao={{ texto: 'atrasado · com nota · Yasmin', tom: 'vencida' }}
+        valor={150000}
+        paga={false}
+        acao={{ rotulo: 'Recebi', onClick }}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Marcar como paga' })).not.toBeInTheDocument()
+    const botao = screen.getByRole('button', { name: 'Recebi' })
+    expect(botao.className).toContain('min-h-11')
+    fireEvent.click(botao)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('sem `dono` não mostra a etiqueta; `rotuloMarcada` dá o nome do quadradinho marcado', () => {
+    const { container } = render(
+      <LinhaDeConta
+        dia={5}
+        nome="Salário"
+        situacao={{ texto: 'recebido · Lucas', tom: 'paga' }}
+        valor={660000}
+        paga
+        rotuloMarcada="Recebido"
+      />,
+    )
+
+    expect(container.querySelector('.rounded-full')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Recebido' })).toHaveAttribute('aria-pressed', 'true')
+  })
 })

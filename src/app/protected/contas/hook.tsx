@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { aPagarDoMes, type APagarDoMes } from '@/shared/domain/contas/a-pagar'
 import { mesDe } from '@/shared/domain/contas/datas'
+import { entradasDoMes, type EntradasDoMes } from '@/shared/domain/contas/entradas-do-mes'
 import type { Mes } from '@/shared/domain/contas/types'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useContas } from '@/shared/hooks/use-contas'
@@ -26,6 +27,8 @@ type UseContasPage = {
   setMes(mes: Mes): void
   /** `null` enquanto as contas não carregaram. */
   aPagar: APagarDoMes | null
+  /** `null` enquanto as contas não carregaram. */
+  entradas: EntradasDoMes | null
 }
 
 // Aba e mês ficam na busca (`?aba=…&mes=…`): voltar do detalhe de uma conta
@@ -54,6 +57,10 @@ export function useContasPage(): UseContasPage {
   )
 
   const aPagar = useMemo(() => (dados ? aPagarDoMes(dados, mes, hoje) : null), [dados, mes, hoje])
+  const entradas = useMemo(
+    () => (dados ? entradasDoMes(dados, mes, hoje) : null),
+    [dados, mes, hoje],
+  )
 
   return {
     aba,
@@ -61,5 +68,6 @@ export function useContasPage(): UseContasPage {
     mes,
     setMes: (m) => trocar('mes', m),
     aPagar,
+    entradas,
   }
 }

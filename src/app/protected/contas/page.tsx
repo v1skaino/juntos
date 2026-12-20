@@ -21,7 +21,7 @@ function ordem(n: number): CSSProperties {
 // Contas do mês: o topo nas ondas ("Contas", mês, quanto falta pagar e
 // quanto já foi pago) e as três listas, A pagar | Entradas | Dívidas.
 export function ContasPage() {
-  const { aba, setAba, mes, setMes, aPagar } = useContasPage()
+  const { aba, setAba, mes, setMes, aPagar, entradas } = useContasPage()
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col px-[22px] pt-[18px] pb-10">
@@ -39,6 +39,12 @@ export function ContasPage() {
             </p>
           </>
         )}
+        {aba === 'entradas' && entradas && (
+          <>
+            <ValorGrande rotulo="Falta receber" valor={entradas.faltaReceber} />
+            <p className="text-[13px]">{formatarReais(entradas.jaRecebido)} já recebidos</p>
+          </>
+        )}
       </div>
 
       <div className="entra mt-[62px]" style={ordem(2)}>
@@ -47,7 +53,7 @@ export function ContasPage() {
 
       <div className="entra" style={ordem(3)}>
         {aba === 'a-pagar' && aPagar && <AbaAPagar mes={mes} aPagar={aPagar} />}
-        {aba === 'entradas' && <AbaEntradas />}
+        {aba === 'entradas' && entradas && <AbaEntradas mes={mes} entradas={entradas} />}
         {aba === 'dividas' && <AbaDividas />}
       </div>
     </main>
