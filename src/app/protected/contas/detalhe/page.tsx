@@ -307,6 +307,7 @@ export function DetalheContaPage() {
             ? `Desmarcar o pagamento de ${conta.descricao}? A compra no cartão também é apagada.`
             : `Desmarcar o pagamento de ${conta.descricao}?`
         }
+        titulo="Desmarcar pagamento"
         rotuloConfirmar="Desmarcar"
         onConfirmar={() => void lidarComDesmarcar()}
         onCancelar={() => setConfirmando(null)}

@@ -204,6 +204,7 @@ export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
       <ConfirmarExclusao
         aberto={desmarcando !== null}
         texto={desmarcando ? textoDoDesmarcar(desmarcando) : ''}
+        titulo="Desmarcar pagamento"
         rotuloConfirmar="Desmarcar"
         onConfirmar={confirmarDesmarcar}
         onCancelar={() => setDesmarcando(null)}
