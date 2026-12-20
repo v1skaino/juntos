@@ -129,9 +129,15 @@ Apaga a conta (ou regra) no escopo pedido. Os pagamentos das parcelas que
 deixam de existir por causa disso são apagados junto, no mesmo plano (e
 voltam juntos no desfazer).
 
-- Regras, em ordem: 1) a conta (ou regra) precisa existir; 2) a exclusão não
-  pode alterar o total de alguma fatura já paga.
+- Regras, em ordem: 1) a conta (ou regra) precisa existir; 2) a conta não
+  pode ser a compra gerada por "pagar com cartão" enquanto o pagamento da
+  conta de origem (ativo, com `viaCartaoContaId` igual ao `id`) aponta para
+  ela — em qualquer escopo; apagar direto deixaria a origem "paga via
+  cartão" valendo zero e o gasto sumiria. O caminho é desmarcar o pagamento
+  da origem (`desmarcarPagamento`), que apaga a compra junto; 3) a exclusão
+  não pode alterar o total de alguma fatura já paga.
 - Mensagens: `` `Conta ${id} não encontrada` `` ·
+  `'Desmarque o pagamento da conta de origem primeiro.'` ·
   `'Essa compra já está numa fatura paga. Desmarque o pagamento da fatura primeiro.'`
 - Grava: aba `contas` (`apagadoEm`, ou a exceção/encerramento do escopo
   escolhido); aba `excecoes` quando o escopo é "este"; aba `pagamentos`
@@ -511,6 +517,21 @@ try {
   setErro(erro instanceof Error ? erro.message : 'Não deu pra salvar o tema.')
 }
 ```
+
+## Consultas usadas pelas telas
+
+Não são ações (não gravam nada), mas as telas leem os números delas em vez de
+somar por conta própria:
+
+- **`aPagarDoMes(dados, mes, hoje)`** (`src/shared/domain/contas/a-pagar.ts`)
+  — a aba "A pagar" da tela Contas: as parcelas fora de cartão do mês
+  (inclusive o DAS; sem as anteriores ao início do uso do app) e a fatura de
+  cada cartão ativo com algo lançado ou já paga. Cada item traz a situação
+  (`estadoDaParcela` / `faturaDoMes`), os dias até o vencimento e, nas
+  assinaturas acima da média, a crítica de `resumoDoMes(...).criticas`.
+  Itens em aberto vêm por vencimento e os pagos no fim; `faltaPagar` soma o
+  previsto dos em aberto e `jaPago` o que foi pago (pago via cartão conta o
+  previsto), com `pagas` de `total`.
 
 ## Peças comuns de `comum.ts`
 

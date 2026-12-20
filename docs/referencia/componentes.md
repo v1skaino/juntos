@@ -347,6 +347,7 @@ baixo.
 | --- | --- | --- |
 | `aberto` | `boolean` | — |
 | `texto` | `string` | — |
+| `rotuloConfirmar` | `string \| undefined` | `'Apagar'` |
 | `onConfirmar` | `() => void` | — |
 | `onCancelar` | `() => void` | — |
 
@@ -355,6 +356,9 @@ baixo.
 - Fechada, não mostra nada.
 - Botão "Apagar" (vinho, `bg-vencida`) chama `onConfirmar`; "Cancelar" chama
   `onCancelar`.
+- `rotuloConfirmar` troca o texto do botão vinho quando a exclusão não é
+  "apagar" (ex.: `"Desmarcar"` ao desmarcar um pagamento, que também é
+  exclusão e tem "Desfazer").
 
 **Exemplo**
 
