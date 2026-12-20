@@ -1012,8 +1012,11 @@ mudar só a busca `?x=` não anima):
    atraso de `--ordem` × 80 ms.
 3. Com "reduzir movimento" troca direto, sem fase de saída nem animação
    (`data-fase="parada"`).
-4. Redirecionamento (`<Navigate replace>`, ex.: caminho desconhecido →
-   `/resumo`) não tem fase de saída: a tela de destino entra direto.
+4. Navegação com `replace` não tem fase de saída: o redirecionamento
+   (`<Navigate replace>`, ex.: caminho desconhecido → `/resumo`) e também
+   qualquer `navigate(destino, { replace: true })` (ex.: voltar para a lista
+   depois de salvar). A tela de destino entra direto, ainda com os blocos
+   `entra` em sequência.
 5. Toda troca de rota volta a página para o topo: suave, ou na hora com
    "reduzir movimento". Ao abrir o app não mexe na rolagem.
 

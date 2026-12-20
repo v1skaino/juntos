@@ -6,7 +6,7 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'src/shared/components/ui/**'] },
+  { ignores: ['dist', 'coverage', '.claude', '.superpowers', 'src/shared/components/ui/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { pwaOptions } from './pwa.config.ts'
 
 const packageJson = JSON.parse(
@@ -34,6 +34,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     globals: false,
+    // Cópias do repositório de outras sessões (`.claude/worktrees/`) ficam
+    // fora: senão o `vitest` da raiz roda os testes delas também.
+    exclude: [...configDefaults.exclude, '.claude/**', '.superpowers/**'],
     // Telas com transição e formulários grandes passam de 5 s quando a
     // máquina está carregada (várias suítes ao mesmo tempo).
     testTimeout: 15000,

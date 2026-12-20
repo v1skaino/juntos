@@ -55,6 +55,35 @@ describe('CampoValor', () => {
     expect(campo.value).toBe('50,00')
   })
 
+  it('esvazia quando o pai limpa o valor (volta a null), inclusive depois de digitar', () => {
+    function Pai() {
+      const [valor, setValor] = useState<number | null>(null)
+      return (
+        <>
+          <CampoValor valor={valor} onChange={setValor} rotulo="Valor" />
+          <button type="button" onClick={() => setValor(null)}>
+            Limpar
+          </button>
+        </>
+      )
+    }
+    render(<Pai />)
+    const campo = screen.getByLabelText('Valor') as HTMLInputElement
+
+    fireEvent.change(campo, { target: { value: '12,50' } })
+    expect(campo.value).toBe('12,50')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar' }))
+    expect(campo.value).toBe('')
+
+    // De fora com valor e depois null de novo (ex.: "Lançar outra").
+    const { rerender } = render(<CampoValor valor={3000} onChange={vi.fn()} rotulo="Outro" />)
+    const outro = screen.getByLabelText('Outro') as HTMLInputElement
+    expect(outro.value).toBe('30,00')
+    rerender(<CampoValor valor={null} onChange={vi.fn()} rotulo="Outro" />)
+    expect(outro.value).toBe('')
+  })
+
   it('não resincroniza enquanto o valor que mudou foi o que o próprio campo emitiu', () => {
     function Exemplo() {
       const [valor, setValor] = useState<number | null>(1000)

@@ -214,9 +214,6 @@ responsável pelo projeto.
          origens JavaScript autorizadas acima (o popup usa a origem).
        - `http://localhost:5173/juntos/` (opcional: só para testar o login
          por redirecionamento em `npm run dev`)
-       - `https://v1skaino.github.io/juntos/spike/` (usada pelo spike de
-         viabilidade do projeto, que testa o login no Safari do iPhone —
-         plano B caso o fluxo padrão não funcione lá)
      - Anote o **ID do cliente** gerado (termina em
        `.apps.googleusercontent.com`).
 

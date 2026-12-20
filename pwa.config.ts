@@ -12,13 +12,6 @@ export const googleDomainsDenylist = [
   /^https:\/\/accounts\.google\.com\//,
 ]
 
-/**
- * A página de teste de viabilidade em `public/spike/` tem seu próprio
- * `index.html` e precisa ser servida direto do servidor — sem o service
- * worker interceptar a navegação e devolver o shell do app React no lugar.
- */
-export const spikePageDenylist = [/^\/juntos\/spike\//]
-
 export const pwaOptions: Partial<VitePWAOptions> = {
   registerType: 'prompt',
   injectRegister: false,
@@ -54,6 +47,6 @@ export const pwaOptions: Partial<VitePWAOptions> = {
   },
   workbox: {
     navigateFallback: 'index.html',
-    navigateFallbackDenylist: [...googleDomainsDenylist, ...spikePageDenylist],
+    navigateFallbackDenylist: [...googleDomainsDenylist],
   },
 }

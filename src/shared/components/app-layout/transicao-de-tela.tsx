@@ -37,8 +37,12 @@ export function TransicaoDeTela() {
   // estava saindo, se a pessoa trocou de novo no meio da animação.
   let { atual, saindo } = estado
   if (pathname !== atual.chave) {
-    // Redirecionamento (`<Navigate replace>`, ex.: caminho desconhecido →
-    // `/resumo`) não tem o que mostrar saindo: troca direto.
+    // Toda navegação com `replace` troca direto, sem a fase de saída: o
+    // redirecionamento (`<Navigate replace>`, ex.: caminho desconhecido →
+    // `/resumo`) não tem o que mostrar saindo, e por isso também não anima
+    // um `navigate(destino, { replace: true })` de tela (ex.: o "Salvar" de
+    // um formulário que volta para a lista). A tela nova ainda entra com os
+    // blocos `entra` em sequência; só não há o fade de saída da antiga.
     const direto = reduzirMovimento || tipoDeNavegacao === 'REPLACE'
     saindo = direto ? null : (saindo ?? atual)
     atual = { chave: pathname, conteudo: outlet }

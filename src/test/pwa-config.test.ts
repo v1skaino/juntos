@@ -35,11 +35,9 @@ describe('pwaOptions', () => {
     expect(denylist.some((pattern) => pattern.test('https://accounts.google.com/x'))).toBe(true)
   })
 
-  it('não hijacka a navegação da página de spike em /juntos/spike/', () => {
-    const workbox = pwaOptions.workbox
-    const denylist = workbox?.navigateFallbackDenylist ?? []
+  it('a navegação do app (/juntos/) cai no shell do app', () => {
+    const denylist = pwaOptions.workbox?.navigateFallbackDenylist ?? []
 
-    expect(denylist.some((pattern) => pattern.test('/juntos/spike/'))).toBe(true)
     expect(denylist.some((pattern) => pattern.test('/juntos/'))).toBe(false)
   })
 })
