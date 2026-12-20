@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AparenciaPage } from '@/app/protected/ajustes/aparencia/page'
 import { AjustesPage } from '@/app/protected/ajustes/page'
+import { FaturaPage } from '@/app/protected/cartoes/fatura/page'
 import { CartoesPage } from '@/app/protected/cartoes/page'
 import { DetalheContaPage } from '@/app/protected/contas/detalhe/page'
 import { ContasPage } from '@/app/protected/contas/page'
@@ -67,6 +68,7 @@ function ProtectedRoutesSwitch() {
               <Route path="/contas" element={<ContasPage />} />
               <Route path="/contas/:contaId" element={<DetalheContaPage />} />
               <Route path="/cartoes" element={<CartoesPage />} />
+              <Route path="/cartoes/:cartaoId/:mes" element={<FaturaPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
               <Route path="*" element={<Navigate to="/resumo" replace />} />

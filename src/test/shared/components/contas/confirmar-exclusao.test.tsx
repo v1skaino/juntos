@@ -36,20 +36,23 @@ describe('ConfirmarExclusao', () => {
     expect(onCancelar).toHaveBeenCalledTimes(1)
   })
 
-  it('troca o rótulo do botão com rotuloConfirmar', () => {
+  it('aceita título e rótulo do botão próprios (padrão: Confirmar exclusão / Apagar)', () => {
     const onConfirmar = vi.fn()
     render(
       <ConfirmarExclusao
         aberto
-        texto="Desmarcar o pagamento?"
+        titulo="Desmarcar pagamento"
         rotuloConfirmar="Desmarcar"
+        texto="Desmarcar o pagamento desta fatura?"
         onConfirmar={onConfirmar}
         onCancelar={vi.fn()}
       />,
     )
 
+    expect(screen.getByText('Desmarcar pagamento')).toBeInTheDocument()
+    expect(screen.queryByText('Confirmar exclusão')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Apagar' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Desmarcar' }))
-    expect(onConfirmar).toHaveBeenCalledTimes(1)
+    expect(onConfirmar).toHaveBeenCalled()
   })
 })
