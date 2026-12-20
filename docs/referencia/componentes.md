@@ -347,18 +347,22 @@ baixo.
 | --- | --- | --- |
 | `aberto` | `boolean` | — |
 | `texto` | `string` | — |
+| `titulo` | `string \| undefined` | `'Confirmar exclusão'` |
 | `rotuloConfirmar` | `string \| undefined` | `'Apagar'` |
 | `onConfirmar` | `() => void` | — |
 | `onCancelar` | `() => void` | — |
 
+`titulo` e `rotuloConfirmar` servem para exclusões que não são "apagar"
+(ex.: desmarcar o pagamento de uma fatura: "Desmarcar pagamento" /
+"Desmarcar").
+
 **Comportamento importante**
 
 - Fechada, não mostra nada.
-- Botão "Apagar" (vinho, `bg-vencida`) chama `onConfirmar`; "Cancelar" chama
-  `onCancelar`.
-- `rotuloConfirmar` troca o texto do botão vinho quando a exclusão não é
-  "apagar" (ex.: `"Desmarcar"` ao desmarcar um pagamento, que também é
-  exclusão e tem "Desfazer").
+- Botão vinho (`bg-vencida`, texto `rotuloConfirmar`) chama `onConfirmar`;
+  "Cancelar" chama `onCancelar`.
+- `titulo` e `rotuloConfirmar` trocam o título e o botão quando a exclusão não é
+  "apagar" (ex.: "Desmarcar pagamento" / "Desmarcar", que também tem "Desfazer").
 
 **Exemplo**
 
@@ -639,7 +643,12 @@ usar o e-mail como visão do `resumoDoMes`.
 
 **Assinatura**: `usePessoasDoCasal(dados: DadosContas | null): PessoaDoCasal[]`,
 com `PessoaDoCasal = { email: string; nome: string }`. Também exporta
-`primeiroNome(nome, email)`.
+`primeiroNome(nome, email)` e `nomeDeQuem(id, casal, dados)`.
+
+**`nomeDeQuem(id: string, casal: PessoaDoCasal[], dados: DadosContas | null): string`**
+— nome curto de um dono ou de um "Emprestado para": `'junto'` → `"junto$"`;
+id de `Pessoa` de fora → o nome dela; e-mail do casal → o primeiro nome da
+lista `casal`; outro e-mail → o começo dele com maiúscula.
 
 **Comportamento importante**
 
@@ -666,7 +675,9 @@ const opcoes = [
 ```
 
 **Usado em**: o seletor de visão e os nomes do Resumo
-(`src/app/protected/resumo/hook.tsx`).
+(`src/app/protected/resumo/hook.tsx`); os donos e "Emprestado para" dos
+Cartões e da fatura (`src/app/protected/cartoes/hook.tsx`,
+`src/app/protected/cartoes/fatura/hook.tsx`, via `nomeDeQuem`).
 
 ## lerValorDigitado / escreverValor
 

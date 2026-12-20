@@ -176,17 +176,23 @@ function SpreadsheetProvider({ children }: SpreadsheetProviderProps) {
   const select = useCallback(async (file: AppFile) => {
     rememberActiveSpreadsheet(file.id)
 
+    // Mesmo id de pedido do `load`: uma escolha mais nova (outra chamada a
+    // `select`, ou uma recarga) invalida o resultado de uma escolha mais
+    // velha que ainda esteja migrando — evita que ela sobrescreva o que já
+    // ficou ativo depois dela (ex.: trocar de planilha duas vezes rápido).
+    const requestId = ++requestIdRef.current
+
     try {
       // Mesma garantia do `load`: a planilha escolhida só vira `active`
       // depois de ter estrutura v2 completa.
       const planilhaAtiva = await garantirPlanilhaAtiva(file, criadoPorRef.current)
-      if (!isMountedRef.current) return
+      if (!isMountedRef.current || requestIdRef.current !== requestId) return
 
       setActive(planilhaAtiva)
       setError(null)
       setStatus('ready')
     } catch (err) {
-      if (!isMountedRef.current) return
+      if (!isMountedRef.current || requestIdRef.current !== requestId) return
 
       setError(
         err instanceof Error ? err.message : 'Não foi possível preparar a planilha selecionada',

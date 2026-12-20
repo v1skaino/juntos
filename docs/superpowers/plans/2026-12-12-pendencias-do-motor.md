@@ -12,9 +12,11 @@ só aparece com edição manual da planilha ou é decisão de tela.
   empréstimo parcelado.
 - `validarConta` exige `parcelas`; uma linha de assinatura editada à mão com a célula vazia
   não pode mais ser editada até preencher.
-- `FaturaDoMes.porDono` deixa de fora o emprestado entre o casal, enquanto o resumo atribui
-  a quem pegou emprestado: a tela da fatura deve usar a mesma regra do resumo.
-- `limiteDoCartao` ignora o item de ajuste ("Outros"/"Juros") de fatura não paga.
+- ~~`FaturaDoMes.porDono` deixa de fora o emprestado entre o casal, enquanto o resumo atribui
+  a quem pegou emprestado: a tela da fatura deve usar a mesma regra do resumo.~~ (resolvido
+  na tela de Cartões)
+- ~~`limiteDoCartao` ignora o item de ajuste ("Outros"/"Juros") de fatura não paga.~~
+  (resolvido na tela de Cartões)
 - Estorno grande deixa "saiu" e categoria negativos numa visão: decidir como mostrar.
 - `Pagamento` com alvo `recebimento` não é usado ("Recebi" cria `Entrada`).
 - Ajuste do tipo juros usa a categoria fixa "Outros" (não existe categoria fixa "Juros").

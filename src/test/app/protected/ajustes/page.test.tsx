@@ -116,6 +116,36 @@ describe('AjustesPage', () => {
     )
   })
 
+  it('Minha empresa leva a /ajustes/empresa', () => {
+    mockHook()
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Minha empresa' })).toHaveAttribute(
+      'href',
+      '/ajustes/empresa',
+    )
+  })
+
+  it('Categorias leva a /ajustes/categorias', () => {
+    mockHook()
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Categorias' })).toHaveAttribute(
+      'href',
+      '/ajustes/categorias',
+    )
+  })
+
+  it('Início das contas leva a /ajustes/inicio', () => {
+    mockHook()
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Início das contas' })).toHaveAttribute(
+      'href',
+      '/ajustes/inicio',
+    )
+  })
+
   it('Trocar planilha leva a /planilha', () => {
     mockHook()
     renderPage()

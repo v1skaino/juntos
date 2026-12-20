@@ -41,6 +41,16 @@ export function primeiroNome(nome: string, email: string): string {
   return local.charAt(0).toUpperCase() + local.slice(1)
 }
 
+// Nome curto de quem aparece num dono ou num "Emprestado para": 'junto' →
+// "junto$"; id de `Pessoa` de fora → o nome dela; e-mail do casal → o
+// primeiro nome (de `usePessoasDoCasal`); outro e-mail → o começo dele.
+export function nomeDeQuem(id: string, casal: PessoaDoCasal[], dados: DadosContas | null): string {
+  if (id === 'junto') return 'junto$'
+  const deFora = dados?.pessoas.find((p) => p.id === id)
+  if (deFora) return deFora.nome
+  return casal.find((p) => p.email === id)?.nome ?? primeiroNome('', id)
+}
+
 // E-mail do outro do casal pelos dados: o que mais aparece como dono,
 // credor, quem pagou, quem criou ou dono de preferência (nunca uma `Pessoa`
 // de fora nem 'junto').

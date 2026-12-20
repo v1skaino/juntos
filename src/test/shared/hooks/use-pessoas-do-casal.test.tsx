@@ -8,6 +8,7 @@ import type { SpreadsheetContextValue } from '@/shared/contexts/spreadsheet/type
 import type { DadosContas } from '@/shared/domain/contas/types'
 import {
   esquecerAcessoDoCasal,
+  nomeDeQuem,
   primeiroNome,
   usePessoasDoCasal,
 } from '@/shared/hooks/use-pessoas-do-casal'
@@ -97,5 +98,23 @@ describe('usePessoasDoCasal', () => {
     })
     await waitFor(() => expect(driveService.listPeople).toHaveBeenCalled())
     expect(result.current.map((p) => p.nome)).toEqual(['Lucas', 'Yasmin'])
+  })
+})
+
+describe('nomeDeQuem', () => {
+  const casal = [
+    { email: 'lucas@x.com', nome: 'Lucas' },
+    { email: 'yasmin.s@x.com', nome: 'Yasmin' },
+  ]
+  const dados = dadosVazios({ pessoas: [umaPessoa({ id: 'mae-1', nome: 'Mãe' })] })
+
+  it('junto vira junto$, pessoa de fora pelo nome, o casal pelo primeiro nome', () => {
+    expect(nomeDeQuem('junto', casal, dados)).toBe('junto$')
+    expect(nomeDeQuem('mae-1', casal, dados)).toBe('Mãe')
+    expect(nomeDeQuem('yasmin.s@x.com', casal, dados)).toBe('Yasmin')
+  })
+
+  it('e-mail que não está no casal vira o começo do e-mail', () => {
+    expect(nomeDeQuem('ana.paula@x.com', casal, null)).toBe('Ana')
   })
 })
