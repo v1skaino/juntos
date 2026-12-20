@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CartoesPage } from '@/app/protected/cartoes/page'
 import { renderComContas } from '@/test/helpers/render-com-contas'
@@ -27,11 +27,16 @@ const compras = [
   umaConta({ id: 'c2', cartaoId: 'inter', valorTotal: 123100, data: '2026-11-25' }),
 ]
 
+function FaturaAberta() {
+  const { cartaoId, mes } = useParams()
+  return <p>{`fatura ${cartaoId} ${mes}`}</p>
+}
+
 function renderizar(dados: Parameters<typeof renderComContas>[1] = {}) {
   return renderComContas(
     <Routes>
       <Route path="/cartoes" element={<CartoesPage />} />
-      <Route path="/cartoes/:cartaoId/:mes" element={<p>fatura aberta</p>} />
+      <Route path="/cartoes/:cartaoId/:mes" element={<FaturaAberta />} />
       <Route path="/lancar/cartao" element={<p>tela do novo cartão</p>} />
     </Routes>,
     { rota: '/cartoes', ...dados },
@@ -71,7 +76,7 @@ describe('CartoesPage', () => {
     expect(within(outra).getByText('Yasmin')).toBeInTheDocument()
 
     fireEvent.click(linha)
-    expect(screen.getByText('fatura aberta')).toBeInTheDocument()
+    expect(screen.getByText('fatura nubank 2026-12')).toBeInTheDocument()
   })
 
   it('arquivados embaixo e + Novo cartão leva a /lancar/cartao', () => {
@@ -98,5 +103,58 @@ describe('CartoesPage', () => {
     expect(screen.getByText('Nenhum cartão cadastrado ainda.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar o primeiro cartão' }))
     expect(screen.getByText('tela do novo cartão')).toBeInTheDocument()
+  })
+
+  describe('em 19/12, cartão que fecha dia 3 e vence dia 10', () => {
+    beforeEach(() => {
+      vi.setSystemTime(new Date(2026, 11, 19, 12))
+    })
+
+    it('sem nada vencido mostra a fatura de janeiro, aberta', () => {
+      renderizar({
+        dados: {
+          cartoes: [nubank],
+          contas: [
+            umaConta({ id: 'jan', cartaoId: 'nubank', valorTotal: 30000, data: '2026-12-15' }),
+          ],
+        },
+      })
+
+      expect(screen.getByText('Faturas de dezembro')).toBeInTheDocument()
+      const linha = screen.getByRole('button', { name: /Nubank do Lucas/ })
+      expect(within(linha).getByText('aberta, fecha dia 3')).toBeInTheDocument()
+      expect(within(linha).getByText('R$ 300,00')).toBeInTheDocument()
+
+      fireEvent.click(linha)
+      expect(screen.getByText('fatura nubank 2027-01')).toBeInTheDocument()
+    })
+
+    it('dezembro sem pagar e com valor aparece vencida e soma no topo', () => {
+      renderizar({
+        dados: {
+          cartoes: [nubank],
+          contas: [
+            umaConta({ id: 'dez', cartaoId: 'nubank', valorTotal: 248000, data: '2026-12-01' }),
+            umaConta({ id: 'jan', cartaoId: 'nubank', valorTotal: 30000, data: '2026-12-15' }),
+          ],
+        },
+      })
+
+      const linha = screen.getByRole('button', { name: /Nubank do Lucas/ })
+      expect(within(linha).getByText('vencida')).toHaveClass('text-vencida')
+      expect(within(linha).getByText('R$ 2.480,00')).toBeInTheDocument()
+      expect(screen.getAllByText('R$ 2.480,00')).toHaveLength(2)
+
+      fireEvent.click(linha)
+      expect(screen.getByText('fatura nubank 2026-12')).toBeInTheDocument()
+    })
+
+    it('dezembro vazia nunca aparece como vencida de R$ 0,00', () => {
+      renderizar({ dados: { cartoes: [nubank] } })
+
+      const linha = screen.getByRole('button', { name: /Nubank do Lucas/ })
+      expect(within(linha).queryByText('vencida')).not.toBeInTheDocument()
+      expect(within(linha).getByText('aberta, fecha dia 3')).toBeInTheDocument()
+    })
   })
 })

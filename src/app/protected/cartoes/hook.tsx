@@ -1,8 +1,9 @@
 import { useNavigate } from 'react-router-dom'
-import { dataCurta, nomeDoMes, useNomeDe } from '@/app/protected/cartoes/nomes'
+import { dataCurta, nomeDoMes } from '@/app/protected/cartoes/formatos'
+import { nomeDeQuem, usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
 import { mesDe } from '@/shared/domain/contas/datas'
 import {
-  faturaDoMes,
+  faturaAtual,
   limiteDoCartao,
   type FaturaDoMes,
   type LimiteDoCartao,
@@ -21,6 +22,7 @@ export type CartaoDaLista = {
   /** "Lucas · final 4821" (ou só "Lucas" sem os 4 últimos números). */
   detalhe: string
   situacao: SituacaoDaFatura
+  /** A fatura que importa agora (`faturaAtual`): vencida mais antiga ou a próxima. */
   fatura: FaturaDoMes
   limite: LimiteDoCartao
 }
@@ -68,14 +70,15 @@ type UseCartoesPage = {
   arquivados: Cartao[]
   vazio: boolean
   novoCartao(): void
-  abrirFatura(cartaoId: string): void
+  abrirFatura(cartaoId: string, mes: Mes): void
 }
 
 export function useCartoesPage(): UseCartoesPage {
   useCena('topo')
   const { dados } = useContas()
   const navigate = useNavigate()
-  const nomeDe = useNomeDe()
+  const pessoasDoCasal = usePessoasDoCasal(dados)
+  const nomeDe = (id: string) => nomeDeQuem(id, pessoasDoCasal, dados ?? null)
 
   const hoje = hojeLocal()
   const mes = mesDe(hoje)
@@ -85,7 +88,7 @@ export function useCartoesPage(): UseCartoesPage {
     ? cartoes
         .filter((c) => !c.arquivadoEm)
         .map((cartao) => {
-          const fatura = faturaDoMes(dados, cartao.id, mes, hoje)
+          const fatura = faturaAtual(dados, cartao.id, hoje)
           const dono = nomeDe(cartao.dono)
           return {
             cartao,
@@ -106,6 +109,6 @@ export function useCartoesPage(): UseCartoesPage {
     arquivados: cartoes.filter((c) => c.arquivadoEm),
     vazio: cartoes.length === 0,
     novoCartao: () => navigate('/lancar/cartao'),
-    abrirFatura: (cartaoId) => navigate(`/cartoes/${cartaoId}/${mes}`),
+    abrirFatura: (cartaoId, mesDaFatura) => navigate(`/cartoes/${cartaoId}/${mesDaFatura}`),
   }
 }

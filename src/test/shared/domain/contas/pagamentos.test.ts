@@ -113,7 +113,11 @@ describe('estadoDaParcela', () => {
   })
 
   it('parcela de cartão com fatura vencida (sem pagamento) fica vencida', () => {
-    const dados = dadosVazios({ cartoes: [umCartao()] })
+    // Fatura vazia nunca vence: precisa de uma compra nela.
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [umaConta({ id: 'compra-1', cartaoId: 'cartao-1', data: '2026-12-01' })],
+    })
     const parcelaDoCartao: Parcela = {
       ...parcela,
       cartaoId: 'cartao-1',

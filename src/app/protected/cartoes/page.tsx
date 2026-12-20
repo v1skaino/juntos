@@ -21,6 +21,7 @@ function ordem(n: number): CSSProperties {
 // fim. Protótipo: `docs/prototipos/cartoes.html` ("1. Lista de cartões").
 export function CartoesPage() {
   const {
+    mes,
     nomeDoMes,
     totalDasFaturas,
     limiteLivre,
@@ -68,7 +69,7 @@ export function CartoesPage() {
               <button
                 key={cartao.id}
                 type="button"
-                onClick={() => abrirFatura(cartao.id)}
+                onClick={() => abrirFatura(cartao.id, fatura.mes)}
                 className={cn(
                   'block min-h-11 w-full pt-3 pb-3.5 text-left',
                   indice > 0 && 'border-divisoria border-t',
@@ -113,7 +114,7 @@ export function CartoesPage() {
                 <button
                   key={cartao.id}
                   type="button"
-                  onClick={() => abrirFatura(cartao.id)}
+                  onClick={() => abrirFatura(cartao.id, mes)}
                   className="text-texto-secundario block min-h-11 w-full text-left text-xs"
                 >
                   {cartao.apelido} (sem compras novas)

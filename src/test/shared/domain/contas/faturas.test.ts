@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   diferencaDoAjuste,
+  faturaAtual,
   faturaDoMes,
   jurosDoPagamento,
   limiteDoCartao,
@@ -35,7 +36,10 @@ describe('faturaDoMes — status', () => {
   })
 
   it('vencida depois do vencimento', () => {
-    const dados = dadosVazios({ cartoes: [umCartao()] })
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [umaConta({ cartaoId: 'cartao-1', valorTotal: 10000, data: '2026-12-01' })],
+    })
     const fatura = faturaDoMes(dados, 'cartao-1', '2026-12', '2026-12-11')
     expect(fatura.status).toBe('vencida')
   })
@@ -429,5 +433,90 @@ describe('diferencaDoAjuste e jurosDoPagamento', () => {
     expect(jurosDoPagamento(248000, 251240)).toBe(3240)
     expect(jurosDoPagamento(248000, 248000)).toBe(0)
     expect(jurosDoPagamento(248000, 240000)).toBe(0)
+  })
+})
+
+describe('faturaDoMes — fatura zerada', () => {
+  it('fatura sem nada depois do vencimento nunca fica vencida', () => {
+    const dados = dadosVazios({ cartoes: [umCartao()] })
+    expect(faturaDoMes(dados, 'cartao-1', '2026-12', '2026-12-19').status).toBe('fechada')
+  })
+
+  it('fatura só com estorno depois do vencimento não fica vencida', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [umaConta({ cartaoId: 'cartao-1', valorTotal: -5000, data: '2026-12-01' })],
+    })
+    expect(faturaDoMes(dados, 'cartao-1', '2026-12', '2026-12-19').status).toBe('fechada')
+  })
+})
+
+// Hoje 19/12/2026; o cartão fecha dia 3 e vence dia 10.
+describe('faturaAtual', () => {
+  it('sem fatura vencida, é a primeira que ainda não venceu (janeiro, aberta)', () => {
+    const dados = dadosVazios({ cartoes: [umCartao()] })
+    const fatura = faturaAtual(dados, 'cartao-1', '2026-12-19')
+    expect(fatura.mes).toBe('2027-01')
+    expect(fatura.status).toBe('aberta')
+  })
+
+  it('dezembro vencida e sem pagar tem prioridade', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [umaConta({ cartaoId: 'cartao-1', valorTotal: 10000, data: '2026-12-01' })],
+    })
+    const fatura = faturaAtual(dados, 'cartao-1', '2026-12-19')
+    expect(fatura.mes).toBe('2026-12')
+    expect(fatura.status).toBe('vencida')
+  })
+
+  it('a vencida mais antiga vem primeiro', () => {
+    const dados = dadosVazios({
+      config: { saldoInicial: 0, dataInicio: '2026-10-01' },
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({ id: 'a', cartaoId: 'cartao-1', valorTotal: 10000, data: '2026-10-01' }),
+        umaConta({ id: 'b', cartaoId: 'cartao-1', valorTotal: 10000, data: '2026-12-01' }),
+      ],
+    })
+    expect(faturaAtual(dados, 'cartao-1', '2026-12-19').mes).toBe('2026-10')
+  })
+
+  it('dezembro paga não prende a lista: vai para janeiro', () => {
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [umaConta({ cartaoId: 'cartao-1', valorTotal: 10000, data: '2026-12-01' })],
+      pagamentos: [umPagamentoDeFatura({ valor: 10000 })],
+    })
+    expect(faturaAtual(dados, 'cartao-1', '2026-12-19').mes).toBe('2027-01')
+  })
+
+  it('vencida de antes do início das contas não conta', () => {
+    const dados = dadosVazios({
+      config: { saldoInicial: 0, dataInicio: '2026-12-15' },
+      cartoes: [umCartao()],
+      contas: [
+        umaConta({ cartaoId: 'cartao-1', valorTotal: 10000, data: '2026-12-01', jaPagas: 0 }),
+      ],
+    })
+    expect(faturaAtual(dados, 'cartao-1', '2026-12-19').mes).toBe('2027-01')
+  })
+
+  it('no dia do vencimento ainda é a do mês (fechada)', () => {
+    const dados = dadosVazios({ cartoes: [umCartao()] })
+    const fatura = faturaAtual(dados, 'cartao-1', '2026-12-10')
+    expect(fatura.mes).toBe('2026-12')
+    expect(fatura.status).toBe('fechada')
+  })
+})
+
+describe('limiteDoCartao — ajuste antes do início', () => {
+  it('ajuste de fatura que venceu antes do início das contas não ocupa limite', () => {
+    const dados = dadosVazios({
+      config: { saldoInicial: 0, dataInicio: '2026-12-15' },
+      cartoes: [umCartao()],
+      ajustesFatura: [umAjusteFatura({ mes: '2026-12', valorBanco: 25000 })],
+    })
+    expect(limiteDoCartao(dados, 'cartao-1', '2026-12-19').usado).toBe(0)
   })
 })

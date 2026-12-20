@@ -1,7 +1,7 @@
 // Faturas de cartão, ajuste de valor e limite. Ver "Cartões" em
 // docs/superpowers/specs/2026-12-11-contas-design.md.
 
-import { compararDatas, mesDe } from '@/shared/domain/contas/datas'
+import { compararDatas, mesDe, somarMeses } from '@/shared/domain/contas/datas'
 import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import { datasDaFatura } from '@/shared/domain/contas/fatura-calendario'
 import {
@@ -197,11 +197,13 @@ export function faturaDoMes(
 
   const pagamento = pagamentoDaFatura(dados, cartaoId, mes)
 
+  // Fatura sem nada a pagar (vazia ou só com estorno) nunca fica vencida:
+  // passado o vencimento, continua fechada.
   const status: FaturaDoMes['status'] = pagamento
     ? 'paga'
     : compararDatas(hoje, fechamento) < 0
       ? 'aberta'
-      : compararDatas(hoje, vencimento) <= 0
+      : compararDatas(hoje, vencimento) <= 0 || total <= 0
         ? 'fechada'
         : 'vencida'
 
@@ -225,10 +227,26 @@ export function faturaDoMes(
   }
 }
 
+// A fatura que importa agora num cartão: a vencida (sem pagar, com algo a
+// pagar e que não venceu antes do início das contas) mais antiga; sem
+// nenhuma, a primeira que ainda não venceu (aberta ou fechada).
+export function faturaAtual(dados: DadosContas, cartaoId: string, hoje: Data): FaturaDoMes {
+  const mesDeHoje = mesDe(hoje)
+  for (let mes = mesDe(dados.config.dataInicio); mes <= mesDeHoje; mes = somarMeses(mes, 1)) {
+    const fatura = faturaDoMes(dados, cartaoId, mes, hoje)
+    if (compararDatas(fatura.vencimento, dados.config.dataInicio) < 0) continue
+    if (fatura.status === 'vencida') return fatura
+  }
+  const doMes = faturaDoMes(dados, cartaoId, mesDeHoje, hoje)
+  return compararDatas(doMes.vencimento, hoje) >= 0
+    ? doMes
+    : faturaDoMes(dados, cartaoId, somarMeses(mesDeHoje, 1), hoje)
+}
+
 // Limite do cartão: ocupado pela soma de todas as parcelas ainda não pagas
 // (de faturas sem pagamento), exceto as anteriores ao início do uso do app,
 // mais a diferença do ajuste ("Outros"/"Juros e encargos") de cada fatura
-// ainda não paga.
+// ainda não paga (e que não venceu antes do início das contas).
 export function limiteDoCartao(dados: DadosContas, cartaoId: string, hoje: Data): LimiteDoCartao {
   const cartao = cartaoAtivo(dados, cartaoId)
   const mesLimite = mesDe(hoje)
@@ -250,7 +268,9 @@ export function limiteDoCartao(dados: DadosContas, cartaoId: string, hoje: Data)
   let ajustesNaoPagos = 0
   for (const mes of mesesAjustados) {
     const fatura = faturaDoMes(dados, cartaoId, mes, hoje)
-    if (fatura.status !== 'paga') ajustesNaoPagos += fatura.ajuste?.valor ?? 0
+    if (fatura.status === 'paga') continue
+    if (compararDatas(fatura.vencimento, dados.config.dataInicio) < 0) continue
+    ajustesNaoPagos += fatura.ajuste?.valor ?? 0
   }
 
   const usado = naoPagas.reduce((soma, { parcela }) => soma + parcela.valor, 0) + ajustesNaoPagos

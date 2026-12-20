@@ -283,9 +283,18 @@ Não gravam nada; são o que as telas de cartão e fatura mostram.
 - **`faturaDoMes(...).porEmprestimo`** — só as compras emprestadas para
   pessoas de fora, por pessoa. `porDono` + `porEmprestimo` somam o total da
   fatura (inclusive o item do ajuste, que é do dono do cartão).
+  Compra só na categoria Emprestado, sem "Emprestado para" marcado, fica no
+  `porDono` do dono da compra (o resumo a trata como emprestada para fora).
+- **`faturaDoMes(...).status`** — fatura sem nada a pagar (total ≤ 0: vazia
+  ou só com estorno) nunca fica `vencida`: passado o vencimento, continua
+  `fechada`.
+- **`faturaAtual(dados, cartaoId, hoje)`** — a fatura que importa agora num
+  cartão (a que a lista de cartões mostra): a `vencida` mais antiga (sem
+  pagar, com total > 0 e que não venceu antes de `config.dataInicio`); sem
+  nenhuma, a primeira com vencimento em hoje ou depois (aberta ou fechada).
 - **`limiteDoCartao(...).usado`** — parcelas não pagas **mais** a diferença do
   ajuste ("Outros (não lançado)"/"Juros e encargos") de cada fatura ainda não
-  paga. `emprestadoPorPessoa` continua só com as compras emprestadas (de fora
+  paga, menos as que venceram antes de `config.dataInicio`. `emprestadoPorPessoa` continua só com as compras emprestadas (de fora
   ou entre o casal).
 - **`diferencaDoAjuste(somaLancada, valorBanco)`** — a diferença que o ajuste
   criaria (nunca negativa); a tela "Ajustar valor" mostra "A diferença de R$ X

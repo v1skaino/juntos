@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { dataCurta } from '@/app/protected/cartoes/nomes'
+import { dataCurta } from '@/app/protected/cartoes/formatos'
 import { CampoValor } from '@/shared/components/contas/campo-valor'
 import { ErroDaAcao } from '@/shared/components/contas/erro-da-acao'
 import { ValorGrande } from '@/shared/components/contas/valor-grande'

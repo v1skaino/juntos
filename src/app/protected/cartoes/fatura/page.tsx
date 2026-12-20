@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { nomeDoMes } from '@/app/protected/cartoes/nomes'
+import { nomeDoMes } from '@/app/protected/cartoes/formatos'
 import { AjustarValor } from '@/app/protected/cartoes/fatura/ajustar-valor'
 import { useFaturaPage } from '@/app/protected/cartoes/fatura/hook'
 import { PagarFatura } from '@/app/protected/cartoes/fatura/pagar-fatura'
@@ -159,13 +159,15 @@ export function FaturaPage() {
           </div>
         ) : (
           <div className="flex gap-2.5">
-            <button
-              type="button"
-              onClick={() => abrirAcao('pagar')}
-              className="bg-forte min-h-[50px] flex-1 rounded-2xl font-medium text-white"
-            >
-              Pagar fatura
-            </button>
+            {fatura.total > 0 && (
+              <button
+                type="button"
+                onClick={() => abrirAcao('pagar')}
+                className="bg-forte min-h-[50px] flex-1 rounded-2xl font-medium text-white"
+              >
+                Pagar fatura
+              </button>
+            )}
             <button
               type="button"
               onClick={() => abrirAcao('ajustar')}
@@ -276,6 +278,8 @@ export function FaturaPage() {
 
       <ConfirmarExclusao
         aberto={confirmando}
+        titulo="Desmarcar pagamento"
+        rotuloConfirmar="Desmarcar"
         texto="Desmarcar o pagamento desta fatura?"
         onConfirmar={async () => {
           setConfirmando(false)

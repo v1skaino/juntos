@@ -1,6 +1,7 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { situacaoDaFatura, type SituacaoDaFatura } from '@/app/protected/cartoes/hook'
-import { dataCurta, nomeDoMes, useNomeDe } from '@/app/protected/cartoes/nomes'
+import { dataCurta, nomeDoMes } from '@/app/protected/cartoes/formatos'
+import { nomeDeQuem, usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
 import { mesDe, somarMeses } from '@/shared/domain/contas/datas'
 import {
   faturaDoMes,
@@ -144,9 +145,11 @@ export function useFaturaPage(): UseFaturaPage {
   useCena('topo')
   const { dados, acoes } = useContas()
   const navigate = useNavigate()
-  const nomeDe = useNomeDe()
+  const pessoasDoCasal = usePessoasDoCasal(dados)
+  const nomeDe = (id: string) => nomeDeQuem(id, pessoasDoCasal, dados ?? null)
   const params = useParams<{ cartaoId: string; mes: string }>()
   const [busca, setBusca] = useSearchParams()
+  const location = useLocation()
 
   const hoje = hojeLocal()
   const mes = params.mes && MES_VALIDO.test(params.mes) ? params.mes : mesDe(hoje)
@@ -156,17 +159,31 @@ export function useFaturaPage(): UseFaturaPage {
 
   const paga = carregada?.fatura.status === 'paga'
   const pedida = busca.get('acao')
+  // Fatura paga não ajusta nem paga; fatura sem nada a pagar não paga.
+  const podePagar = !!carregada && !paga && carregada.fatura.total > 0
   const acao: AcaoDaFatura =
-    carregada && !paga && (pedida === 'pagar' || pedida === 'ajustar') ? pedida : null
+    pedida === 'pagar' && podePagar
+      ? 'pagar'
+      : pedida === 'ajustar' && carregada && !paga
+        ? 'ajustar'
+        : null
 
   const irPara = (m: Mes) => navigate(`/cartoes/${cartaoId}/${m}`, { replace: true })
+
+  // Fechar "Ajustar valor"/"Pagar fatura" volta no histórico (abrir empilhou
+  // `?acao=`), sem deixar entrada repetida da fatura. Aberta direto pelo
+  // link (sem nada antes no histórico), só tira o `?acao=`.
+  const fecharAcao = () => {
+    if (location.key === 'default') setBusca({}, { replace: true })
+    else navigate(-1)
+  }
 
   const pagar = useAcao(async (valor: Centavos, data: Data) => {
     if (!carregada) return
     const validacao = validarPagamentoFatura(carregada.fatura.total, valor)
     if (!validacao.ok) throw new Error(validacao.mensagem)
     await acoes.pagarFatura(cartaoId, mes, valor, data)
-    setBusca({}, { replace: true })
+    fecharAcao()
   })
 
   const ajustar = useAcao(async (valorBanco: Centavos, tipo: 'outros' | 'juros') => {
@@ -174,7 +191,7 @@ export function useFaturaPage(): UseFaturaPage {
     const validacao = validarAjuste(carregada.fatura.somaLancada, valorBanco)
     if (!validacao.ok) throw new Error(validacao.mensagem)
     await acoes.ajustarFatura(cartaoId, mes, valorBanco, tipo)
-    setBusca({}, { replace: true })
+    fecharAcao()
   })
 
   const desmarcar = useAcao(async () => {
@@ -199,7 +216,7 @@ export function useFaturaPage(): UseFaturaPage {
     mesAnterior: () => irPara(somarMeses(mes, -1)),
     mesSeguinte: () => irPara(somarMeses(mes, 1)),
     abrirAcao: (nova) => setBusca({ acao: nova }),
-    fecharAcao: () => setBusca({}, { replace: true }),
+    fecharAcao,
     pagar,
     ajustar,
     desmarcar,

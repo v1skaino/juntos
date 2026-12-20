@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FaturaPage } from '@/app/protected/cartoes/fatura/page'
 import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
@@ -91,6 +91,15 @@ function dadosDaFatura(mudancas: Partial<DadosContas> = {}): Partial<DadosContas
   }
 }
 
+function VoltarDoNavegador() {
+  const navigate = useNavigate()
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      voltar do navegador
+    </button>
+  )
+}
+
 function renderizar(
   opcoes: { dados?: Partial<DadosContas>; acoes?: Partial<AcoesContas>; rota?: string } = {},
 ) {
@@ -98,9 +107,18 @@ function renderizar(
     <AvisoDesfazerProvider>
       <Routes>
         <Route path="/cartoes/:cartaoId/:mes" element={<FaturaPage />} />
-        <Route path="/cartoes" element={<p>lista de cartões</p>} />
+        <Route
+          path="/cartoes"
+          element={
+            <>
+              <p>lista de cartões</p>
+              <Link to="/cartoes/cartao-1/2026-12">abrir a fatura</Link>
+            </>
+          }
+        />
         <Route path="/lancar/cartao" element={<p>editar cartão</p>} />
       </Routes>
+      <VoltarDoNavegador />
     </AvisoDesfazerProvider>,
     {
       rota: opcoes.rota ?? '/cartoes/cartao-1/2026-12',
@@ -300,8 +318,11 @@ describe('FaturaPage', () => {
     expect(screen.queryByRole('button', { name: 'Salvar ajuste' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Desmarcar pagamento' }))
-    expect(screen.getByText('Desmarcar o pagamento desta fatura?')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Apagar' }))
+    const folha = screen.getByRole('dialog')
+    expect(within(folha).getByText('Desmarcar pagamento')).toBeInTheDocument()
+    expect(within(folha).getByText('Desmarcar o pagamento desta fatura?')).toBeInTheDocument()
+    expect(within(folha).queryByRole('button', { name: 'Apagar' })).not.toBeInTheDocument()
+    fireEvent.click(within(folha).getByRole('button', { name: 'Desmarcar' }))
 
     await waitFor(() => expect(desmarcarPagamento).toHaveBeenCalledWith('pagamento-1'))
     expect(await screen.findByText(/Pagamento desmarcado/)).toBeInTheDocument()
@@ -324,5 +345,51 @@ describe('FaturaPage', () => {
     expect(screen.getByText('Cartão não encontrado.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Voltar para os cartões' }))
     expect(screen.getByText('lista de cartões')).toBeInTheDocument()
+  })
+
+  it('setas atravessam o ano: janeiro → dezembro → janeiro', () => {
+    renderizar({ rota: '/cartoes/cartao-1/2027-01' })
+
+    expect(screen.getByText('Fatura de janeiro de 2027')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Fatura anterior' }))
+    expect(screen.getByText('Fatura de dezembro')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Próxima fatura' }))
+    expect(screen.getByText('Fatura de janeiro de 2027')).toBeInTheDocument()
+  })
+
+  it('fechar Ajustar valor volta no histórico sem repetir a fatura', () => {
+    renderizar({ rota: '/cartoes' })
+
+    fireEvent.click(screen.getByRole('link', { name: 'abrir a fatura' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustar valor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar para a fatura' }))
+    expect(screen.getByRole('button', { name: 'Ajustar valor' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'voltar do navegador' }))
+    expect(screen.getByText('lista de cartões')).toBeInTheDocument()
+  })
+
+  it('pagar com sucesso volta no histórico sem repetir a fatura', async () => {
+    renderizar({ rota: '/cartoes' })
+
+    fireEvent.click(screen.getByRole('link', { name: 'abrir a fatura' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pagar fatura' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pagamento' }))
+    expect(await screen.findByRole('button', { name: 'Ajustar valor' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'voltar do navegador' }))
+    expect(screen.getByText('lista de cartões')).toBeInTheDocument()
+  })
+
+  it('fatura sem nada a pagar não oferece Pagar fatura', () => {
+    renderizar({
+      dados: dadosDaFatura({ contas: [], ajustesFatura: [] }),
+      rota: '/cartoes/cartao-1/2026-12?acao=pagar',
+    })
+
+    expect(screen.getByText('R$ 0,00')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmar pagamento' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ajustar valor' })).toBeInTheDocument()
   })
 })
