@@ -757,11 +757,16 @@ usar o e-mail como visão do `resumoDoMes`.
 
 **Assinatura**: `usePessoasDoCasal(dados: DadosContas | null): PessoaDoCasal[]`,
 com `PessoaDoCasal = { email: string; nome: string }`. Também exporta
-`primeiroNome(nome, email)`, `nomeDeQuem(id, casal, dados)` e
-`parceiroDoCasal(doDrive, eu, dados)`. **É o lugar** do nome curto de uma
-pessoa ou e-mail: as telas usam `primeiroNome`/`nomeDeQuem` em vez de escrever
-o seu próprio "primeiro nome" (o `nomeDaPessoa` das telas de Contas também
-usa `primeiroNome` por baixo).
+`primeiroNome(nome, email)`, `nomeDeQuem(id, casal, dados)`,
+`useNomeDe(dados)` e `parceiroDoCasal(doDrive, eu, dados)`. **É o lugar** do
+nome curto de uma pessoa ou e-mail: as telas usam `useNomeDe` (ou
+`nomeDeQuem` com `usePessoasDoCasal`) em vez de escrever o seu próprio
+"primeiro nome". Assim o nome do outro do casal vem do Drive em toda tela
+(`ysouza93@…` com nome "Yasmin Souza" no Drive → "Yasmin", nunca "Ysouza93").
+
+**`useNomeDe(dados: DadosContas | null): (id: string) => string`** — atalho
+para `(id) => nomeDeQuem(id, usePessoasDoCasal(dados), dados)`: dono de
+conta/cartão/entrada, quem pagou, credor ou pessoa de uma dívida.
 
 **`parceiroDoCasal(doDrive: string[], eu: string, dados: DadosContas | null): string | undefined`**
 — e-mail do outro do casal. `doDrive` são os e-mails da lista de acesso da
@@ -801,7 +806,11 @@ const opcoes = [
 ]
 ```
 
-**Usado em**: o seletor de visão e os nomes do Resumo
+**Usado em**: `useNomeDe` nas abas A pagar e Entradas e no detalhe da conta
+(`src/app/protected/contas/`), e no `useNomeDaPessoa` das Dívidas
+(`src/app/protected/dividas/hook.tsx`); `nomeDeQuem` nos donos dos
+formulários de entrada e recebimento (`src/app/protected/lancar/entrada/opcoes.ts`);
+o seletor de visão e os nomes do Resumo
 (`src/app/protected/resumo/hook.tsx`, via `nomeDeQuem`); os donos e
 "Emprestado para" dos Cartões e da fatura (`src/app/protected/cartoes/hook.tsx`,
 `src/app/protected/cartoes/fatura/hook.tsx`, via `nomeDeQuem`); as iniciais,

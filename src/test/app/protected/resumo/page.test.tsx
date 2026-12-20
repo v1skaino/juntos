@@ -15,6 +15,7 @@ import {
   umaConta,
   umaEmpresa,
   umaEntrada,
+  umaExcecao,
   umaPessoa,
   umCartao,
   umMovimentoDivida,
@@ -196,7 +197,7 @@ describe('ResumoPage', () => {
     expect(screen.getByText('Gastou R$ 500,00')).toBeInTheDocument()
 
     fireEvent.click(within(grupo).getByRole('button', { name: 'junto$' }))
-    const cabecalho = screen.getByText('Gastos do casal (junto$)').closest('header') as HTMLElement
+    const cabecalho = screen.getByText('Saiu do casal').closest('header') as HTMLElement
     expect(within(cabecalho).getByText('R$ 2.100,00')).toBeInTheDocument()
     expect(within(cabecalho).getByText('Moradia')).toBeInTheDocument()
   })
@@ -269,10 +270,10 @@ describe('ResumoPage', () => {
     })
     const atencao = secao('Precisa de atenção')
     const link = (nome: RegExp) => within(atencao).getByRole('link', { name: nome })
-    expect(link(/^Luz/)).toHaveAttribute('href', '/contas/luz')
+    expect(link(/^Luz/)).toHaveAttribute('href', '/contas/luz?indice=1')
     expect(link(/^Fatura Inter de Yasmin/)).toHaveAttribute('href', '/cartoes/cartao-y/2026-12')
     expect(link(/^Fatura Nubank de Lucas/)).toHaveAttribute('href', '/cartoes/cartao-l/2026-12')
-    expect(link(/^Cliente X/)).toHaveAttribute('href', '/contas?aba=entradas')
+    expect(link(/^Cliente X/)).toHaveAttribute('href', '/contas?aba=entradas&mes=2026-12')
     expect(link(/^Mãe deve pra Lucas/)).toHaveAttribute(
       'href',
       `/dividas/${chaveDaDivida({ pessoaId: 'mae', sentido: 'devem', credor: LUCAS })}`,
@@ -290,6 +291,65 @@ describe('ResumoPage', () => {
     expect(
       within(secao('Precisa de atenção')).getByRole('link', { name: /^DASN-SIMEI 2026/ }),
     ).toHaveAttribute('href', '/ajustes/empresa')
+  })
+
+  it('atenção: título e link de cada conta vencida, recebimento, devolução e crítica', () => {
+    renderResumo({
+      config: { saldoInicial: 0, dataInicio: '2026-11-01' },
+      categorias: [umaCategoria({ id: 'cat-saude', nome: 'Saúde' })],
+      contas: [
+        // Assinatura com novembro e dezembro vencidos (dezembro mais caro).
+        umaConta({
+          id: 'academia',
+          descricao: 'Academia',
+          tipo: 'assinatura',
+          valorTotal: 10000,
+          data: '2026-11-10',
+          categoriaId: 'cat-saude',
+        }),
+      ],
+      excecoes: [umaExcecao({ contaId: 'academia', indice: 2, valor: 15000 })],
+      empresas: [umaEmpresa({ id: 'emp-1', nome: 'Lucas Dev', dasDia: 15, dasDesde: '2026-11' })],
+      recebimentos: [
+        umRecebimento({ id: 'rec-1', descricao: 'Cliente X', dia: 5, desdeMes: '2026-11' }),
+      ],
+      pessoas: [umaPessoa({ id: 'mae', nome: 'Mãe' })],
+      movimentosDivida: [
+        umMovimentoDivida({
+          pessoaId: 'mae',
+          valor: 20000,
+          parcelas: 2,
+          primeiroVencimento: '2026-12-10',
+          credor: LUCAS,
+        }),
+      ],
+    })
+    const atencao = secao('Precisa de atenção')
+    const hrefs = (nome: RegExp) =>
+      within(atencao)
+        .getAllByRole('link', { name: nome })
+        .map((l) => l.getAttribute('href'))
+
+    expect(hrefs(/^Academia/)).toEqual(['/contas/academia?indice=1', '/contas/academia?indice=2'])
+    const das = `/contas/${encodeURIComponent('das:emp-1')}`
+    expect(hrefs(/^DAS Lucas Dev/)).toEqual([`${das}?indice=1`, `${das}?indice=2`])
+    expect(hrefs(/^Cliente X/)).toEqual([
+      '/contas?aba=entradas&mes=2026-11',
+      '/contas?aba=entradas&mes=2026-12',
+    ])
+    expect(hrefs(/^Mãe deve pra Lucas/)).toEqual([
+      `/dividas/${chaveDaDivida({ pessoaId: 'mae', sentido: 'devem', credor: LUCAS })}`,
+    ])
+
+    // Críticas (a conta e a categoria): só aviso, com o nome e sem link.
+    const criticas = within(atencao)
+      .getAllByText('50% acima da média')
+      .map((t) => t.closest('li') as HTMLElement)
+    expect(criticas.map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Academia'),
+      expect.stringContaining('Saúde'),
+    ])
+    for (const li of criticas) expect(within(li).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('cartão de um e-mail de fora do casal usa o primeiro nome do e-mail', () => {
@@ -318,6 +378,63 @@ describe('ResumoPage', () => {
     expect(nubank).toHaveTextContent('fechada, vence dia 25')
     expect(nubank).toHaveTextContent('R$ 7.920,00 livres de R$ 8.000,00')
     expect(within(nubank).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
+  })
+
+  it('cartões na visão de cada um: só os com parte dela na fatura, com a parte e o total', () => {
+    const base = dadosDoMes()
+    renderResumo({
+      ...base,
+      contas: [
+        ...(base.contas ?? []),
+        // Compra da Yasmin no Nubank do Lucas e do junto$ no Inter da Yasmin.
+        umaConta({
+          id: 'livro',
+          descricao: 'Livro',
+          valorTotal: 3000,
+          data: '2026-12-01',
+          dono: YASMIN,
+          categoriaId: 'cat-lazer',
+          cartaoId: 'cartao-l',
+        }),
+        umaConta({
+          id: 'farmacia',
+          descricao: 'Farmácia',
+          valorTotal: 2000,
+          data: '2026-11-25',
+          dono: 'junto',
+          categoriaId: 'cat-casa',
+          cartaoId: 'cartao-y',
+        }),
+      ],
+    })
+    const cartao = (nome: RegExp) => within(secao('Cartões')).queryByRole('link', { name: nome })
+
+    // Casal: a fatura inteira.
+    expect(cartao(/Nubank de Lucas/)).toHaveTextContent('Fatura R$ 110,00')
+    expect(cartao(/Nubank de Lucas/)).not.toHaveTextContent('de R$ 110,00')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Yasmin' }))
+    expect(cartao(/Nubank de Lucas/)).toHaveTextContent('Fatura R$ 30,00de R$ 110,00')
+    expect(cartao(/Inter de Yasmin/)).toHaveTextContent('Fatura R$ 120,00de R$ 140,00')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lucas' }))
+    expect(cartao(/Nubank de Lucas/)).toHaveTextContent('Fatura R$ 80,00de R$ 110,00')
+    expect(cartao(/Inter de Yasmin/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'junto$' }))
+    expect(cartao(/Inter de Yasmin/)).toHaveTextContent('Fatura R$ 20,00de R$ 140,00')
+    expect(cartao(/Nubank de Lucas/)).not.toBeInTheDocument()
+  })
+
+  it('junto$: cabeçalho é o que saiu do casal e as categorias dizem que são por competência', () => {
+    renderResumo()
+    expect(screen.getByRole('heading', { name: 'Por categoria' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'junto$' }))
+    const resumo = resumoDoMes(dadosVazios(dadosDoMes()), '2026-12', 'junto', '2026-12-19')
+    const cabecalho = screen.getByText('Saiu do casal').closest('header') as HTMLElement
+    expect(within(cabecalho).getByText(formatarReais(resumo.saiu))).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Por categoria (competência)' })).toBeInTheDocument()
   })
 
   it('quem gastou mostra barra e legenda', () => {

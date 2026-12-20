@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { OpcaoPilula } from '@/shared/components/contas/pilulas'
 import type { DadosContas } from '@/shared/domain/contas/types'
-import { primeiroNome, usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
+import { nomeDeQuem, usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
 
 export type OpcoesDaEntrada = {
   /** E-mail de quem está usando (dono padrão), ou `'junto'` sem sessão. */
@@ -26,10 +26,7 @@ export function useOpcoesDaEntrada(
   const { dono: donoAtual, categoriaId, empresaId } = atuais
 
   return useMemo(() => {
-    const rotuloDoDono = (dono: string) =>
-      dono === 'junto'
-        ? 'junto$'
-        : (pessoas.find((p) => p.email === dono)?.nome ?? primeiroNome('', dono))
+    const rotuloDoDono = (dono: string) => nomeDeQuem(dono, pessoas, dados)
     const categorias = (dados?.categorias ?? [])
       .filter(
         (c) => c.tipo === 'entrada' && ((!c.apagadoEm && !c.escondida) || c.id === categoriaId),

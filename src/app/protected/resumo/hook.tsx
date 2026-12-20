@@ -9,8 +9,10 @@ import {
   type FaturaDoMes,
   type LimiteDoCartao,
 } from '@/shared/domain/contas/faturas'
+import { contasComDas } from '@/shared/domain/contas/ocorrencias'
 import { contasPorPessoa } from '@/shared/domain/contas/pessoas'
 import {
+  parteDaFaturaNaVisao,
   resumoDoMes,
   type Critica,
   type ItemAtencao,
@@ -33,6 +35,8 @@ export type CartaoDoResumo = {
   cartao: Cartao
   nome: string
   fatura: FaturaDoMes
+  /** Na visão de uma pessoa ou do junto$: a parte dela na fatura (o total vem em `fatura.total`). */
+  parte?: Centavos
   limite: LimiteDoCartao
   link: string
 }
@@ -118,19 +122,24 @@ function linhaDaAtencao(
   hoje: Data,
 ): LinhaAtencao {
   const chave = `${item.tipo}:${item.id}`
-  const [primeiro, segundo] = item.id.split(':')
+  // Os ids são `a:b`; o primeiro pedaço pode ter ":" (ex.: o DAS é a conta
+  // `das:<empresa>`), então separa pelo último.
+  const corte = item.id.lastIndexOf(':')
+  const primeiro = corte < 0 ? item.id : item.id.slice(0, corte)
+  const segundo = corte < 0 ? '' : item.id.slice(corte + 1)
   const nome = (id: string) => nomeDeQuem(id, pessoas, dados)
 
   switch (item.tipo) {
     case 'conta-vencida': {
-      const conta = dados.contas.find((c) => c.id === primeiro)
+      // Inclui o DAS ("DAS {empresa}"), que não está em `dados.contas`.
+      const conta = contasComDas(dados).find((c) => c.id === primeiro)
       return {
         chave,
         titulo: conta?.descricao ?? 'Conta',
         detalhe: `venceu ${quando(item.desde, hoje)}`,
         valor: item.valor,
         atrasado: true,
-        link: `/contas/${primeiro}`,
+        link: `/contas/${encodeURIComponent(primeiro)}?indice=${segundo}`,
       }
     }
     case 'fatura-vencida':
@@ -154,7 +163,7 @@ function linhaDaAtencao(
         detalhe: `a receber desde ${quando(item.desde, hoje)}`,
         valor: item.valor,
         atrasado: true,
-        link: '/contas?aba=entradas',
+        link: `/contas?aba=entradas&mes=${segundo}`,
       }
     }
     case 'devolucao-atrasada':
@@ -182,7 +191,7 @@ function linhaDaAtencao(
 function linhaDaCritica(critica: Critica, dados: DadosContas): LinhaAtencao {
   const titulo =
     critica.tipo === 'conta'
-      ? (dados.contas.find((c) => c.id === critica.id)?.descricao ?? 'Conta')
+      ? (contasComDas(dados).find((c) => c.id === critica.id)?.descricao ?? 'Conta')
       : (dados.categorias.find((c) => c.id === critica.id)?.nome ?? 'Categoria')
   return {
     chave: `critica:${critica.tipo}:${critica.id}`,
@@ -191,12 +200,6 @@ function linhaDaCritica(critica: Critica, dados: DadosContas): LinhaAtencao {
     valor: critica.valor,
     atrasado: false,
   }
-}
-
-function situacaoDoCartaoNaVisao(cartao: Cartao, fatura: FaturaDoMes, visao: Visao): boolean {
-  if (visao === 'casal') return true
-  if (visao === 'junto') return (fatura.porDono.junto ?? 0) > 0
-  return cartao.dono === visao
 }
 
 function somarDividas(lista: ReturnType<typeof contasPorPessoa>): TotaisDivida {
@@ -232,18 +235,27 @@ export function useResumoPage(): UseResumoPage {
 
   const resumo = useMemo(() => resumoDoMes(dados, mes, visao, hoje), [dados, mes, visao, hoje])
 
+  // Na visão Casal, todos os cartões com a fatura inteira; na de uma pessoa
+  // (ou do junto$), só os cartões em que ela tem parte na fatura do mês, com
+  // a parte dela (a mesma da "Atenção").
   const cartoes = useMemo<CartaoDoResumo[]>(
     () =>
       dados.cartoes
         .filter((c) => ativo(c) && !c.arquivadoEm)
-        .map((cartao) => ({
-          cartao,
-          nome: `${cartao.apelido} de ${nomeDeQuem(cartao.dono, pessoasDoCasal, dados)}`,
-          fatura: faturaDoMes(dados, cartao.id, mes, hoje),
-          limite: limiteDoCartao(dados, cartao.id, hoje),
-          link: `/cartoes/${cartao.id}/${mes}`,
-        }))
-        .filter(({ cartao, fatura }) => situacaoDoCartaoNaVisao(cartao, fatura, visao)),
+        .map((cartao) => {
+          const fatura = faturaDoMes(dados, cartao.id, mes, hoje)
+          return {
+            cartao,
+            nome: `${cartao.apelido} de ${nomeDeQuem(cartao.dono, pessoasDoCasal, dados)}`,
+            fatura,
+            ...(visao !== 'casal' && {
+              parte: parteDaFaturaNaVisao(dados, cartao, fatura, visao, hoje),
+            }),
+            limite: limiteDoCartao(dados, cartao.id, hoje),
+            link: `/cartoes/${cartao.id}/${mes}`,
+          }
+        })
+        .filter(({ parte }) => parte === undefined || parte > 0),
     [dados, pessoasDoCasal, mes, hoje, visao],
   )
 
@@ -294,7 +306,9 @@ export function useResumoPage(): UseResumoPage {
     }
   } else if (visao === 'junto') {
     cabecalho = {
-      rotulo: 'Gastos do casal (junto$)',
+      // Mesma base do saldo (caixa): o que saiu do junto$ no mês. As
+      // categorias abaixo são por competência e dizem isso no título.
+      rotulo: 'Saiu do casal',
       valor: resumo.saiu,
       sinal: false,
       linhas: porCategoria.length ? [categoriasEmTexto(porCategoria.map((c) => c.nome))] : [],

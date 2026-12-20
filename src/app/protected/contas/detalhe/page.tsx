@@ -10,9 +10,10 @@ import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import { PREFIXO_DAS } from '@/shared/domain/contas/ocorrencias'
 import { jurosEDesconto } from '@/shared/domain/contas/pagamentos'
 import type { Centavos, Data } from '@/shared/domain/contas/types'
-import { useSession } from '@/shared/hooks/use-session'
+import { useContas } from '@/shared/hooks/use-contas'
+import { useNomeDe } from '@/shared/hooks/use-pessoas-do-casal'
 import { cn } from '@/shared/utils/cn'
-import { diaComMes, diaDe, diaMes, nomeDaPessoa, nomeDoMes, rotuloDoDono } from '../textos'
+import { diaComMes, diaDe, diaMes, nomeDoMes } from '../textos'
 import { useDetalheConta, type DetalheDaConta } from './hook'
 import { PagarComCartao } from './pagar-com-cartao'
 
@@ -119,7 +120,7 @@ function Historico({ detalhe }: { detalhe: DetalheDaConta }) {
 // quem pagou e desmarcar; histórico dos últimos meses e apagar.
 export function DetalheContaPage() {
   const navigate = useNavigate()
-  const { user } = useSession()
+  const nomeDe = useNomeDe(useContas().dados)
   const { avisarExclusao } = useAvisoDesfazer()
   const { hoje, detalhe, pagar, desmarcar, apagar } = useDetalheConta()
   const [comCartao, setComCartao] = useState(false)
@@ -186,7 +187,7 @@ export function DetalheContaPage() {
       : null,
     `Vence ${diaComMes(parcela.vencimento)}`,
     categoria ?? null,
-    rotuloDoDono(conta.dono, user),
+    nomeDe(conta.dono),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -248,7 +249,7 @@ export function DetalheContaPage() {
               {viaCartao ? 'paga com cartão' : 'paga'}
             </p>
             <p className="text-texto-secundario mt-1.5 text-sm">
-              {viaCartao ? 'Paga com cartão' : 'Paga'} por {nomeDaPessoa(pago.quem, user)} dia{' '}
+              {viaCartao ? 'Paga com cartão' : 'Paga'} por {nomeDe(pago.quem)} dia{' '}
               {diaMes(pago.data)}
               {viaCartao ? '' : ` · ${formatarReais(pago.valor)}`}
               {estado.juros > 0 ? ` · ${formatarReais(estado.juros)} de juros` : ''}

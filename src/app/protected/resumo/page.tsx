@@ -82,7 +82,11 @@ export function ResumoPage() {
           <Cartoes cartoes={cartoes} ordem={4} />
           <QuemGastou fatias={quemGastou} ordem={5} />
           <Juros mes={resumo.juros.mes} ano={resumo.juros.ano} nomeDoAno={ano} ordem={6} />
-          <PorCategoria categorias={porCategoria} ordem={7} />
+          <PorCategoria
+            categorias={porCategoria}
+            ordem={7}
+            {...(visao === 'junto' && { titulo: 'Por categoria (competência)' })}
+          />
           <Dividas dividas={dividas} ordem={8} />
         </>
       )}

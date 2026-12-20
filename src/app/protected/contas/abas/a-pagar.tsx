@@ -15,11 +15,11 @@ import { mesDe } from '@/shared/domain/contas/datas'
 import type { DadosContas, Data, Mes, Pagamento } from '@/shared/domain/contas/types'
 import { useAcao } from '@/shared/hooks/use-acao'
 import { useContas } from '@/shared/hooks/use-contas'
-import { useSession } from '@/shared/hooks/use-session'
+import { useNomeDe } from '@/shared/hooks/use-pessoas-do-casal'
 import { hojeLocal } from '@/shared/utils/hoje-local'
-import { diaDe, diaMes, rotuloDoDono, nomeDaPessoa } from '../textos'
+import { diaDe, diaMes } from '../textos'
 
-type Usuario = ReturnType<typeof useSession>['user']
+type NomeDe = (id: string) => string
 
 // Até quantos dias antes do vencimento a linha avisa "vence em N dias".
 const DIAS_DO_AVISO = 7
@@ -32,8 +32,8 @@ function venceEm(dias: number): string {
 
 // "paga por Yasmin" (+ "dia 4" quando foi paga noutro dia que não o do
 // vencimento).
-function pagaPor(prefixo: string, pagamento: Pagamento, vencimento: Data, usuario: Usuario) {
-  const quem = nomeDaPessoa(pagamento.quem, usuario)
+function pagaPor(prefixo: string, pagamento: Pagamento, vencimento: Data, nomeDe: NomeDe) {
+  const quem = nomeDe(pagamento.quem)
   const quando =
     pagamento.data === vencimento
       ? ''
@@ -54,20 +54,16 @@ function tipoDaConta(item: ParcelaAPagar, dados: DadosContas): string {
   return dados.categorias.find((c) => c.id === conta.categoriaId)?.nome ?? 'à vista'
 }
 
-function situacaoDaParcela(
-  item: ParcelaAPagar,
-  dados: DadosContas,
-  usuario: Usuario,
-): SituacaoLinha {
+function situacaoDaParcela(item: ParcelaAPagar, dados: DadosContas, nomeDe: NomeDe): SituacaoLinha {
   const { estado, parcela, critica, diasParaVencer } = item
   if (estado.pagamento && estado.status === 'paga-via-cartao') {
     return {
-      texto: pagaPor('paga com cartão', estado.pagamento, parcela.vencimento, usuario),
+      texto: pagaPor('paga com cartão', estado.pagamento, parcela.vencimento, nomeDe),
       tom: 'paga',
     }
   }
   if (estado.pagamento && estado.status === 'paga') {
-    return { texto: pagaPor('paga', estado.pagamento, parcela.vencimento, usuario), tom: 'paga' }
+    return { texto: pagaPor('paga', estado.pagamento, parcela.vencimento, nomeDe), tom: 'paga' }
   }
   const partes =
     estado.status === 'vencida'
@@ -77,10 +73,10 @@ function situacaoDaParcela(
   return { texto: partes.join(' · '), tom: estado.status === 'vencida' ? 'vencida' : 'neutro' }
 }
 
-function situacaoDaFatura(item: FaturaAPagar, usuario: Usuario): SituacaoLinha {
+function situacaoDaFatura(item: FaturaAPagar, nomeDe: NomeDe): SituacaoLinha {
   const { fatura } = item
   if (fatura.pagamento) {
-    return { texto: pagaPor('paga', fatura.pagamento, fatura.vencimento, usuario), tom: 'paga' }
+    return { texto: pagaPor('paga', fatura.pagamento, fatura.vencimento, nomeDe), tom: 'paga' }
   }
   if (fatura.status === 'vencida') return { texto: 'vencida · cartão', tom: 'vencida' }
   if (fatura.status === 'fechada') {
@@ -112,7 +108,7 @@ export type AbaAPagarProps = {
 export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
   const navigate = useNavigate()
   const { dados, acoes } = useContas()
-  const { user } = useSession()
+  const nomeDe = useNomeDe(dados)
   const { avisarExclusao } = useAvisoDesfazer()
   // Item da última ação (marcar ou desmarcar): o erro dela aparece logo
   // abaixo da linha dele.
@@ -185,10 +181,10 @@ export function AbaAPagar({ mes, aPagar }: AbaAPagarProps) {
               nome={item.tipo === 'fatura' ? `Fatura ${item.cartao.apelido}` : item.conta.descricao}
               situacao={
                 item.tipo === 'fatura'
-                  ? situacaoDaFatura(item, user)
-                  : situacaoDaParcela(item, dados, user)
+                  ? situacaoDaFatura(item, nomeDe)
+                  : situacaoDaParcela(item, dados, nomeDe)
               }
-              dono={rotuloDoDono(item.tipo === 'fatura' ? item.cartao.dono : item.conta.dono, user)}
+              dono={nomeDe(item.tipo === 'fatura' ? item.cartao.dono : item.conta.dono)}
               valor={item.valor}
               paga={item.paga}
               onTogglePaga={() => alternar(item)}

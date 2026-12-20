@@ -115,7 +115,7 @@ describe('aPagarDoMes', () => {
     expect(item).toMatchObject({ tipo: 'parcela', critica: { percentual: 34 } })
   })
 
-  it('parcela paga via cartão conta como paga pelo valor previsto', () => {
+  it('parcela paga via cartão fica paga pelo valor previsto, mas não soma no já pago', () => {
     const dados = dadosVazios({
       cartoes: [umCartao()],
       contas: [luz],
@@ -131,9 +131,56 @@ describe('aPagarDoMes', () => {
     const { itens, jaPago, faltaPagar, pagas } = aPagarDoMes(dados, '2026-12', HOJE)
     expect(itens[0]).toMatchObject({ paga: true, valor: 24100 })
     expect(itens[0].tipo === 'parcela' && itens[0].estado.status).toBe('paga-via-cartao')
-    expect(jaPago).toBe(24100)
+    // A compra gerada no cartão entra na fatura: somar aqui contaria duas vezes.
+    expect(jaPago).toBe(0)
     expect(faltaPagar).toBe(0)
     expect(pagas).toBe(1)
+  })
+
+  it('Luz paga com o cartão: já pagos soma só a fatura paga (R$ 255, não R$ 455)', () => {
+    // Luz R$ 200 vence 10/01, paga com o cartão em 02/01; o cartão fecha dia 3,
+    // então a compra gerada cai na fatura de janeiro (com outra de R$ 55).
+    const luzDeJaneiro = umaConta({
+      id: 'luz',
+      descricao: 'Luz',
+      valorTotal: 20000,
+      data: '2027-01-10',
+    })
+    const gerada = umaConta({
+      id: 'gerada',
+      descricao: 'Luz',
+      valorTotal: 20000,
+      data: '2027-01-02',
+      cartaoId: 'cartao-1',
+    })
+    const outra = umaConta({
+      id: 'outra',
+      valorTotal: 5500,
+      data: '2027-01-01',
+      cartaoId: 'cartao-1',
+    })
+    const dados = dadosVazios({
+      cartoes: [umCartao()],
+      contas: [luzDeJaneiro, gerada, outra],
+      pagamentos: [
+        umPagamento({
+          alvo: { tipo: 'parcela', contaId: 'luz', indice: 1 },
+          valor: 0,
+          data: '2027-01-02',
+          viaCartaoContaId: 'gerada',
+        }),
+        umPagamentoDeFatura({
+          alvo: { tipo: 'fatura', cartaoId: 'cartao-1', mes: '2027-01' },
+          valor: 25500,
+          data: '2027-01-10',
+        }),
+      ],
+    })
+    const { itens, jaPago, pagas } = aPagarDoMes(dados, '2027-01', '2027-01-11')
+    const luzNaLista = itens.find((i) => i.chave === 'parcela:luz:1')
+    expect(luzNaLista?.tipo === 'parcela' && luzNaLista.estado.status).toBe('paga-via-cartao')
+    expect(jaPago).toBe(25500)
+    expect(pagas).toBe(2)
   })
 
   it('deixa de fora parcelas anteriores ao início do uso do app', () => {

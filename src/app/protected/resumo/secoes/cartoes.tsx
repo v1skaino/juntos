@@ -26,13 +26,14 @@ function situacao(fatura: FaturaDoMes): { texto: string; cor: string } {
 export type CartoesProps = { cartoes: CartaoDoResumo[]; ordem: number }
 
 // Cada cartão com a situação da fatura do mês, o valor dela e o limite
-// livre; tocar abre a fatura.
+// livre; tocar abre a fatura. Na visão de uma pessoa (ou do junto$), o valor
+// é a parte dela, com "de R$ {total}" ao lado.
 export function Cartoes({ cartoes, ordem }: CartoesProps) {
   if (cartoes.length === 0) return null
   return (
     <Secao titulo="Cartões" ordem={ordem}>
       <ul>
-        {cartoes.map(({ cartao, nome, fatura, limite, link }) => {
+        {cartoes.map(({ cartao, nome, fatura, parte, limite, link }) => {
           const { texto, cor } = situacao(fatura)
           return (
             <li key={cartao.id}>
@@ -42,7 +43,14 @@ export function Cartoes({ cartoes, ordem }: CartoesProps) {
                   <span className={cn('text-xs', cor)}>{texto}</span>
                 </div>
                 <div className="text-texto-secundario my-1 flex justify-between gap-2 text-xs">
-                  <span>Fatura {formatarReais(fatura.total)}</span>
+                  {parte === undefined ? (
+                    <span>Fatura {formatarReais(fatura.total)}</span>
+                  ) : (
+                    <span>
+                      <span className="text-forte">Fatura {formatarReais(parte)}</span>
+                      <span className="ml-1">de {formatarReais(fatura.total)}</span>
+                    </span>
+                  )}
                   <span>
                     {formatarReais(limite.disponivel)} livres de {formatarReais(limite.limite)}
                   </span>

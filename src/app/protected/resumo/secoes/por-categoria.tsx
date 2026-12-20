@@ -5,15 +5,17 @@ import { Secao } from './secao'
 export type PorCategoriaProps = {
   categorias: { categoriaId: string; nome: string; valor: Centavos }[]
   ordem: number
+  /** Padrão "Por categoria". */
+  titulo?: string
 }
 
 // Gastos do mês por categoria, do maior para o menor; a barra é a parte de
 // cada uma no total do mês.
-export function PorCategoria({ categorias, ordem }: PorCategoriaProps) {
+export function PorCategoria({ categorias, ordem, titulo = 'Por categoria' }: PorCategoriaProps) {
   if (categorias.length === 0) return null
   const total = categorias.reduce((soma, c) => soma + Math.max(0, c.valor), 0)
   return (
-    <Secao titulo="Por categoria" ordem={ordem}>
+    <Secao titulo={titulo} ordem={ordem}>
       <ul>
         {categorias.map((c) => (
           <li key={c.categoriaId} className="mt-2">

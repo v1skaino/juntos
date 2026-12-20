@@ -534,8 +534,16 @@ function atencaoDoMes(ctx: Contexto, mes: Mes, visao: Visao): ItemAtencao[] {
       })),
   )
 
+  // Na visão Casal o acerto entre os dois não é atraso de ninguém (o casal não
+  // deve a si mesmo); na visão de cada um ele aparece.
   const devolucoesAtrasadas: ItemAtencao[] = contasPorPessoa(dados, mes, hoje)
-    .filter((c) => c.sentido === 'devem' && c.atrasado > 0 && naVisao(c.credor, visao))
+    .filter(
+      (c) =>
+        c.sentido === 'devem' &&
+        c.atrasado > 0 &&
+        naVisao(c.credor, visao) &&
+        !(visao === 'casal' && ehDoCasal(dados, c.pessoaId)),
+    )
     .map((c) => {
       const maisAntigo = c.itensComData.find(
         (i) => compararDatas(i.vencimento, hoje) < 0 && i.valor - i.pago > 0,
@@ -569,6 +577,19 @@ function atencaoDoMes(ctx: Contexto, mes: Mes, visao: Visao): ItemAtencao[] {
     ...devolucoesAtrasadas.sort(porData),
     ...dasn,
   ]
+}
+
+// Parte da visão na fatura (a mesma conta da "Atenção": cada compra vai para
+// quem gastou no caixa, com estornos e ajuste). Na visão Casal é a soma de
+// todas as partes.
+export function parteDaFaturaNaVisao(
+  dados: DadosContas,
+  cartao: Cartao,
+  fatura: FaturaDoMes,
+  visao: Visao,
+  hoje: Data,
+): Centavos {
+  return daVisao(partesDaFatura(contexto(dados, hoje), cartao, fatura), 0, visao)
 }
 
 // Resumo do mês na visão escolhida ('casal', 'junto' ou e-mail de uma pessoa

@@ -43,6 +43,7 @@ export type APagarDoMes = {
   /** Em aberto por vencimento; depois as pagas, também por vencimento. */
   itens: ItemAPagar[]
   faltaPagar: Centavos
+  /** Pagas no mês, sem as parcelas pagas com cartão (a compra conta na fatura). */
   jaPago: Centavos
   pagas: number
   total: number
@@ -119,11 +120,16 @@ export function aPagarDoMes(dados: DadosContas, mes: Mes, hoje: Data): APagarDoM
   const abertos = todos.filter((i) => !i.paga).sort(porVencimento)
   const pagos = todos.filter((i) => i.paga).sort(porVencimento)
   const somar = (itens: ItemAPagar[]) => itens.reduce((soma, i) => soma + i.valor, 0)
+  // Parcela paga com o cartão continua na lista ("paga com cartão"), mas não
+  // soma no "já pago": a compra gerada no cartão já conta na fatura dele.
+  const saiuDoBolso = pagos.filter(
+    (i) => i.tipo !== 'parcela' || i.estado.status !== 'paga-via-cartao',
+  )
 
   return {
     itens: [...abertos, ...pagos],
     faltaPagar: somar(abertos),
-    jaPago: somar(pagos),
+    jaPago: somar(saiuDoBolso),
     pagas: pagos.length,
     total: todos.length,
   }

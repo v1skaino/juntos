@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { SessionContext } from '@/shared/contexts/session/context'
 import { SpreadsheetContext } from '@/shared/contexts/spreadsheet/context'
 import type { DadosContas } from '@/shared/domain/contas/types'
@@ -158,4 +158,13 @@ export function usePessoasDoCasal(dados: DadosContas | null): PessoaDoCasal[] {
       ? [eu, { email: outroEmail, nome: primeiroNome(nomeNoDrive(outroEmail), outroEmail) }]
       : [eu]
   }, [user, acesso, fileId, dados])
+}
+
+// Nome curto de qualquer dono, credor ou pessoa de uma dívida, pronto para a
+// tela: `nomeDeQuem` com as pessoas de `usePessoasDoCasal(dados)`. Um lugar
+// só para todas as telas mostrarem o mesmo nome (ex.: "Yasmin", do Drive, e
+// não o começo do e-mail dela).
+export function useNomeDe(dados: DadosContas | null): (id: string) => string {
+  const casal = usePessoasDoCasal(dados)
+  return useCallback((id: string) => nomeDeQuem(id, casal, dados), [casal, dados])
 }

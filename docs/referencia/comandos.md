@@ -671,8 +671,11 @@ somar por conta própria:
   (`estadoDaParcela` / `faturaDoMes`), os dias até o vencimento e, nas
   assinaturas acima da média, a crítica de `resumoDoMes(...).criticas`.
   Itens em aberto vêm por vencimento e os pagos no fim; `faltaPagar` soma o
-  previsto dos em aberto e `jaPago` o que foi pago (pago via cartão conta o
-  previsto), com `pagas` de `total`.
+  previsto dos em aberto e `jaPago` o que foi pago, com `pagas` de `total`.
+  Parcela paga com o cartão fica na lista como paga ("paga com cartão", pelo
+  valor previsto), mas **não** soma em `jaPago`: a compra gerada no cartão já
+  conta na fatura (ex.: Luz R$ 200 paga com o cartão + fatura paga de R$ 255
+  com ela dentro → "já pagos" R$ 255, não R$ 455).
 - **`entradasDoMes(dados, mes, hoje)`**
   (`src/shared/domain/contas/entradas-do-mes.ts`) — a aba "Entradas" da tela
   Contas. `aReceber` (por vencimento): os recebimentos fixos do mês ainda não
@@ -688,9 +691,24 @@ somar por conta própria:
   devoluções (abatimentos `devem`) de pessoas de fora com data no mês —
   acerto entre o casal não aparece. `pausados`: recebimentos que valeriam no
   mês mas estão pausados. `faltaReceber` soma o `aReceber`; `jaRecebido`
-  segue o caixa do Resumo: só entradas com data no mês (desde o início),
-  **sem** devoluções (que entram no saldo, mas não nos relatórios de
-  entradas).
+  soma só as entradas com data no mês (desde o início), **sem** devoluções.
+  Por isso difere de propósito do "Entrou" do Resumo, que inclui as
+  devoluções (elas entram no saldo). Na lista, as devoluções recebidas ficam
+  num grupo próprio "Devoluções", abaixo das entradas: as entradas do mês
+  acima dele batem com o "já recebidos" do topo.
+- **`resumoDoMes(dados, mes, visao, hoje).atencao`**
+  (`src/shared/domain/contas/resumo.ts`) — os itens de "Atenção" do Resumo.
+  Ids: `contaId:indice` (conta vencida; o `contaId` pode ter ":", ex.: o DAS
+  `das:emp-1`, então a tela separa pelo **último** ":"), `cartaoId:mes`,
+  `recebimentoId:mes`, `pessoaId:credor` e `empresaId:ano`. Devolução
+  atrasada entre o casal (quem deve é um e-mail do casal) fica fora da visão
+  Casal (o casal não deve a si mesmo) e aparece na visão do credor.
+- **`parteDaFaturaNaVisao(dados, cartao, fatura, visao, hoje)`** (`resumo.ts`)
+  — a parte de uma visão (pessoa, `junto` ou `casal` = soma) na fatura, pela
+  mesma conta da "Atenção" (cada compra para quem gastou no caixa, com
+  estornos e ajuste). A seção Cartões do Resumo, na visão de uma pessoa ou do
+  junto$, mostra só os cartões em que ela tem parte (> 0), com a parte e
+  "de R$ {total}" ao lado.
 - **`contasPorPessoa(dados, mes, hoje)`** (`pessoas.ts`) — `atrasado` só
   conta itens vencidos a partir de `config.dataInicio` (nada de antes do
   início do uso do app fica atrasado).

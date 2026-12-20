@@ -11,10 +11,10 @@ import type {
   ItemAReceber,
   ItemRecebido,
 } from '@/shared/domain/contas/entradas-do-mes'
-import type { DadosContas, Mes, Recebimento } from '@/shared/domain/contas/types'
+import type { Mes, Recebimento } from '@/shared/domain/contas/types'
 import { useAcao } from '@/shared/hooks/use-acao'
 import { useContas } from '@/shared/hooks/use-contas'
-import { primeiroNome, usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
+import { useNomeDe } from '@/shared/hooks/use-pessoas-do-casal'
 import { hojeLocal } from '@/shared/utils/hoje-local'
 import { diaDe, diaMes } from '../textos'
 import { FolhaRecebi, type ConfirmacaoRecebi } from './recebi'
@@ -50,10 +50,6 @@ function situacaoRecebida(item: ItemRecebido, nomeDe: NomeDe): SituacaoLinha {
   return { texto: partes.filter(Boolean).join(' · '), tom: 'paga' }
 }
 
-function nomeDaPessoaDeFora(dados: DadosContas, pessoaId: string): string {
-  return dados.pessoas.find((p) => p.id === pessoaId)?.nome ?? pessoaId
-}
-
 type Desmarcando = { item: ItemRecebido; nome: string }
 
 export type AbaEntradasProps = {
@@ -70,7 +66,7 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
   const navigate = useNavigate()
   const { dados, acoes } = useContas()
   const { avisarExclusao } = useAvisoDesfazer()
-  const pessoas = usePessoasDoCasal(dados)
+  const nomeDe: NomeDe = useNomeDe(dados)
   const hoje = hojeLocal()
   const [recebendo, setRecebendo] = useState<ItemAReceber | null>(null)
   const [desmarcando, setDesmarcando] = useState<Desmarcando | null>(null)
@@ -98,12 +94,6 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
   const retomar = useAcao((r: Recebimento) => acoes.retomarRecebimento(r.id, mes))
 
   if (!dados) return null
-  const nomeDeFora = (pessoaId: string) => nomeDaPessoaDeFora(dados, pessoaId)
-
-  const nomeDe: NomeDe = (dono) => {
-    if (dono === 'junto') return 'junto$'
-    return pessoas.find((p) => p.email === dono)?.nome ?? primeiroNome('', dono)
-  }
 
   const { aReceber, recebido, pausados } = entradas
   if (aReceber.length === 0 && recebido.length === 0 && pausados.length === 0) {
@@ -132,7 +122,7 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
       return
     }
     const nome =
-      item.tipo === 'devolucao' ? nomeDeFora(item.movimento.pessoaId) : item.entrada.descricao
+      item.tipo === 'devolucao' ? nomeDe(item.movimento.pessoaId) : item.entrada.descricao
     setDesmarcando({ item, nome })
   }
 
@@ -147,7 +137,7 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
   function tituloDoRecebi(item: ItemAReceber): string {
     return item.tipo === 'recebimento'
       ? item.recebimento.descricao
-      : `Devolução de ${nomeDeFora(item.pessoaId)}`
+      : `Devolução de ${nomeDe(item.pessoaId)}`
   }
 
   return (
@@ -157,9 +147,7 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
           <LinhaDeConta
             key={item.chave}
             dia={diaDe(item.data)}
-            nome={
-              item.tipo === 'recebimento' ? item.recebimento.descricao : nomeDeFora(item.pessoaId)
-            }
+            nome={item.tipo === 'recebimento' ? item.recebimento.descricao : nomeDe(item.pessoaId)}
             situacao={situacaoAReceber(item, nomeDe)}
             valor={item.valor}
             paga={false}
@@ -204,9 +192,7 @@ export function AbaEntradas({ mes, entradas }: AbaEntradasProps) {
             <LinhaDeConta
               dia={diaDe(item.data)}
               nome={
-                item.tipo === 'entrada'
-                  ? item.entrada.descricao
-                  : nomeDeFora(item.movimento.pessoaId)
+                item.tipo === 'entrada' ? item.entrada.descricao : nomeDe(item.movimento.pessoaId)
               }
               situacao={situacaoRecebida(item, nomeDe)}
               valor={item.valor}

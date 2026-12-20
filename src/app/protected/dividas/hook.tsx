@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { compararDatas, mesDe } from '@/shared/domain/contas/datas'
 import { contasPorPessoa, type ContaPessoa } from '@/shared/domain/contas/pessoas'
@@ -14,10 +14,8 @@ import type {
 import { useAcao, type ResultadoAcao } from '@/shared/hooks/use-acao'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useContas } from '@/shared/hooks/use-contas'
-import { usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
-import { useSession } from '@/shared/hooks/use-session'
+import { useNomeDe } from '@/shared/hooks/use-pessoas-do-casal'
 import { hojeLocal } from '@/shared/utils/hoje-local'
-import { nomeDaPessoa } from '../contas/textos'
 
 // Peças comuns das telas de dívidas: a chave de uma conta por pessoa na URL,
 // os nomes de quem deve e para quem, e os dados da "dívida por dentro".
@@ -54,18 +52,10 @@ export function ehDoCasal(dados: DadosContas, pessoaId: string): boolean {
   return !dados.pessoas.some((p) => p.id === pessoaId)
 }
 
-/** Nome de qualquer pessoa de uma dívida: de fora (cadastro) ou do casal. */
+/** Nome de qualquer pessoa de uma dívida: de fora (cadastro) ou do casal (`useNomeDe`). */
 export function useNomeDaPessoa(): (pessoaId: string) => string {
   const { dados } = useContas()
-  const { user } = useSession()
-  const casal = usePessoasDoCasal(dados)
-  return useCallback(
-    (pessoaId: string) =>
-      dados?.pessoas.find((p) => p.id === pessoaId)?.nome ??
-      casal.find((p) => p.email === pessoaId)?.nome ??
-      nomeDaPessoa(pessoaId, user),
-    [dados, casal, user],
-  )
+  return useNomeDe(dados)
 }
 
 /** Último abatimento (devolução) ativo da conta, se houver. */

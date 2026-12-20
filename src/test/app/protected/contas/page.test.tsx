@@ -4,18 +4,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContasPage } from '@/app/protected/contas/page'
 import { AvisoDesfazerProvider } from '@/shared/components/contas/aviso-desfazer'
 import type { AcoesContas } from '@/shared/contexts/contas/context'
+import { SpreadsheetContext } from '@/shared/contexts/spreadsheet/context'
+import type { SpreadsheetContextValue } from '@/shared/contexts/spreadsheet/types'
 import type { DadosContas } from '@/shared/domain/contas/types'
 import { useCena } from '@/shared/hooks/use-cena'
+import { esquecerAcessoDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
+import { driveService } from '@/shared/service/drive/service'
 import { renderComContas } from '@/test/helpers/render-com-contas'
 import {
   umaCategoria,
   umaConta,
   umaEmpresa,
+  umaEntrada,
   umCartao,
   umPagamento,
+  umRecebimento,
 } from '@/test/shared/domain/contas/dados-de-teste'
 
 vi.mock('@/shared/hooks/use-cena', () => ({ useCena: vi.fn() }))
+vi.mock('@/shared/service/drive/service', () => ({
+  driveService: { listPeople: vi.fn() },
+}))
 
 const HOJE = new Date(2026, 11, 11, 10, 0, 0)
 
@@ -268,5 +277,71 @@ describe('ContasPage', () => {
     expect(screen.getByText('Janeiro 2027 ▾')).toBeInTheDocument()
     // Janeiro: Luz 180 + DAS 80 + Carro 1.150
     expect(screen.getByText('R$ 1.410,00')).toBeInTheDocument()
+  })
+})
+
+describe('Contas — nome da outra pessoa do casal vem da lista do Drive', () => {
+  const YASMIN = 'ysouza93@x.com'
+  const planilha = {
+    active: { id: 'sheet-nomes', name: 'Junto$', ownedByMe: true, modifiedTime: '' },
+  } as unknown as SpreadsheetContextValue
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(HOJE)
+    esquecerAcessoDoCasal()
+    vi.mocked(driveService.listPeople).mockResolvedValue([
+      { email: 'lucas@x.com', name: 'Lucas Viscaino' },
+      { email: YASMIN, name: 'Yasmin Souza' },
+    ] as Awaited<ReturnType<typeof driveService.listPeople>>)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function renderComDrive(dados: Partial<DadosContas>, rota: string) {
+    return renderComContas(
+      <SpreadsheetContext.Provider value={planilha}>
+        <Routes>
+          <Route path="/contas" element={<ContasPage />} />
+        </Routes>
+      </SpreadsheetContext.Provider>,
+      { dados, rota, email: 'lucas@x.com' },
+    )
+  }
+
+  it('A pagar: "paga por Yasmin" e o dono "Yasmin", não o começo do e-mail', async () => {
+    renderComDrive(
+      {
+        contas: [
+          umaConta({ id: 'aluguel', descricao: 'Aluguel', data: '2026-12-05', dono: YASMIN }),
+        ],
+        pagamentos: [
+          umPagamento({
+            alvo: { tipo: 'parcela', contaId: 'aluguel', indice: 1 },
+            data: '2026-12-05',
+            quem: YASMIN,
+          }),
+        ],
+      },
+      '/contas',
+    )
+    expect(await screen.findByText('paga por Yasmin')).toBeInTheDocument()
+    expect(within(linha('Aluguel')).getByText('Yasmin')).toBeInTheDocument()
+    expect(screen.queryByText(/Ysouza93/)).not.toBeInTheDocument()
+  })
+
+  it('Entradas: o dono do recebimento e da entrada aparece como Yasmin', async () => {
+    renderComDrive(
+      {
+        recebimentos: [umRecebimento({ descricao: 'Studio Lume', dia: 20, dono: YASMIN })],
+        entradas: [umaEntrada({ descricao: 'Freela', data: '2026-12-05', dono: YASMIN })],
+      },
+      '/contas?aba=entradas&mes=2026-12',
+    )
+    expect(await screen.findByText('todo mês · Yasmin')).toBeInTheDocument()
+    expect(screen.getByText('recebido · Yasmin')).toBeInTheDocument()
+    expect(screen.queryByText(/Ysouza93/)).not.toBeInTheDocument()
   })
 })

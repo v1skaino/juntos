@@ -617,6 +617,35 @@ describe('resumoDoMes — atenção', () => {
       .map((a) => a.id)
     expect(ids).toEqual([`pessoa-1:${LUCAS}`, `pessoa-1:${YASMIN}`])
   })
+
+  it('devolução atrasada entre o casal fica fora da visão Casal e aparece na do credor', () => {
+    const dados = dadosVazios({
+      pessoas: [umaPessoa()],
+      movimentosDivida: [
+        // Yasmin deve ao Lucas (acerto entre o casal).
+        umMovimentoDivida({
+          id: 'mov-casal',
+          pessoaId: YASMIN,
+          credor: LUCAS,
+          parcelas: 1,
+          primeiroVencimento: '2026-12-05',
+        }),
+        umMovimentoDivida({
+          id: 'mov-fora',
+          credor: LUCAS,
+          parcelas: 1,
+          primeiroVencimento: '2026-12-06',
+        }),
+      ],
+    })
+    const devolucoes = (visao: string) =>
+      resumoDoMes(dados, '2026-12', visao, '2026-12-20')
+        .atencao.filter((a) => a.tipo === 'devolucao-atrasada')
+        .map((a) => a.id)
+
+    expect(devolucoes('casal')).toEqual([`pessoa-1:${LUCAS}`])
+    expect(devolucoes(LUCAS)).toEqual([`${YASMIN}:${LUCAS}`, `pessoa-1:${LUCAS}`])
+  })
 })
 
 function somarVisoes(valores: number[]): number {
