@@ -286,6 +286,47 @@ describe('SpreadsheetProvider', () => {
     expect(migrarParaV2).toHaveBeenCalledWith('v1', expect.any(String), 'lucas@x.com')
   })
 
+  it('trocar A→B rápido termina com B ativa (resposta da escolha antiga não sobrescreve)', async () => {
+    const fileA = { id: 'a', name: 'A', ownedByMe: true, modifiedTime: 't' }
+    const fileB = { id: 'b', name: 'B', ownedByMe: true, modifiedTime: 't' }
+
+    const { result } = renderSpreadsheet(makeSessionValue(SessionStatus.SignedIn))
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    let resolveA: () => void = () => {}
+    let resolveB: () => void = () => {}
+
+    vi.mocked(migrarParaV2)
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveA = resolve)))
+      .mockImplementationOnce(() => new Promise((resolve) => (resolveB = resolve)))
+
+    // Duas escolhas em sequência, antes de qualquer uma terminar — a
+    // segunda (B) é a mais nova.
+    act(() => {
+      void result.current.select(fileA)
+      void result.current.select(fileB)
+    })
+
+    // B (a mais nova) resolve primeiro...
+    await act(async () => {
+      resolveB()
+      await Promise.resolve()
+    })
+
+    expect(result.current.active).toEqual(comSchemaV2(fileB))
+
+    // ...e só depois A (a mais velha) resolve: não pode atropelar B.
+    await act(async () => {
+      resolveA()
+      await Promise.resolve()
+    })
+
+    expect(result.current.active).toEqual(comSchemaV2(fileB))
+  })
+
   it('select de uma planilha já na v2 não dispara a migração', async () => {
     const sessionValue = makeSessionValue(SessionStatus.SignedIn, {
       email: 'lucas@x.com',
