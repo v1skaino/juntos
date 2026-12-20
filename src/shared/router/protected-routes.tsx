@@ -1,10 +1,14 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AparenciaPage } from '@/app/protected/ajustes/aparencia/page'
 import { AjustesPage } from '@/app/protected/ajustes/page'
+import { PessoasPage } from '@/app/protected/ajustes/pessoas/page'
 import { CartoesPage } from '@/app/protected/cartoes/page'
 import { DetalheContaPage } from '@/app/protected/contas/detalhe/page'
 import { ContasPage } from '@/app/protected/contas/page'
 import { ConvitePage } from '@/app/protected/convite/page'
+import { AbaterPage } from '@/app/protected/dividas/abater'
+import { DividaPage } from '@/app/protected/dividas/page'
+import { NovaDividaPage } from '@/app/protected/lancar/divida/page'
 import { PlanilhaPage } from '@/app/protected/planilha/page'
 import { ResumoPage } from '@/app/protected/resumo/page'
 import { AppLayout } from '@/shared/components/app-layout/app-layout'
@@ -69,6 +73,10 @@ function ProtectedRoutesSwitch() {
               <Route path="/cartoes" element={<CartoesPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
+              <Route path="/dividas/:chave" element={<DividaPage />} />
+              <Route path="/dividas/:chave/abater" element={<AbaterPage />} />
+              <Route path="/lancar/divida" element={<NovaDividaPage />} />
+              <Route path="/ajustes/pessoas" element={<PessoasPage />} />
               <Route path="*" element={<Navigate to="/resumo" replace />} />
             </Route>
           </>

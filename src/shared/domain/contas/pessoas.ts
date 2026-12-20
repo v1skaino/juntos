@@ -22,6 +22,9 @@ export type ContaPessoa = {
   sentido: 'devemos' | 'devem'
   credor: string
   total: Centavos
+  /** Tudo o que já entrou na conta (itens com data + empréstimos sem data),
+   *  antes de qualquer abatimento: o "de R$ Y" do "falta X de Y". */
+  devido: Centavos
   esteMes: Centavos
   semData: Centavos
   atrasado: Centavos
@@ -169,12 +172,14 @@ export function contasPorPessoa(dados: DadosContas, mes: Mes, hoje: Data): Conta
 
     const totalComData = itensComData.reduce((soma, i) => soma + emAberto(i, i.pago), 0)
     const total = totalComData + semData
+    const devido = itensComData.reduce((soma, i) => soma + i.valor, 0) + semDataBruto
 
     return {
       pessoaId: g.pessoaId,
       sentido: g.sentido,
       credor: g.credor,
       total,
+      devido,
       esteMes,
       semData,
       atrasado,

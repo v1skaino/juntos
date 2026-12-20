@@ -45,6 +45,7 @@ describe('contasPorPessoa', () => {
     expect(conta.semData).toBe(70000)
     expect(conta.atrasado).toBe(0)
     expect(conta.quitada).toBe(false)
+    expect(conta.devido).toBe(100000)
     expect(conta.itensComData).toHaveLength(1)
     expect(conta.itensComData[0]).toMatchObject({
       contaId: 'conta-geladeira',
@@ -231,6 +232,7 @@ describe('contasPorPessoa', () => {
     expect(conta.credor).toBe('yasmin@x.com')
     expect(conta.semData).toBe(90000)
     expect(conta.total).toBe(90000)
+    expect(conta.devido).toBe(110000)
     expect(conta.quitada).toBe(false)
   })
 

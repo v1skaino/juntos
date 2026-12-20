@@ -34,8 +34,17 @@ export function validarCartao(cartao: Pick<Cartao, 'diaFechamento' | 'diaVencime
   validarDia(cartao.diaVencimento)
 }
 
-// Movimento de dívida (empréstimo ou abatimento): valor maior que zero.
-export function validarMovimento(movimento: Pick<MovimentoDivida, 'valor'>) {
+// Movimento de dívida (empréstimo ou abatimento): valor maior que zero; com
+// `parcelas` (empréstimo parcelado combinado), parcelas inteiras ≥ 1 e o
+// primeiro vencimento informado.
+export function validarMovimento(
+  movimento: Pick<MovimentoDivida, 'valor' | 'parcelas' | 'primeiroVencimento'>,
+) {
   validarCentavos(movimento.valor)
   if (movimento.valor <= 0) throw new Error('O valor precisa ser maior que zero.')
+  if (movimento.parcelas === undefined) return
+  if (!Number.isInteger(movimento.parcelas) || movimento.parcelas < 1) {
+    throw new Error('O número de parcelas precisa ser um número inteiro maior que zero.')
+  }
+  if (!movimento.primeiroVencimento) throw new Error('Informe o primeiro vencimento.')
 }

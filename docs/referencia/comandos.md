@@ -347,9 +347,13 @@ try {
 
 Cria ou atualiza um movimento de dívida (empréstimo ou abatimento).
 
-- Regras: `validarMovimento` — valor em centavos inteiros e maior que zero.
+- Regras: `validarMovimento` — valor em centavos inteiros e maior que zero;
+  com `parcelas` (empréstimo parcelado combinado), `parcelas` inteiro ≥ 1 e
+  `primeiroVencimento` informado. Sem `parcelas`, é sem data (cumulativo).
 - Mensagens: `'O valor precisa estar em centavos inteiros.'` ·
-  `'O valor precisa ser maior que zero.'`
+  `'O valor precisa ser maior que zero.'` ·
+  `'O número de parcelas precisa ser um número inteiro maior que zero.'` ·
+  `'Informe o primeiro vencimento.'`
 - Grava: aba `movimentosDivida`.
 - Retorna: o movimento salvo.
 - Desfazer: sim, só quando a mudança é apagar um movimento ativo.
@@ -534,6 +538,18 @@ somar por conta própria:
   Itens em aberto vêm por vencimento e os pagos no fim; `faltaPagar` soma o
   previsto dos em aberto e `jaPago` o que foi pago (pago via cartão conta o
   previsto), com `pagas` de `total`.
+
+- **`contasPorPessoa(dados, mes, hoje)`** (`src/shared/domain/contas/pessoas.ts`)
+  — as dívidas: uma conta por pessoa + sentido (`devemos`/`devem`) + credor
+  (quem do casal), juntando os itens com data (parcelas de compras
+  "Emprestado para" e de empréstimos parcelados) e o sem data. Traz `total`
+  (o que falta), `devido` (tudo o que já entrou na conta antes dos
+  abatimentos — o "de R$ Y" do "falta X de Y"), `esteMes`, `semData`,
+  `atrasado`, `quitada`, os itens com data e os movimentos. A aba Dívidas, a
+  dívida por dentro e o "Abater/Recebi de volta" leem daqui;
+  `alocarDevolucao(conta, valor, mes, escolha?)` mostra como um valor se
+  divide (atrasados → do mês → futuros → sem data) e recusa com as mesmas
+  mensagens de `devolucao`.
 
 ## Peças comuns de `comum.ts`
 

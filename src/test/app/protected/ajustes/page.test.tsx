@@ -116,6 +116,16 @@ describe('AjustesPage', () => {
     )
   })
 
+  it('Pessoas leva a /ajustes/pessoas', () => {
+    mockHook()
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Pessoas' })).toHaveAttribute(
+      'href',
+      '/ajustes/pessoas',
+    )
+  })
+
   it('Trocar planilha leva a /planilha', () => {
     mockHook()
     renderPage()

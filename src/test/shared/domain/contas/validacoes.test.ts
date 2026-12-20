@@ -66,4 +66,20 @@ describe('validarMovimento', () => {
   it('aceita valor positivo', () => {
     expect(() => validarMovimento(umMovimentoDivida())).not.toThrow()
   })
+
+  it('empréstimo parcelado: parcelas inteiras ≥ 1 e primeiro vencimento', () => {
+    const parcelas = 'O número de parcelas precisa ser um número inteiro maior que zero.'
+    expect(() =>
+      validarMovimento(umMovimentoDivida({ parcelas: 0, primeiroVencimento: '2027-01-10' })),
+    ).toThrow(parcelas)
+    expect(() =>
+      validarMovimento(umMovimentoDivida({ parcelas: 2.5, primeiroVencimento: '2027-01-10' })),
+    ).toThrow(parcelas)
+    expect(() => validarMovimento(umMovimentoDivida({ parcelas: 3 }))).toThrow(
+      'Informe o primeiro vencimento.',
+    )
+    expect(() =>
+      validarMovimento(umMovimentoDivida({ parcelas: 3, primeiroVencimento: '2027-01-10' })),
+    ).not.toThrow()
+  })
 })

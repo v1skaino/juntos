@@ -26,6 +26,16 @@ describe('salvarMovimentoDivida', () => {
     ).toThrow('O valor precisa ser maior que zero.')
   })
 
+  it('empréstimo parcelado sem primeiro vencimento é recusado', () => {
+    expect(() =>
+      salvarMovimentoDivida(
+        dadosIniciais(),
+        { ...umMovimentoDivida(), id: undefined, parcelas: 3 },
+        agora(),
+      ),
+    ).toThrow('Informe o primeiro vencimento.')
+  })
+
   it('movimento novo é inserido', () => {
     const resultado = salvarMovimentoDivida(
       dadosIniciais(),
