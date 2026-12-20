@@ -1,29 +1,23 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
 
-// Peças visuais dos formulários de lançamento (`docs/prototipos/cadastro.html`):
-// cabeçalho com "‹" nas ondas, campo branco com rótulo pequeno (`.field`) e o
-// rótulo das fileiras de pílulas (`.glbl`).
+// Peças visuais dos formulários de lançamento (`docs/prototipos/cadastro.html`
+// e "2. Entrada com nota" de `empresa.html`): cabeçalho com "‹" nas ondas,
+// campo branco com rótulo pequeno (`.field`), o rótulo das fileiras de
+// pílulas (`.glbl`) e os botões de baixo (principal e secundário).
 
+/** `--ordem` da entrada em sequência (`TransicaoDeTela`). */
 export function ordem(n: number): CSSProperties {
   return { '--ordem': n } as CSSProperties
 }
 
-// Volta para quem abriu o formulário: o `voltarPara` do `state` da rota, ou a
-// tela anterior do histórico; aberto direto (sem histórico), vai para
-// `padrao`.
-export function useVoltar(padrao: string): () => void {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const voltarPara = (location.state as { voltarPara?: string } | null)?.voltarPara
+export const BOTAO_PRINCIPAL =
+  'bg-forte flex min-h-[50px] w-full items-center justify-center rounded-2xl text-[15px] font-medium text-white disabled:opacity-60'
+export const BOTAO_SECUNDARIO =
+  'text-forte ring-divisoria flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-white text-[15px] font-medium ring-1 ring-inset disabled:opacity-60'
 
-  return () => {
-    if (voltarPara) navigate(voltarPara, { replace: true })
-    else if (location.key !== 'default') navigate(-1)
-    else navigate(padrao, { replace: true })
-  }
-}
+/** Classe do `<input>` dentro de um `Campo`. */
+export const CLASSE_ENTRADA = 'mt-0.5 min-h-7 w-full bg-transparent text-[17px] outline-none'
 
 export function Cabecalho({ titulo, onVoltar }: { titulo: string; onVoltar(): void }) {
   return (
@@ -69,8 +63,6 @@ export function Campo({
   )
 }
 
-export const CLASSE_ENTRADA = 'mt-0.5 min-h-7 w-full bg-transparent text-[17px] outline-none'
-
 export function RotuloDaFileira({ children }: { children: ReactNode }) {
   return <p className="text-texto-secundario mx-0.5 mt-4 mb-1.5 text-[13px]">{children}</p>
 }
@@ -89,7 +81,7 @@ export function BotaoSalvar({
       type="button"
       disabled={ocupado}
       onClick={onClick}
-      className="bg-forte mt-[18px] flex min-h-[50px] w-full items-center justify-center rounded-2xl text-[15px] font-medium text-white disabled:opacity-60"
+      className={cn(BOTAO_PRINCIPAL, 'mt-[18px]')}
     >
       {children}
     </button>

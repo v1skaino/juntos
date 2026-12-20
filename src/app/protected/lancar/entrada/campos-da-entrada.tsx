@@ -1,70 +1,12 @@
-import type { CSSProperties, ReactNode } from 'react'
 import { Pilulas } from '@/shared/components/contas/pilulas'
+import { Campo, CLASSE_ENTRADA, RotuloDaFileira } from '@/shared/components/contas/formulario'
 import { cn } from '@/shared/utils/cn'
 import type { OpcoesDaEntrada } from './opcoes'
 
-// Peças visuais dos formulários de entrada e de recebimento fixo
-// (`docs/prototipos/empresa.html`, "2. Entrada com nota", na linguagem de
-// `cadastro.html`): cabeçalho com "‹" nas ondas, campo branco com rótulo
-// pequeno, rótulo das fileiras de pílulas e o interruptor "Com nota fiscal".
-
-export function ordem(n: number): CSSProperties {
-  return { '--ordem': n } as CSSProperties
-}
-
-export const BOTAO_PRINCIPAL =
-  'bg-forte flex min-h-[50px] w-full items-center justify-center rounded-2xl text-[15px] font-medium text-white disabled:opacity-60'
-export const BOTAO_SECUNDARIO =
-  'text-forte ring-divisoria flex min-h-[50px] w-full items-center justify-center rounded-2xl bg-white text-[15px] font-medium ring-1 ring-inset disabled:opacity-60'
-export const CLASSE_ENTRADA = 'mt-0.5 min-h-7 w-full bg-transparent text-[17px] outline-none'
-
-export function Cabecalho({ titulo, onVoltar }: { titulo: string; onVoltar(): void }) {
-  return (
-    <header className="entra flex min-h-11 items-center text-white" style={ordem(0)}>
-      <button
-        type="button"
-        aria-label="Voltar"
-        onClick={onVoltar}
-        className="-ml-3 flex size-11 items-center justify-center text-[22px]"
-      >
-        ‹
-      </button>
-      <h1 className="flex-1 text-center font-medium">{titulo}</h1>
-      <span aria-hidden="true" className="size-11" />
-    </header>
-  )
-}
-
-export function Campo({
-  rotulo,
-  dica,
-  children,
-  className,
-}: {
-  rotulo: string
-  dica?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <div
-      className={cn(
-        'ring-divisoria mt-2.5 flex flex-col rounded-2xl bg-white px-4 py-3 ring-1 ring-inset',
-        className,
-      )}
-    >
-      <label className="flex flex-col">
-        <span className="text-texto-secundario text-xs">{rotulo}</span>
-        {children}
-      </label>
-      {dica && <p className="text-texto-secundario mt-1 text-xs">{dica}</p>}
-    </div>
-  )
-}
-
-export function RotuloDaFileira({ children }: { children: ReactNode }) {
-  return <p className="text-texto-secundario mx-0.5 mt-4 mb-1.5 text-[13px]">{children}</p>
-}
+// Campos que só a entrada e o recebimento fixo têm (`docs/prototipos/empresa.html`,
+// "2. Entrada com nota"): descrição + de quem é + categoria de entrada, e o
+// interruptor "Com nota fiscal". As peças gerais (cabeçalho, campo, botões)
+// vêm de `@/shared/components/contas/formulario`.
 
 type CamposComunsProps = {
   opcoes: OpcoesDaEntrada

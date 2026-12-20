@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ErroDaAcao } from '@/shared/components/contas/erro-da-acao'
 import { Pilulas } from '@/shared/components/contas/pilulas'
-import type { Pessoa } from '@/shared/domain/contas/types'
+import {
+  limparNome,
+  normalizarNome,
+  pessoaAtiva,
+  pessoaComNome,
+} from '@/shared/domain/contas/nomes-de-pessoas'
 import { useAcao } from '@/shared/hooks/use-acao'
 import { useContas } from '@/shared/hooks/use-contas'
 import { usePessoasDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
@@ -16,20 +21,6 @@ export type EscolherPessoaProps = {
 }
 
 const NINGUEM = ''
-
-// Nome comparável: sem acento, sem diferença de maiúscula e sem espaço sobrando.
-export function normalizarNome(nome: string): string {
-  return nome
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function ativa(p: Pessoa): boolean {
-  return !p.apagadoEm && !p.arquivadaEm
-}
 
 // "Emprestado para": pílulas com "Ninguém", as pessoas de fora cadastradas e
 // o outro do casal. "+ Nova pessoa" abre um campo; ao digitar, sugere as
@@ -52,7 +43,7 @@ export function EscolherPessoa({ valor, onChange, permitirNova = false }: Escolh
     if (criando) campoRef.current?.focus()
   }, [criando])
 
-  const pessoas = (dados?.pessoas ?? []).filter((p) => ativa(p) || p.id === valor)
+  const pessoas = (dados?.pessoas ?? []).filter((p) => pessoaAtiva(p) || p.id === valor)
   const outros = casal.filter((m) => m.email !== user?.email)
   const opcoes = [
     { valor: NINGUEM, rotulo: 'Ninguém' },
@@ -81,9 +72,9 @@ export function EscolherPessoa({ valor, onChange, permitirNova = false }: Escolh
   }
 
   async function adicionar() {
-    const limpo = nome.trim().replace(/\s+/g, ' ')
+    const limpo = limparNome(nome)
     if (limpo === '') return
-    const igual = pessoas.find((p) => normalizarNome(p.nome) === normalizarNome(limpo))
+    const igual = pessoaComNome(pessoas, limpo)
     if (igual) {
       escolher(igual.id)
       return

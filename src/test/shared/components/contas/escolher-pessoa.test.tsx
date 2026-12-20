@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { EscolherPessoa, normalizarNome } from '@/shared/components/contas/escolher-pessoa'
+import { EscolherPessoa } from '@/shared/components/contas/escolher-pessoa'
 import { renderComContas } from '@/test/helpers/render-com-contas'
 import { umaPessoa } from '@/test/shared/domain/contas/dados-de-teste'
 
@@ -49,12 +49,6 @@ function abrir(salvarPessoa = vi.fn(), props: Parameters<typeof Controlado>[0] =
     acoes: { salvarPessoa },
   })
 }
-
-describe('normalizarNome', () => {
-  it('ignora acento, caixa e espaço sobrando', () => {
-    expect(normalizarNome('  Mãe  da YASMIN ')).toBe('mae da yasmin')
-  })
-})
 
 describe('EscolherPessoa', () => {
   it('mostra Ninguém, as pessoas ativas e o outro do casal (não quem está usando)', () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useOpcoesDaEntrada, type OpcoesDaEntrada } from '@/app/protected/lancar/entrada/opcoes'
 import { useAvisoDesfazer } from '@/shared/components/contas/aviso-desfazer'
 import type { ParaSalvar } from '@/shared/domain/contas/comandos'
@@ -12,6 +12,7 @@ import { useAcao, type ResultadoAcao } from '@/shared/hooks/use-acao'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useContas } from '@/shared/hooks/use-contas'
 import { hojeLocal } from '@/shared/utils/hoje-local'
+import { useVoltar } from '@/shared/hooks/use-voltar'
 
 const LISTA = '/contas?aba=entradas'
 
@@ -107,7 +108,6 @@ export function useLancarRecebimento(): UseLancarRecebimento {
   useCena('topo')
 
   const navigate = useNavigate()
-  const location = useLocation()
   const [busca] = useSearchParams()
   const { dados, acoes } = useContas()
   const { avisarExclusao } = useAvisoDesfazer()
@@ -141,10 +141,7 @@ export function useLancarRecebimento(): UseLancarRecebimento {
     }
   }
 
-  const voltar = () => {
-    if (location.key !== 'default') navigate(-1)
-    else navigate(LISTA, { replace: true })
-  }
+  const voltar = useVoltar(LISTA)
   const irParaLista = () => navigate(`${LISTA}&mes=${mes}`, { replace: true })
 
   const dia = diaValido(diaTexto)

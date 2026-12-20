@@ -1,14 +1,13 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { CamposComuns, NotaFiscal } from '@/app/protected/lancar/entrada/campos-da-entrada'
 import {
   BOTAO_PRINCIPAL,
   BOTAO_SECUNDARIO,
   Cabecalho,
   Campo,
-  CamposComuns,
   CLASSE_ENTRADA,
-  NotaFiscal,
   ordem,
-} from '@/app/protected/lancar/entrada/campos-da-entrada'
+} from '@/shared/components/contas/formulario'
 import { CampoValor } from '@/shared/components/contas/campo-valor'
 import { ErroDaAcao } from '@/shared/components/contas/erro-da-acao'
 import { PerguntaEscopo } from '@/shared/components/contas/pergunta-escopo'

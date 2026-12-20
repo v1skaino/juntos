@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { pessoaAtiva, pessoaComNome } from '@/app/protected/ajustes/pessoas/hook'
 import { chaveDaDivida, mesmaConta } from '@/app/protected/dividas/hook'
 import { mesDe } from '@/shared/domain/contas/datas'
+import { limparNome, pessoaAtiva, pessoaComNome } from '@/shared/domain/contas/nomes-de-pessoas'
 import { contasPorPessoa } from '@/shared/domain/contas/pessoas'
 import type { Centavos, Data, MovimentoDivida, Pessoa } from '@/shared/domain/contas/types'
 import { validarMovimento } from '@/shared/domain/contas/validacoes'
@@ -88,7 +88,7 @@ export function useNovaDivida(): UseNovaDivida {
       mudar('pessoaId', existente.id)
       return
     }
-    const nova = await acoes.salvarPessoa({ nome: nome.trim().replace(/\s+/g, ' ') })
+    const nova = await acoes.salvarPessoa({ nome: limparNome(nome) })
     mudar('pessoaId', nova.id)
   })
 

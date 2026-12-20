@@ -1,8 +1,10 @@
 # Componentes das telas de contas
 
-Referência das peças prontas de `src/shared/components/contas/` (mais o hook
-`src/shared/hooks/use-acao.ts`, o util `src/shared/utils/valor-digitado.ts` e
-o helper de teste `src/test/helpers/render-com-contas.tsx`): para que cada uma
+Referência das peças prontas de `src/shared/components/contas/` (mais os hooks
+`src/shared/hooks/use-acao.ts`, `use-pessoas-do-casal.ts` e `use-voltar.ts`, o
+util `src/shared/utils/valor-digitado.ts`, os nomes de
+`src/shared/domain/contas/nomes-de-pessoas.ts` e o helper de teste
+`src/test/helpers/render-com-contas.tsx`): para que cada uma
 serve, as props, o que os testes garantem e um exemplo de uso.
 
 **Regra: as telas usam estas peças em vez de recriar.** Precisou de um campo de
@@ -273,9 +275,10 @@ usando). Com `permitirNova`, "+ Nova pessoa" cadastra na hora via
 - "+ Nova pessoa" abre o campo "Nome da pessoa" (focado) e o botão
   "Adicionar". Ao digitar (2 letras ou mais), mostra "Já cadastrada:" com as
   pessoas de nome parecido — comparado por `normalizarNome` (sem acento, sem
-  caixa, espaços juntados) — e tocar numa delas escolhe sem criar.
-- "Adicionar" (ou Enter) com um nome igual a um já cadastrado (mesmo
-  normalizado) escolhe o existente; com nome novo chama
+  caixa, espaços juntados; de `nomes-de-pessoas.ts`) — e tocar numa delas
+  escolhe sem criar.
+- "Adicionar" (ou Enter) com um nome igual a um já cadastrado e ativo (mesmo
+  normalizado, `pessoaComNome`) escolhe o existente; com nome novo chama
   `acoes.salvarPessoa({ nome })` (espaços sobrando tirados), escolhe a pessoa
   criada e fecha o campo. Recusa aparece logo abaixo (`ErroDaAcao`) e o campo
   continua com o que foi digitado. Esc fecha o campo.
@@ -647,6 +650,69 @@ tela em branco nem erro, sempre um convite para lançar.
 
 **Nos protótipos**: não ilustrado — os protótipos sempre mostram as listas já
 com contas de exemplo, não o estado vazio.
+
+## Peças de formulário (formulario.tsx)
+
+`src/shared/components/contas/formulario.tsx`
+
+As peças visuais dos formulários de lançamento (conta, cartão, entrada e
+recebimento fixo), num lugar só: cabeçalho "‹ Título" nas ondas, campo branco
+com rótulo pequeno, rótulo das fileiras de pílulas e os botões de baixo.
+Antes ficavam repetidas em `lancar/campos.tsx` e
+`lancar/entrada/campos-da-entrada.tsx`; este último agora só guarda o que é
+da entrada (`CamposComuns` e o interruptor `NotaFiscal`).
+
+| Peça | O que é |
+| --- | --- |
+| `ordem(n)` | `style` com `--ordem: n` (entrada em sequência da `TransicaoDeTela`). |
+| `Cabecalho` | `{ titulo: string; onVoltar(): void }` — "‹" (botão "Voltar", 44 px) + título centralizado, em branco nas ondas; entra com `--ordem: 0`. |
+| `Campo` | `{ rotulo: string; dica?: ReactNode; children; className? }` — caixa branca com contorno `divisoria`; o `<label>` envolve o campo (o rótulo nomeia o `<input>`). |
+| `CLASSE_ENTRADA` | classe do `<input>` dentro de um `Campo` (17 px, sem contorno). |
+| `RotuloDaFileira` | rótulo de 13 px acima de uma fileira de `Pilulas`. |
+| `BOTAO_PRINCIPAL` / `BOTAO_SECUNDARIO` | classes dos botões de 50 px: preenchido na cor `forte` / branco com texto `forte`. Largura cheia. |
+| `BotaoSalvar` | `{ ocupado: boolean; onClick(); children }` — o `BOTAO_PRINCIPAL` com o espaço de cima do protótipo, desabilitado enquanto `ocupado`. |
+
+**Exemplo**
+
+```tsx
+<Cabecalho titulo="Nova conta" onVoltar={voltar} />
+<Campo rotulo="Descrição">
+  <input type="text" value={descricao} onChange={…} className={CLASSE_ENTRADA} />
+</Campo>
+<RotuloDaFileira>De quem é</RotuloDaFileira>
+<Pilulas opcoes={donos} valor={dono} onChange={setDono} />
+<BotaoSalvar ocupado={salvar.ocupado} onClick={() => void salvar.executar()}>Salvar</BotaoSalvar>
+```
+
+As telas de dívidas (e Pessoas, nos Ajustes) têm o seu cabeçalho com link em
+`src/app/protected/dividas/pecas.tsx` (`voltarPara` fixo em vez de
+`onVoltar`).
+
+**Nos protótipos**: `.field`, `.glbl` e os botões de `docs/prototipos/cadastro.html`;
+"2. Entrada com nota" de `docs/prototipos/empresa.html`.
+
+## useVoltar
+
+`src/shared/hooks/use-voltar.ts`
+
+**Assinatura**: `useVoltar(padrao: string): () => void` — volta para quem
+abriu o formulário: o `voltarPara` do `state` da rota; senão a tela anterior
+do histórico; aberto direto (sem histórico), vai para `padrao` (com
+`replace`). Usado pelos formulários de conta, cartão, entrada e recebimento.
+
+## Nomes das pessoas de fora (nomes-de-pessoas.ts)
+
+`src/shared/domain/contas/nomes-de-pessoas.ts`
+
+Um lugar só para comparar e limpar nomes de `Pessoa` (usado pelo "+ Nova
+pessoa" do `EscolherPessoa`, pela tela Ajustes → Pessoas e pela nova dívida):
+
+- `normalizarNome(nome)` — sem acento, sem caixa, espaços juntados
+  (`"  Mãe  da YASMIN "` → `"mae da yasmin"`).
+- `limparNome(nome)` — o que se grava: pontas sem espaço e os do meio juntados.
+- `pessoaAtiva(p)` — nem apagada nem arquivada.
+- `pessoaComNome(pessoas, nome, excetoId?)` — a pessoa ativa com o mesmo nome
+  normalizado (fora a de `excetoId`), para não cadastrar repetida.
 
 ## useAcao
 

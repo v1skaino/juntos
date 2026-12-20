@@ -9,11 +9,10 @@ import {
   BOTAO_SECUNDARIO,
   Cabecalho,
   Campo,
-  CamposComuns,
   CLASSE_ENTRADA,
-  NotaFiscal,
   ordem,
-} from './campos-da-entrada'
+} from '@/shared/components/contas/formulario'
+import { CamposComuns, NotaFiscal } from './campos-da-entrada'
 import { useLancarEntrada } from './hook'
 
 function FormularioDeEntrada() {

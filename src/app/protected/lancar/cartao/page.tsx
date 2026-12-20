@@ -6,7 +6,7 @@ import {
   CLASSE_ENTRADA,
   ordem,
   RotuloDaFileira,
-} from '@/app/protected/lancar/campos'
+} from '@/shared/components/contas/formulario'
 import { CampoValor } from '@/shared/components/contas/campo-valor'
 import { ErroDaAcao } from '@/shared/components/contas/erro-da-acao'
 import { Pilulas } from '@/shared/components/contas/pilulas'

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useVoltar } from '@/app/protected/lancar/campos'
+import { useVoltar } from '@/shared/hooks/use-voltar'
 import type { OpcaoPilula } from '@/shared/components/contas/pilulas'
 import type { ParaSalvar } from '@/shared/domain/contas/comandos'
 import { diaAjustado, mesDe, somarMeses } from '@/shared/domain/contas/datas'

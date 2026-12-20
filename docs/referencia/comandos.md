@@ -579,6 +579,9 @@ try {
 **`salvarPessoa(pessoa: ParaSalvar<Pessoa>): Promise<Pessoa>`**
 
 Cria ou atualiza uma pessoa (sem regra própria além do "salvar" comum).
+Nome repetido é conferido pelas telas antes de chamar, sempre com
+`pessoaComNome` / `limparNome` de `src/shared/domain/contas/nomes-de-pessoas.ts`
+(mesmo nome sem acento/caixa = a mesma pessoa).
 
 - Grava: aba `pessoas`.
 - Retorna: a pessoa salva.
