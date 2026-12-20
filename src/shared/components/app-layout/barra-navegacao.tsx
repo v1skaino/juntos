@@ -1,15 +1,21 @@
 import { useCallback, useState, type CSSProperties } from 'react'
 import { CreditCard, LayoutDashboard, Plus, Receipt, Settings } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { cn } from '@/shared/utils/cn'
 import { MenuLancar } from './menu-lancar'
 
-type Aba = { para: string; rotulo: string; Icone: LucideIcon }
+type Aba = {
+  para: string
+  rotulo: string
+  Icone: LucideIcon
+  /** Outras rotas (e as de dentro delas) que também marcam a aba. */
+  tambem?: string[]
+}
 
 const ABAS_ESQUERDA: Aba[] = [
   { para: '/resumo', rotulo: 'Resumo', Icone: LayoutDashboard },
-  { para: '/contas', rotulo: 'Contas', Icone: Receipt },
+  { para: '/contas', rotulo: 'Contas', Icone: Receipt, tambem: ['/dividas'] },
 ]
 
 const ABAS_DIREITA: Aba[] = [
@@ -31,21 +37,26 @@ const SOMBRA_MAIS: CSSProperties = {
   boxShadow: '0 6px 14px color-mix(in srgb, var(--color-onda-1) 35%, transparent)',
 }
 
-function LinkDaAba({ para, rotulo, Icone }: Aba) {
+function dentroDe(pathname: string, rota: string): boolean {
+  return pathname === rota || pathname.startsWith(`${rota}/`)
+}
+
+function LinkDaAba({ para, rotulo, Icone, tambem = [] }: Aba) {
+  const { pathname } = useLocation()
+  const ativa = [para, ...tambem].some((rota) => dentroDe(pathname, rota))
   return (
-    <NavLink
+    <Link
       to={para}
-      className={({ isActive }) =>
-        cn(
-          // `relative`: fica por cima do desenho da barra (que é `absolute`)
-          'relative flex min-h-11 w-[60px] flex-col items-center justify-end gap-1 text-xs',
-          isActive ? 'text-forte font-medium' : 'text-texto-secundario',
-        )
-      }
+      aria-current={ativa ? 'page' : undefined}
+      className={cn(
+        // `relative`: fica por cima do desenho da barra (que é `absolute`)
+        'relative flex min-h-11 w-[60px] flex-col items-center justify-end gap-1 text-xs',
+        ativa ? 'text-forte font-medium' : 'text-texto-secundario',
+      )}
     >
       <Icone aria-hidden="true" className="size-[22px]" strokeWidth={1.8} />
       {rotulo}
-    </NavLink>
+    </Link>
   )
 }
 

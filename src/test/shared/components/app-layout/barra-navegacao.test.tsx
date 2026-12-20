@@ -62,6 +62,12 @@ describe('BarraNavegacao', () => {
     expect(screen.getByRole('link', { name: 'Resumo' })).not.toHaveAttribute('aria-current')
   })
 
+  it('nas dívidas (/dividas/*) a aba Contas fica marcada', () => {
+    renderBarra('/dividas/p-pai%3Adevemos%3Alucas%40x.com')
+    expect(screen.getByRole('link', { name: 'Contas' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Resumo' })).not.toHaveAttribute('aria-current')
+  })
+
   it('tocar no + abre O que você quer lançar? com as 5 opções e o + vira fechar', () => {
     renderBarra()
 

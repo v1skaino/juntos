@@ -66,6 +66,14 @@ export function datasDaFatura(
   return { fechamento, vencimento }
 }
 
+// Uma data de compra que cai na fatura `mes`: a véspera do fechamento dela
+// (usada quando se escolhe a fatura de uma parcela em vez da data da compra).
+export function dataDeCompraDaFatura(mes: Mes, cartao: DiasCartao): Data {
+  const [ano, mes1a12, dia] = datasDaFatura(mes, cartao).fechamento.split('-').map(Number)
+  const vespera = new Date(Date.UTC(ano, mes1a12 - 1, dia - 1))
+  return vespera.toISOString().slice(0, 10)
+}
+
 // Mês da fatura `n` ciclos depois (ou antes, com `n` negativo) de `mes`.
 export function faturaSeguinte(mes: Mes, n: number): Mes {
   return somarMeses(mes, n)

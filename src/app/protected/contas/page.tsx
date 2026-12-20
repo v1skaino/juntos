@@ -4,7 +4,7 @@ import { SeletorSegmentado } from '@/shared/components/contas/seletor-segmentado
 import { ValorGrande } from '@/shared/components/contas/valor-grande'
 import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import { AbaAPagar } from './abas/a-pagar'
-import { AbaDividas } from './abas/dividas'
+import { AbaDividas, TopoDividas } from './abas/dividas'
 import { AbaEntradas } from './abas/entradas'
 import { useContasPage, type AbaContas } from './hook'
 
@@ -45,6 +45,7 @@ export function ContasPage() {
             <p className="text-[13px]">{formatarReais(entradas.jaRecebido)} já recebidos</p>
           </>
         )}
+        {aba === 'dividas' && <TopoDividas mes={mes} />}
       </div>
 
       <div className="entra mt-[62px]" style={ordem(2)}>
@@ -54,7 +55,7 @@ export function ContasPage() {
       <div className="entra" style={ordem(3)}>
         {aba === 'a-pagar' && aPagar && <AbaAPagar mes={mes} aPagar={aPagar} />}
         {aba === 'entradas' && entradas && <AbaEntradas mes={mes} entradas={entradas} />}
-        {aba === 'dividas' && <AbaDividas />}
+        {aba === 'dividas' && <AbaDividas mes={mes} />}
       </div>
     </main>
   )

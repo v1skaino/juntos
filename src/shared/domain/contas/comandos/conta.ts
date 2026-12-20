@@ -1,5 +1,6 @@
 import {
   editarRegra,
+  parcelaBaseEAtual,
   type Agora,
   type EscopoEdicao,
   type PlanoDeEscrita,
@@ -31,16 +32,27 @@ export function salvarConta(
   indice = 1,
   agora: Agora,
 ): ResultadoComando {
-  validarConta(conta)
   const existente = conta.id
     ? contasComDas(dados).find((c) => c.id === conta.id && ativo(c))
     : undefined
+  validarConta(conta, existente)
   let plano: PlanoDeEscrita
   if (!existente) {
     plano = montarSalvar(dados, 'contas', conta, agora).plano
   } else {
     const mudancas = diferencas(existente, conta) as Partial<Conta>
-    if (Object.keys(mudancas).length === 0) return { plano: PLANO_VAZIO }
+    if (escopo === 'este') {
+      // Só esta parcela: `valorTotal` é o valor dela e `data` a data dela,
+      // comparados com a parcela como está (com as exceções) em
+      // `editarSoEsta`. Também vão quando iguais ao da regra (valor da
+      // parcela pela regra, ou a 1ª parcela na data da regra), para a parcela
+      // poder voltar a seguir a regra; a conta igual à regra (ex.: só
+      // renomear uma parcelada) não vira valor de parcela.
+      const { base } = parcelaBaseEAtual(dados, existente, indice)
+      if (conta.valorTotal === base.valor) mudancas.valorTotal = conta.valorTotal
+      if (indice === 1 && conta.data !== undefined) mudancas.data = conta.data
+      if (Object.keys(mudancas).length === 0) return { plano: PLANO_VAZIO }
+    } else if (Object.keys(mudancas).length === 0) return { plano: PLANO_VAZIO }
     plano = editarRegra(dados, existente.id, indice, mudancas, escopo, agora)
   }
   aplicarSemMexerEmFaturaPaga(dados, plano, agora.hoje)

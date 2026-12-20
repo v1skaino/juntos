@@ -8,12 +8,15 @@
 //   próximas → só encerra a regra; todas → marca a série como apagada).
 // - Só esta: `valorTotal` é o valor daquela parcela; `data` é o novo
 //   vencimento (sem cartão) ou uma data de compra cuja fatura passa a ser a
-//   da parcela (com cartão). Outros campos não valem para uma parcela só.
+//   da parcela (com cartão). `CAMPOS_DA_SERIE` (nome, categoria, dono,
+//   emprestado para) mudam a série inteira, no mesmo plano; sem valor nem
+//   data, nenhuma exceção é criada.
 // - Esta e as próximas: `valorTotal` é o total da série inteira (como no
 //   cadastro), redividido e cortado a partir da parcela; `data` é a nova
 //   data da parcela editada. Exceções, pagamentos e alocações de dívida das
 //   parcelas a partir da editada passam para a regra nova (só muda o
-//   ponteiro, nunca valor/data).
+//   ponteiro, nunca valor/data). `CAMPOS_DA_SERIE` mudam também a regra
+//   encerrada e as outras da série.
 // - Todas: campos de valor (valor, parcelas, data…) mudam só a regra editada;
 //   `CAMPOS_DA_SERIE` mudam também as regras ligadas por `origemId`.
 // - DAS (`das:<empresaId>`): só esta = exceção; esta e as próximas = nova
@@ -22,13 +25,14 @@
 
 import { somarMeses } from '@/shared/domain/contas/datas'
 import { dividirEmParcelas } from '@/shared/domain/contas/dinheiro'
-import { datasDaFatura, faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
+import { dataDeCompraDaFatura, faturaDaCompra } from '@/shared/domain/contas/fatura-calendario'
 import { faturaDoMes } from '@/shared/domain/contas/faturas'
 import {
   cartaoDaConta,
   contasComDas,
   diaDaSerie,
   excecaoDaParcela,
+  parcelasDaConta,
   PREFIXO_DAS,
   posicaoDaParcela,
   valoresDaConta,
@@ -62,6 +66,25 @@ const CAMPOS_DA_SERIE = [
   'apagadoEm',
 ] as const satisfies readonly (keyof Conta)[]
 
+// Os campos de `CAMPOS_DA_SERIE` presentes em `mudancas`; `apagadoEm` só
+// entra com `comApagar` (em "todas" apagar vale para a série; nos outros
+// escopos, apagar segue o escopo e não se espalha).
+function camposDaSerie(mudancas: Partial<Conta>, comApagar: boolean): Partial<Conta> {
+  const daSerie: Partial<Conta> = {}
+  for (const campo of CAMPOS_DA_SERIE) {
+    if (campo === 'apagadoEm' && !comApagar) continue
+    if (campo in mudancas) Object.assign(daSerie, { [campo]: mudancas[campo] })
+  }
+  return daSerie
+}
+
+// A edição mexe no valor das parcelas (total, número ou valores à mão)?
+function mudaValorDaSerie(campos: Partial<Conta>): boolean {
+  return (
+    campos.valorTotal !== undefined || campos.parcelas !== undefined || 'valoresParcelas' in campos
+  )
+}
+
 // Campos de registro que nunca vêm da edição.
 function semCamposDeRegistro(mudancas: Partial<Conta>): Partial<Conta> {
   const campos: Partial<Conta> = { ...mudancas }
@@ -72,16 +95,42 @@ function semCamposDeRegistro(mudancas: Partial<Conta>): Partial<Conta> {
   return campos
 }
 
-function diaAnterior(d: Data): Data {
-  const [ano, mes, dia] = d.split('-').map(Number)
-  return new Date(Date.UTC(ano, mes - 1, dia - 1)).toISOString().slice(0, 10)
-}
-
 // Campos de registro (id, criadoEm, criadoPor) de um item novo.
 export function novoRegistro(agora: Agora): Registro {
   return { id: agora.id(), criadoEm: agora.hoje, criadoPor: agora.quem }
 }
 
+type PosicaoDaParcela = { valor: Centavos; vencimento: Data; mesFatura?: string }
+
+// A parcela `indice` como a regra a gera (`base`, sem exceções) e como está
+// hoje (`atual`, com as exceções). Parcela removida: `atual` igual à base.
+export function parcelaBaseEAtual(
+  dados: DadosContas,
+  conta: Conta,
+  indice: number,
+): { base: PosicaoDaParcela; atual: PosicaoDaParcela } {
+  const cartao = cartaoDaConta(conta, dados)
+  const posicao = posicaoDaParcela(conta, cartao, indice)
+  const ateMes = somarMeses(posicao.mesCompetencia, 120)
+  const achar = (d: DadosContas) =>
+    parcelasDaConta(conta, d, ateMes).find((p) => p.indice === indice)
+  const semExcecoes = { ...dados, excecoes: dados.excecoes.filter((e) => e.contaId !== conta.id) }
+  const daBase = achar(semExcecoes)
+  const base: PosicaoDaParcela = {
+    valor: daBase?.valor ?? conta.valorTotal,
+    vencimento: daBase?.vencimento ?? posicao.vencimento,
+    mesFatura: daBase?.mesFatura ?? posicao.mesFatura,
+  }
+  const hoje = achar(dados)
+  const atual: PosicaoDaParcela = hoje
+    ? { valor: hoje.valor, vencimento: hoje.vencimento, mesFatura: hoje.mesFatura }
+    : base
+  return { base, atual }
+}
+
+// Só esta parcela. Valor e data são comparados com a parcela como está hoje:
+// igual não muda nada; igual ao da regra limpa o campo da exceção (a parcela
+// volta a seguir a regra); diferente grava na exceção.
 function editarSoEsta(
   dados: DadosContas,
   conta: Conta,
@@ -92,12 +141,34 @@ function editarSoEsta(
   const cartao = cartaoDaConta(conta, dados)
   const campos: Partial<ExcecaoParcela> = {}
   if (mudancas.apagadoEm) campos.removida = true
-  if (mudancas.valorTotal !== undefined) campos.valor = mudancas.valorTotal
-  if (mudancas.data !== undefined) {
-    if (cartao) campos.mesFatura = faturaDaCompra(mudancas.data, cartao).mes
-    else campos.vencimento = mudancas.data
+  if (mudancas.valorTotal !== undefined || mudancas.data !== undefined) {
+    const { base, atual } = parcelaBaseEAtual(dados, conta, indice)
+    const novo = mudancas.valorTotal
+    if (novo !== undefined && novo !== atual.valor) {
+      campos.valor = novo === base.valor ? undefined : novo
+    }
+    if (mudancas.data !== undefined) {
+      if (cartao) {
+        const mes = faturaDaCompra(mudancas.data, cartao).mes
+        if (mes !== atual.mesFatura) campos.mesFatura = mes === base.mesFatura ? undefined : mes
+      } else if (mudancas.data !== atual.vencimento) {
+        campos.vencimento = mudancas.data === base.vencimento ? undefined : mudancas.data
+      }
+    }
   }
 
+  // Nome, categoria, dono e "emprestado para" valem para a série inteira
+  // mesmo editando uma parcela só (no mesmo plano, tudo ou nada). O DAS não
+  // é uma linha de `contas`: lá só a exceção vale.
+  const daSerie = conta.id.startsWith(PREFIXO_DAS) ? {} : camposDaSerie(mudancas, false)
+  const serie: PlanoDeEscrita['atualizar'] =
+    Object.keys(daSerie).length > 0
+      ? regrasDaSerie(dados, conta).map((c) => ({
+          aba: 'contas' as const,
+          id: c.id,
+          campos: daSerie,
+        }))
+      : []
   // Atualiza a exceção mais recente (em empate, a última da lista), que é a
   // que vale por último na mesclagem.
   const existente = dados.excecoes
@@ -107,10 +178,19 @@ function editarSoEsta(
       undefined,
     )
   if (existente) {
-    return { inserir: {}, atualizar: [{ aba: 'excecoes', id: existente.id, campos }] }
+    if (Object.keys(campos).length === 0) return { inserir: {}, atualizar: serie }
+    return {
+      inserir: {},
+      atualizar: [{ aba: 'excecoes', id: existente.id, campos }, ...serie],
+    }
   }
-  const excecao: ExcecaoParcela = { ...novoRegistro(agora), contaId: conta.id, indice, ...campos }
-  return { inserir: { excecoes: [excecao] }, atualizar: [] }
+  // Sem exceção, "voltar à regra" (campo `undefined`) não tem o que limpar.
+  const novos = Object.fromEntries(
+    Object.entries(campos).filter(([, v]) => v !== undefined),
+  ) as Partial<ExcecaoParcela>
+  if (Object.keys(novos).length === 0) return { inserir: {}, atualizar: serie }
+  const excecao: ExcecaoParcela = { ...novoRegistro(agora), contaId: conta.id, indice, ...novos }
+  return { inserir: { excecoes: [excecao] }, atualizar: serie }
 }
 
 function editarEstaEProximas(
@@ -125,8 +205,19 @@ function editarEstaEProximas(
   const mesAnterior = somarMeses(posicao.mesCompetencia, -1)
   const ateMes =
     conta.ateMes !== undefined && conta.ateMes < mesAnterior ? conta.ateMes : mesAnterior
-  const encerrar = { aba: 'contas' as const, id: conta.id, campos: { ateMes } }
-  if (mudancas.apagadoEm) return { inserir: {}, atualizar: [encerrar] }
+  if (mudancas.apagadoEm) {
+    return { inserir: {}, atualizar: [{ aba: 'contas', id: conta.id, campos: { ateMes } }] }
+  }
+  // Nome, categoria, dono e "emprestado para" valem também para os meses de
+  // antes (a regra encerrada e as outras regras da série).
+  const daSerie = camposDaSerie(mudancas, false)
+  const encerrar = { aba: 'contas' as const, id: conta.id, campos: { ateMes, ...daSerie } }
+  const outrasDaSerie: PlanoDeEscrita['atualizar'] =
+    Object.keys(daSerie).length > 0
+      ? regrasDaSerie(dados, conta)
+          .filter((c) => c.id !== conta.id)
+          .map((c) => ({ aba: 'contas' as const, id: c.id, campos: daSerie }))
+      : []
 
   const campos = semCamposDeRegistro(mudancas)
   const base: Conta = { ...conta, ...campos }
@@ -136,7 +227,7 @@ function editarEstaEProximas(
   let data: Data
   if (campos.data !== undefined) data = campos.data
   else if (novoCartao) {
-    data = diaAnterior(datasDaFatura(posicao.mesCompetencia, novoCartao).fechamento)
+    data = dataDeCompraDaFatura(posicao.mesCompetencia, novoCartao)
   } else data = posicao.vencimento
 
   let serie: { valorTotal: Centavos; parcelas: number; valoresParcelas?: Centavos[] }
@@ -164,7 +255,12 @@ function editarEstaEProximas(
     origemId: conta.id,
     data,
     // Parcelas já pagas antes do app que caem na nova regra continuam pagas.
-    jaPagas: Math.max(0, conta.jaPagas - (indice - 1)),
+    jaPagas: Math.max(0, (conta.jaPagas ?? 0) - (indice - 1)),
+  }
+  // Sobrou uma parcela só: é uma conta à vista.
+  if (nova.tipo === 'parcelada' && nova.parcelas === 1) {
+    nova.tipo = 'avista'
+    delete nova.valoresParcelas
   }
   if (novoCartao) {
     delete nova.dia
@@ -187,12 +283,27 @@ function editarEstaEProximas(
         .map((e) => e.indice),
     ),
   ].sort((a, b) => a - b)
-  const excecoes: ExcecaoParcela[] = indicesComExcecao.map((i) => ({
-    ...novoRegistro(agora),
-    contaId: nova.id,
-    indice: novoIndice(i),
-    ...excecaoDaParcela(dados.excecoes, conta.id, i),
-  }))
+  // O que foi editado agora (valor, data) vale mais que a exceção antiga
+  // daquele campo; o resto da exceção (ex.: `removida`) continua.
+  const mudouValor = mudaValorDaSerie(campos)
+  const mudouData = campos.data !== undefined || campos.cartaoId !== undefined
+  const excecoes: ExcecaoParcela[] = indicesComExcecao
+    .map((i) => {
+      const herdada: Partial<ExcecaoParcela> = { ...excecaoDaParcela(dados.excecoes, conta.id, i) }
+      if (mudouValor) delete herdada.valor
+      if (mudouData) {
+        delete herdada.vencimento
+        delete herdada.mesFatura
+      }
+      return { herdada, i }
+    })
+    .filter(({ herdada }) => Object.keys(herdada).length > 0)
+    .map(({ herdada, i }) => ({
+      ...novoRegistro(agora),
+      contaId: nova.id,
+      indice: novoIndice(i),
+      ...herdada,
+    }))
 
   // Pagamentos e alocações de dívida só trocam o ponteiro da parcela.
   const pagamentos: PlanoDeEscrita['atualizar'] = []
@@ -229,7 +340,7 @@ function editarEstaEProximas(
 
   return {
     inserir: { contas: [nova], ...(excecoes.length > 0 && { excecoes }) },
-    atualizar: [encerrar, ...pagamentos, ...alocacoes],
+    atualizar: [encerrar, ...outrasDaSerie, ...pagamentos, ...alocacoes],
   }
 }
 
@@ -260,15 +371,27 @@ function regrasDaSerie(dados: DadosContas, conta: Conta): Conta[] {
 
 function editarTodas(dados: DadosContas, conta: Conta, mudancas: Partial<Conta>): PlanoDeEscrita {
   const campos = semCamposDeRegistro(mudancas)
-  const mudaValor = campos.valorTotal !== undefined || campos.parcelas !== undefined
+  const mudaValor = mudaValorDaSerie(campos)
   if (mudaValor && conta.valoresParcelas && !('valoresParcelas' in campos)) {
     campos.valoresParcelas = undefined
   }
 
-  const daSerie: Partial<Conta> = {}
-  for (const campo of CAMPOS_DA_SERIE) {
-    if (campo in campos) Object.assign(daSerie, { [campo]: campos[campo] })
+  // O valor e a data editados valem mais que as exceções das parcelas desta
+  // regra: limpa só esses campos (o resto da exceção, ex.: `removida`, fica).
+  const mudaData = campos.data !== undefined || 'cartaoId' in campos
+  const excecoes: PlanoDeEscrita['atualizar'] = []
+  for (const e of dados.excecoes) {
+    if (e.apagadoEm || e.contaId !== conta.id) continue
+    const limpar: Partial<ExcecaoParcela> = {}
+    if (mudaValor && e.valor !== undefined) limpar.valor = undefined
+    if (mudaData && (e.vencimento !== undefined || e.mesFatura !== undefined)) {
+      limpar.vencimento = undefined
+      limpar.mesFatura = undefined
+    }
+    if (Object.keys(limpar).length > 0) excecoes.push({ aba: 'excecoes', id: e.id, campos: limpar })
   }
+
+  const daSerie = camposDaSerie(campos, true)
   const outras =
     Object.keys(daSerie).length > 0
       ? regrasDaSerie(dados, conta).filter((c) => c.id !== conta.id)
@@ -279,6 +402,7 @@ function editarTodas(dados: DadosContas, conta: Conta, mudancas: Partial<Conta>)
     atualizar: [
       { aba: 'contas', id: conta.id, campos },
       ...outras.map((c) => ({ aba: 'contas' as const, id: c.id, campos: daSerie })),
+      ...excecoes,
     ],
   }
 }

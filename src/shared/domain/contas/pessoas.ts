@@ -22,6 +22,9 @@ export type ContaPessoa = {
   sentido: 'devemos' | 'devem'
   credor: string
   total: Centavos
+  /** Tudo o que já entrou na conta (itens com data + empréstimos sem data),
+   *  antes de qualquer abatimento: o "de R$ Y" do "falta X de Y". */
+  devido: Centavos
   esteMes: Centavos
   semData: Centavos
   atrasado: Centavos
@@ -101,10 +104,11 @@ export function contasPorPessoa(dados: DadosContas, mes: Mes, hoje: Data): Conta
     )
   }
 
-  // Horizonte bem distante para não cortar parcelas futuras de contas
-  // emprestadas do tipo assinatura (não afeta à vista/parcelada: ver
-  // `parcelasDaConta`, que só usa `conta.ateMes` nesses casos).
-  const horizonte = somarMeses(mes, 120)
+  // Assinatura emprestada só conta até o mês de hoje (as próximas ainda não
+  // aconteceram); à vista e parcelada trazem todas as parcelas (o
+  // `parcelasDaConta` só usa este limite em assinaturas). Assim o total não
+  // depende do mês escolhido na tela.
+  const horizonte = mesDe(hoje)
 
   for (const conta of dados.contas) {
     if (!ativo(conta) || !conta.emprestadoPara) continue
@@ -174,12 +178,14 @@ export function contasPorPessoa(dados: DadosContas, mes: Mes, hoje: Data): Conta
 
     const totalComData = itensComData.reduce((soma, i) => soma + emAberto(i, i.pago), 0)
     const total = totalComData + semData
+    const devido = itensComData.reduce((soma, i) => soma + i.valor, 0) + semDataBruto
 
     return {
       pessoaId: g.pessoaId,
       sentido: g.sentido,
       credor: g.credor,
       total,
+      devido,
       esteMes,
       semData,
       atrasado,
