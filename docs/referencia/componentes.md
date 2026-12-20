@@ -248,6 +248,83 @@ em vez da pílula estática — evitando cadastrar duplicada.
 ("De quem é", "Categoria", "Pagamento", "Emprestado para (opcional)" — essa
 última já mostra o padrão `novo` com `"+ Nova pessoa"`).
 
+## EscolherPessoa
+
+`src/shared/components/contas/escolher-pessoa.tsx`
+
+"Emprestado para" (e qualquer escolha de "com quem"): pílulas com
+**Ninguém**, as pessoas de fora cadastradas (`dados.pessoas`, sem as
+arquivadas/apagadas) e **o outro do casal** (de `useCasal`, sem quem está
+usando). Com `permitirNova`, "+ Nova pessoa" cadastra na hora via
+`acoes.salvarPessoa`, sugerindo as parecidas para não duplicar.
+
+**Props**
+
+| Prop | Tipo | Padrão |
+| --- | --- | --- |
+| `valor` | `string \| null` (id de `Pessoa`, e-mail do casal, ou `null` = ninguém) | — |
+| `onChange` | `(v: string \| null) => void` | — |
+| `permitirNova` | `boolean` | `false` |
+
+**Comportamento importante**
+
+- "Ninguém" devolve `null`; a pessoa do casal devolve o e-mail; a de fora, o id.
+- Pessoa arquivada só aparece se for a escolhida (`valor`).
+- "+ Nova pessoa" abre o campo "Nome da pessoa" (focado) e o botão
+  "Adicionar". Ao digitar (2 letras ou mais), mostra "Já cadastrada:" com as
+  pessoas de nome parecido — comparado por `normalizarNome` (sem acento, sem
+  caixa, espaços juntados) — e tocar numa delas escolhe sem criar.
+- "Adicionar" (ou Enter) com um nome igual a um já cadastrado (mesmo
+  normalizado) escolhe o existente; com nome novo chama
+  `acoes.salvarPessoa({ nome })` (espaços sobrando tirados), escolhe a pessoa
+  criada e fecha o campo. Recusa aparece logo abaixo (`ErroDaAcao`) e o campo
+  continua com o que foi digitado. Esc fecha o campo.
+- Precisa de `ContasContext` e da sessão (usa `useContas`, `useSession` e
+  `useCasal`).
+
+**Exemplo**
+
+```tsx
+<EscolherPessoa valor={emprestadoPara} onChange={setEmprestadoPara} permitirNova />
+```
+
+**Nos protótipos**: "Emprestado para (opcional)" em
+`docs/prototipos/cadastro.html` ("Ninguém", "Mãe da Yasmin", "Yasmin",
+"+ Nova pessoa").
+
+## useCasal
+
+`src/shared/hooks/use-casal.ts`
+
+As pessoas do casal, com o primeiro nome, para as pílulas de "De quem é",
+"Dono" e para achar "o outro do casal".
+
+**Assinatura**: `useCasal(): MembroDoCasal[]` — `MembroDoCasal` é
+`{ email: string; nome: string }`.
+
+**Comportamento importante**
+
+- Quem está usando vem primeiro; antes do convite ser aceito, é o único.
+- Os e-mails vêm da lista de acesso da planilha ativa
+  (`driveService.listPeople`, buscada uma vez por planilha e guardada; falha
+  é ignorada) e dos e-mails já gravados nos dados (preferências, quem criou,
+  donos de contas/cartões/entradas, "emprestado para" que não é pessoa de
+  fora).
+- Nome: o primeiro nome do Drive (ou da sessão); sem nome conhecido, o começo
+  do e-mail com a primeira letra maiúscula (`yasmin.s@x.com` → "Yasmin").
+- Fora do `SpreadsheetProvider` (ex.: testes de tela) não consulta o Drive:
+  usa só a sessão e os dados.
+
+**Exemplo**
+
+```tsx
+const casal = useCasal()
+const opcoesDono = [
+  ...casal.map((m) => ({ valor: m.email, rotulo: m.nome })),
+  { valor: 'junto', rotulo: 'junto$' },
+]
+```
+
 ## Folha
 
 `src/shared/components/contas/folha.tsx`
@@ -798,8 +875,9 @@ const [aberto, setAberto] = useState(false)
 ```
 
 Hoje só a `BarraNavegacao` usa. As rotas `/lancar/*` são registradas pelas
-tasks de cada formulário; até lá, caem no "qualquer caminho" de dentro de
-`ContasRoutes` (`/resumo`), sem desmontar o `ContasProvider`.
+tasks de cada formulário (`/lancar/conta` e `/lancar/cartao` já existem); as
+que ainda não existem caem no "qualquer caminho" de dentro de `ContasRoutes`
+(`/resumo`), sem desmontar o `ContasProvider`.
 
 **Nos protótipos**: `docs/prototipos/cadastro.html`, "1. Ao tocar no +".
 

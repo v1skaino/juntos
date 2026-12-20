@@ -11,7 +11,8 @@ só aparece com edição manual da planilha ou é decisão de tela.
 - `validarMovimento` não confere `parcelas` (inteiro ≥ 1) nem `primeiroVencimento` no
   empréstimo parcelado.
 - `validarConta` exige `parcelas`; uma linha de assinatura editada à mão com a célula vazia
-  não pode mais ser editada até preencher.
+  não pode mais ser editada até preencher. *(Resolvido nas telas, Task 5: a assinatura aceita `parcelas`
+  ausente.)*
 - `FaturaDoMes.porDono` deixa de fora o emprestado entre o casal, enquanto o resumo atribui
   a quem pegou emprestado: a tela da fatura deve usar a mesma regra do resumo.
 - `limiteDoCartao` ignora o item de ajuste ("Outros"/"Juros") de fatura não paga.

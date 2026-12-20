@@ -13,6 +13,20 @@ describe('validarConta', () => {
     expect(() => validarConta(umaConta({ parcelas: 1.5 }))).toThrow(mensagem)
   })
 
+  it('aceita assinatura sem parcelas (célula vazia na planilha)', () => {
+    const assinatura = umaConta({ tipo: 'assinatura', parcelas: undefined as unknown as number })
+    expect(() => validarConta(assinatura)).not.toThrow()
+  })
+
+  it('recusa parcelada ou à vista sem parcelas', () => {
+    const mensagem = 'O número de parcelas precisa ser um número inteiro maior que zero.'
+    const semParcelas = undefined as unknown as number
+    expect(() => validarConta(umaConta({ tipo: 'parcelada', parcelas: semParcelas }))).toThrow(
+      mensagem,
+    )
+    expect(() => validarConta(umaConta({ parcelas: semParcelas }))).toThrow(mensagem)
+  })
+
   it('recusa valor zero e valor negativo fora do cartão', () => {
     expect(() => validarConta(umaConta({ valorTotal: 0 }))).toThrow(
       'O valor precisa ser maior que zero.',

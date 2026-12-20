@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -127,7 +127,7 @@ describe('ProtectedRoutes', () => {
     contasFalsas.montagens = 0
   })
 
-  it('ir para uma rota das contas que ainda não existe (/lancar/conta) volta ao Resumo sem reler as contas', async () => {
+  it('Conta ou compra abre /lancar/conta e voltar ao Resumo não relê as contas', async () => {
     comPlanilhaAtiva()
     renderProtectedRoutesAt('/resumo')
     expect(contasFalsas.montagens).toBe(1)
@@ -135,13 +135,20 @@ describe('ProtectedRoutes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lançar' }))
     fireEvent.click(screen.getByRole('link', { name: /Conta ou compra/ }))
 
-    // saída da tela (0,2 s) + o redirecionamento + outra saída
-    await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
+    // saída da tela (0,2 s) antes de a nova entrar
+    expect(
+      await screen.findByRole('heading', { name: 'Nova conta' }, { timeout: 3000 }),
+    ).toBeInTheDocument()
+    // as telas de lançamento não têm a barra
+    expect(screen.queryByRole('button', { name: 'Lançar' })).not.toBeInTheDocument()
 
-    expect(screen.getByRole('heading', { name: 'Resumo' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Resumo' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Resumo' }, { timeout: 3000 }),
+    ).toBeInTheDocument()
     expect(contasFalsas.montagens).toBe(1)
-  })
+  }, 15000)
 
   it('status loading mostra o loader de tela cheia', () => {
     vi.mocked(useSpreadsheet).mockReturnValue(makeSpreadsheetValue({ status: 'loading' }))

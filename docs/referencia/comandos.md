@@ -92,7 +92,9 @@ Cria uma conta nova (entra como está) ou edita a conta existente — inclusive
 a conta virtual do DAS (`das:<empresaId>`) — a partir da parcela `indice`, no
 `escopo` pedido (ver `editar-regra.ts`).
 
-- Regras, em ordem: 1) `validarConta`: `parcelas` inteiro ≥ 1; `valorTotal`
+- Regras, em ordem: 1) `validarConta`: `parcelas` inteiro ≥ 1 (na
+  assinatura, `parcelas` ausente — célula vazia na planilha — é aceito, porque
+  ela repete sem fim); `valorTotal`
   em centavos inteiros e diferente de zero; `valorTotal` negativo só com
   `cartaoId`; `dia` (se informado) entre 1 e 31. 2) se a conta existe e nada
   mudou, não grava nada. 3) se mudou, monta o plano da edição no escopo

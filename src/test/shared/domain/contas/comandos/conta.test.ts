@@ -49,6 +49,28 @@ describe('salvarConta', () => {
     })
   })
 
+  it('assinatura sem parcelas na planilha (célula vazia) pode ser editada', () => {
+    const netflix = umaConta({
+      id: 'netflix',
+      descricao: 'Netflix',
+      tipo: 'assinatura',
+      valorTotal: 5590,
+      parcelas: undefined as unknown as number,
+      data: '2026-12-15',
+    })
+    const dados = dadosIniciais({ contas: [netflix] })
+    const { plano } = salvarConta(
+      dados,
+      { ...netflix, descricao: 'Netflix família' },
+      'todos',
+      1,
+      agora(),
+    )
+    expect(plano.atualizar).toEqual([
+      { aba: 'contas', id: 'netflix', campos: { descricao: 'Netflix família' } },
+    ])
+  })
+
   it('conta existente sem mudança não tem nada a gravar', () => {
     expect(salvarConta(dadosIniciais(), luz, 'todos', 1, agora())).toEqual({
       plano: { inserir: {}, atualizar: [] },

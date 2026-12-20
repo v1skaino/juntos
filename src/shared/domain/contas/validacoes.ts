@@ -13,11 +13,15 @@ function validarCentavos(valor: number): void {
   if (!Number.isInteger(valor)) throw new Error('O valor precisa estar em centavos inteiros.')
 }
 
-// Conta: parcelas inteiras ≥ 1; valor diferente de zero — negativo só numa
-// compra no cartão (estorno/crédito, item negativo da fatura); dia da série
-// sem cartão entre 1 e 31.
-export function validarConta(conta: Pick<Conta, 'parcelas' | 'valorTotal' | 'cartaoId' | 'dia'>) {
-  if (!Number.isInteger(conta.parcelas) || conta.parcelas < 1) {
+// Conta: parcelas inteiras ≥ 1 (a assinatura repete sem fim e não usa o
+// número de parcelas: a célula vazia na planilha é aceita); valor diferente
+// de zero — negativo só numa compra no cartão (estorno/crédito, item negativo
+// da fatura); dia da série sem cartão entre 1 e 31.
+export function validarConta(
+  conta: Pick<Conta, 'tipo' | 'parcelas' | 'valorTotal' | 'cartaoId' | 'dia'>,
+) {
+  const semParcelasNaAssinatura = conta.tipo === 'assinatura' && conta.parcelas === undefined
+  if (!semParcelasNaAssinatura && (!Number.isInteger(conta.parcelas) || conta.parcelas < 1)) {
     throw new Error('O número de parcelas precisa ser um número inteiro maior que zero.')
   }
   validarCentavos(conta.valorTotal)
