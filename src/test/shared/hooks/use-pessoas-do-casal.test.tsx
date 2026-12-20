@@ -90,6 +90,42 @@ describe('usePessoasDoCasal', () => {
     expect(driveService.listPeople).toHaveBeenCalledWith('sheet-1')
   })
 
+  it('com 3+ pessoas no Drive, o outro é quem mais aparece nos dados', async () => {
+    vi.mocked(driveService.listPeople).mockResolvedValue([
+      { email: 'lucas@x.com', name: 'Lucas Viscaino', role: 'owner' },
+      { email: 'contador@x.com', name: 'Carlos Contador', role: 'reader' },
+      { email: 'yas@x.com', name: 'Yasmin Souza', role: 'writer' },
+    ])
+    const dados = dadosVazios({
+      contas: [
+        umaConta({ dono: 'yas@x.com' }),
+        umaConta({ id: 'c2', dono: 'yas@x.com' }),
+        umaConta({ id: 'c3', dono: 'contador@x.com' }),
+      ],
+    })
+    const { result } = renderHook(() => usePessoasDoCasal(dados), {
+      wrapper: wrapper({ comPlanilha: true }),
+    })
+    await waitFor(() =>
+      expect(result.current).toEqual([
+        { email: 'lucas@x.com', nome: 'Lucas' },
+        { email: 'yas@x.com', nome: 'Yasmin' },
+      ]),
+    )
+  })
+
+  it('com 3+ pessoas no Drive e nada nos dados, fica o primeiro da lista', async () => {
+    vi.mocked(driveService.listPeople).mockResolvedValue([
+      { email: 'lucas@x.com', name: 'Lucas', role: 'owner' },
+      { email: 'yas@x.com', name: 'Yasmin', role: 'writer' },
+      { email: 'contador@x.com', name: 'Carlos', role: 'reader' },
+    ])
+    const { result } = renderHook(() => usePessoasDoCasal(dadosVazios()), {
+      wrapper: wrapper({ comPlanilha: true }),
+    })
+    await waitFor(() => expect(result.current.map((p) => p.nome)).toEqual(['Lucas', 'Yasmin']))
+  })
+
   it('falha ao ler a lista de acesso fica só com os dados', async () => {
     vi.mocked(driveService.listPeople).mockRejectedValue(new Error('403'))
     const dados = dadosVazios({ contas: [umaConta({ dono: 'yasmin@x.com' })] })

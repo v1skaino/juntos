@@ -51,6 +51,19 @@ describe('LoginPage', () => {
     expect(screen.getByText('Suas contas ficam no seu Google Drive.')).toBeInTheDocument()
   })
 
+  it('medidas do protótipo: topo 150 px, logo 58 px e frase 18 px', () => {
+    mockLogin()
+
+    render(<LoginPage />)
+
+    expect(screen.getByRole('main')).toHaveClass('pt-[150px]')
+    expect(screen.getByText('junto$')).toHaveClass('text-[58px]', 'leading-none')
+    expect(screen.getByText('Tudo o que vence, num lugar só. Para vocês dois.')).toHaveClass(
+      'text-[18px]',
+    )
+    expect(screen.getByRole('button', { name: /Entrar com Google/ })).toHaveClass('min-h-[54px]')
+  })
+
   it('erro aparece abaixo do botão e a pose continua login', () => {
     mockLogin({ error: 'Não foi possível entrar com o Google' })
 

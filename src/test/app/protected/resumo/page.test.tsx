@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { chaveDaDivida } from '@/app/protected/dividas/hook'
 import { ResumoPage } from '@/app/protected/resumo/page'
 import { CenaContext, type CenaContextValue } from '@/shared/contexts/cena/context'
 import { formatarReais } from '@/shared/domain/contas/dinheiro'
@@ -18,6 +19,7 @@ import {
   umCartao,
   umMovimentoDivida,
   umPagamento,
+  umRecebimento,
 } from '@/test/shared/domain/contas/dados-de-teste'
 
 const relogio = vi.hoisted(() => ({ hoje: '2026-12-19' }))
@@ -249,6 +251,59 @@ describe('ResumoPage', () => {
     expect(dasn.closest('li')).toHaveTextContent('Lucas Dev')
   })
 
+  it('atenção: tocar em cada item leva à tela dele', () => {
+    const { unmount } = renderResumo({
+      ...dadosDoMes(),
+      recebimentos: [umRecebimento({ id: 'rec-1', descricao: 'Cliente X', dia: 5, dono: LUCAS })],
+      pessoas: [umaPessoa({ id: 'mae', nome: 'Mãe' })],
+      movimentosDivida: [
+        umMovimentoDivida({
+          pessoaId: 'mae',
+          sentido: 'devem',
+          valor: 20000,
+          parcelas: 2,
+          primeiroVencimento: '2026-12-10',
+          credor: LUCAS,
+        }),
+      ],
+    })
+    const atencao = secao('Precisa de atenção')
+    const link = (nome: RegExp) => within(atencao).getByRole('link', { name: nome })
+    expect(link(/^Luz/)).toHaveAttribute('href', '/contas/luz')
+    expect(link(/^Fatura Inter de Yasmin/)).toHaveAttribute('href', '/cartoes/cartao-y/2026-12')
+    expect(link(/^Fatura Nubank de Lucas/)).toHaveAttribute('href', '/cartoes/cartao-l/2026-12')
+    expect(link(/^Cliente X/)).toHaveAttribute('href', '/contas?aba=entradas')
+    expect(link(/^Mãe deve pra Lucas/)).toHaveAttribute(
+      'href',
+      `/dividas/${chaveDaDivida({ pessoaId: 'mae', sentido: 'devem', credor: LUCAS })}`,
+    )
+    expect(link(/^Luz/)).toHaveClass('min-h-11')
+    unmount()
+
+    relogio.hoje = '2027-01-10'
+    renderResumo(
+      dadosVazios({
+        config: { saldoInicial: 0, dataInicio: '2026-12-01' },
+        empresas: [umaEmpresa({ nome: 'Lucas Dev', dasDesde: '2026-12' })],
+      }),
+    )
+    expect(
+      within(secao('Precisa de atenção')).getByRole('link', { name: /^DASN-SIMEI 2026/ }),
+    ).toHaveAttribute('href', '/ajustes/empresa')
+  })
+
+  it('cartão de um e-mail de fora do casal usa o primeiro nome do e-mail', () => {
+    renderResumo({
+      ...dadosDoMes(),
+      cartoes: [
+        ...(dadosDoMes().cartoes ?? []),
+        umCartao({ id: 'cartao-a', apelido: 'Visa', dono: 'ana.paula@x.com' }),
+      ],
+    })
+    expect(within(secao('Cartões')).getByRole('link', { name: /Visa de Ana/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Ana\.paula/)).not.toBeInTheDocument()
+  })
+
   it('cartão mostra situação, valor da fatura e limite livre e leva a /cartoes/:id/:mes', () => {
     renderResumo()
     const cartoes = secao('Cartões')
@@ -345,6 +400,24 @@ describe('ResumoPage', () => {
     const doLucas = secao('Dívidas')
     expect(within(doLucas).queryByRole('link', { name: /Vocês devem/ })).not.toBeInTheDocument()
     expect(within(doLucas).getByRole('link', { name: /Devem pra vocês/ })).toBeInTheDocument()
+  })
+
+  it('dívidas: na visão Casal, Devem pra vocês deixa de fora as dívidas entre o casal', () => {
+    renderResumo({
+      ...dadosDoMes(),
+      pessoas: [umaPessoa({ id: 'mae', nome: 'Mãe' })],
+      movimentosDivida: [
+        umMovimentoDivida({ id: 'm-mae', pessoaId: 'mae', valor: 20000, credor: LUCAS }),
+        umMovimentoDivida({ id: 'm-yas', pessoaId: YASMIN, valor: 30000, credor: LUCAS }),
+      ],
+    })
+    const devem = within(secao('Dívidas')).getByRole('link', { name: /Devem pra vocês/ })
+    expect(devem).toHaveTextContent('R$ 200,00 no total')
+
+    // Na visão do Lucas a dívida da Yasmin com ele continua aparecendo.
+    fireEvent.click(screen.getByRole('button', { name: 'Lucas' }))
+    const doLucas = within(secao('Dívidas')).getByRole('link', { name: /Devem pra vocês/ })
+    expect(doLucas).toHaveTextContent('R$ 500,00 no total')
   })
 
   it('planilha vazia mostra zeros e o convite para lançar a primeira conta', () => {

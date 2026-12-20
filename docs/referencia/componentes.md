@@ -691,7 +691,18 @@ usar o e-mail como visão do `resumoDoMes`.
 
 **Assinatura**: `usePessoasDoCasal(dados: DadosContas | null): PessoaDoCasal[]`,
 com `PessoaDoCasal = { email: string; nome: string }`. Também exporta
-`primeiroNome(nome, email)` e `nomeDeQuem(id, casal, dados)`.
+`primeiroNome(nome, email)`, `nomeDeQuem(id, casal, dados)` e
+`parceiroDoCasal(doDrive, eu, dados)`. **É o lugar** do nome curto de uma
+pessoa ou e-mail: as telas usam `primeiroNome`/`nomeDeQuem` em vez de escrever
+o seu próprio "primeiro nome" (o `nomeDaPessoa` das telas de Contas também
+usa `primeiroNome` por baixo).
+
+**`parceiroDoCasal(doDrive: string[], eu: string, dados: DadosContas | null): string | undefined`**
+— e-mail do outro do casal. `doDrive` são os e-mails da lista de acesso da
+planilha (vazia se não deu para ler). Um só além de `eu` → ele; dois ou mais
+(ex.: alguém com acesso só de leitura) → o que mais aparece nos dados (empate
+ou nada nos dados → o primeiro da lista); lista vazia → o e-mail que mais
+aparece nos dados.
 
 **`nomeDeQuem(id: string, casal: PessoaDoCasal[], dados: DadosContas | null): string`**
 — nome curto de um dono ou de um "Emprestado para": `'junto'` → `"junto$"`;
@@ -706,6 +717,8 @@ lista `casal`; outro e-mail → o começo dele com maiúscula.
   busca por planilha enquanto o app está aberto; falha não fica guardada) ou,
   sem ela, do e-mail do casal que mais aparece nos dados (dono, credor, quem
   pagou, quem criou, preferências) — nunca uma `Pessoa` de fora nem `'junto'`.
+  Com 3+ pessoas na lista de acesso, o outro é a que mais aparece nos dados
+  (`parceiroDoCasal`), não simplesmente a primeira.
 - Nome: primeiro nome do Google; se não houver (ou se o "nome" for um
   e-mail), o começo do e-mail com maiúscula (`lucas.v@x.com` → `Lucas`).
 - Funciona fora do `SpreadsheetProvider` (só pelos dados), por isso os
@@ -723,9 +736,13 @@ const opcoes = [
 ```
 
 **Usado em**: o seletor de visão e os nomes do Resumo
-(`src/app/protected/resumo/hook.tsx`); os donos e "Emprestado para" dos
-Cartões e da fatura (`src/app/protected/cartoes/hook.tsx`,
-`src/app/protected/cartoes/fatura/hook.tsx`, via `nomeDeQuem`).
+(`src/app/protected/resumo/hook.tsx`, via `nomeDeQuem`); os donos e
+"Emprestado para" dos Cartões e da fatura (`src/app/protected/cartoes/hook.tsx`,
+`src/app/protected/cartoes/fatura/hook.tsx`, via `nomeDeQuem`); as iniciais,
+"Lucas e Yasmin" e a lista de acesso dos Ajustes
+(`src/app/protected/ajustes/hook.tsx`, via `primeiroNome` e `parceiroDoCasal` —
+os Ajustes buscam a lista de acesso por conta própria porque precisam do papel
+de cada um).
 
 ## lerValorDigitado / escreverValor
 

@@ -5,7 +5,8 @@ import { useCena } from '@/shared/hooks/use-cena'
 import { useReducedMotion } from '@/shared/hooks/use-reduced-motion'
 import { useLoginPage } from './hook'
 
-// Atrasos da abertura (ver protótipo `docs/prototipos/login.html`, opção "Maré
+// Medidas do protótipo aprovado: topo 150 px, logo 58 px, frase 18 px,
+// botão de 54 px. Atrasos da abertura (ver protótipo `docs/prototipos/login.html`, opção "Maré
 // subindo"): o logo e a frase aparecem aos ~1 s, o botão aos ~1,25 s — depois
 // que as ondas sobem da base (animação da própria `CenaOndas`).
 const ATRASO_LOGO_MS = 1000
@@ -32,10 +33,10 @@ export function LoginPage() {
   const { error, isSigningIn, handleSignIn } = useLoginPage()
 
   return (
-    <main className="flex min-h-screen flex-col px-6 pt-36 pb-7">
+    <main className="flex min-h-screen flex-col px-6 pt-[150px] pb-7">
       <div className="flex flex-col gap-3" style={estiloAparece(ATRASO_LOGO_MS, animar)}>
-        <Logo tone="branco" className="text-5xl" />
-        <p className="max-w-60 text-base leading-snug text-white/95">
+        <Logo tone="branco" className="text-[58px] leading-none tracking-[-2px]" />
+        <p className="max-w-60 text-[18px] leading-[1.35] text-white/95">
           Tudo o que vence, num lugar só. Para vocês dois.
         </p>
       </div>
@@ -46,7 +47,7 @@ export function LoginPage() {
         {isSigningIn ? (
           <div
             role="status"
-            className="bg-forte flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-white"
+            className="bg-forte flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-white"
           >
             <span
               aria-hidden="true"
@@ -57,7 +58,7 @@ export function LoginPage() {
         ) : (
           <Button
             type="button"
-            className="bg-forte hover:bg-forte/90 min-h-11 w-full gap-2.5 rounded-2xl font-medium text-white"
+            className="bg-forte hover:bg-forte/90 min-h-[54px] w-full gap-2.5 rounded-2xl text-base font-medium text-white"
             onClick={() => void handleSignIn()}
           >
             <span className="text-forte flex size-5.5 items-center justify-center rounded-full bg-white text-[13px] font-semibold">
@@ -67,7 +68,7 @@ export function LoginPage() {
           </Button>
         )}
 
-        <p className="text-texto-secundario text-center text-xs">
+        <p className="text-texto-secundario mt-0.5 text-center text-xs">
           Suas contas ficam no seu Google Drive.
         </p>
 

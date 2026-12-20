@@ -90,7 +90,7 @@ export function AjustesPage() {
           {otherInitial && (
             <span
               style={estiloAvatarOther}
-              className="border-card bg-onda-1 -ml-4 flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
+              className="border-card bg-onda-2 -ml-4 flex h-18 w-18 items-center justify-center rounded-full border-4 text-2xl font-semibold text-white"
             >
               {otherInitial}
             </span>

@@ -51,13 +51,13 @@ export function nomeDeQuem(id: string, casal: PessoaDoCasal[], dados: DadosConta
   return casal.find((p) => p.email === id)?.nome ?? primeiroNome('', id)
 }
 
-// E-mail do outro do casal pelos dados: o que mais aparece como dono,
-// credor, quem pagou, quem criou ou dono de preferência (nunca uma `Pessoa`
-// de fora nem 'junto').
-function outroPelosDados(dados: DadosContas | null, eu: string): string | undefined {
-  if (!dados) return undefined
-  const deFora = new Set(dados.pessoas.map((p) => p.id))
+// Quantas vezes cada e-mail (fora o de quem está logado) aparece nos dados
+// como dono, credor, quem pagou, quem criou ou dono de preferência (nunca uma
+// `Pessoa` de fora nem 'junto').
+function vezesNosDados(dados: DadosContas | null, eu: string): Map<string, number> {
   const contagem = new Map<string, number>()
+  if (!dados) return contagem
+  const deFora = new Set(dados.pessoas.map((p) => p.id))
   const contar = (email: string | undefined) => {
     if (!email || !email.includes('@') || email === eu || deFora.has(email)) return
     contagem.set(email, (contagem.get(email) ?? 0) + 1)
@@ -85,10 +85,27 @@ function outroPelosDados(dados: DadosContas | null, eu: string): string | undefi
     contar(p.criadoPor)
   }
   for (const p of dados.preferencias) contar(p.email)
+  return contagem
+}
+
+// E-mail do outro do casal. `doDrive` são os e-mails da lista de acesso da
+// planilha (vazia quando não deu para ler): com um só além de quem está
+// logado, é ele; com dois ou mais (ex.: alguém só com leitura), é o que mais
+// aparece nos dados (empate ou nada nos dados → o primeiro da lista). Sem a
+// lista, é o e-mail que mais aparece nos dados.
+export function parceiroDoCasal(
+  doDrive: string[],
+  eu: string,
+  dados: DadosContas | null,
+): string | undefined {
+  const contagem = vezesNosDados(dados, eu)
+  const candidatos = doDrive.filter((email) => email && email !== eu)
+  const lista = candidatos.length > 0 ? candidatos : [...contagem.keys()]
 
   let melhor: string | undefined
-  let maior = 0
-  for (const [email, vezes] of contagem) {
+  let maior = -1
+  for (const email of lista) {
+    const vezes = contagem.get(email) ?? 0
     if (vezes > maior) {
       melhor = email
       maior = vezes
@@ -99,7 +116,7 @@ function outroPelosDados(dados: DadosContas | null, eu: string): string | undefi
 
 // As pessoas do casal (quem está logado primeiro): o outro vem da lista de
 // acesso da planilha (quando dá para ler) ou, sem ela, dos e-mails que
-// aparecem nos dados. Nome: o do Google (primeiro nome) ou o começo do
+// aparecem nos dados (ver `parceiroDoCasal`). Nome: o do Google (primeiro nome) ou o começo do
 // e-mail. Funciona fora do `SpreadsheetProvider` (só pelos dados).
 export function usePessoasDoCasal(dados: DadosContas | null): PessoaDoCasal[] {
   const user = useContext(SessionContext)?.user ?? null
@@ -131,9 +148,11 @@ export function usePessoasDoCasal(dados: DadosContas | null): PessoaDoCasal[] {
       email: user.email,
       nome: primeiroNome(nomeNoDrive(user.email) || user.name, user.email),
     }
-    const outroEmail =
-      pessoasDoDrive.find((p) => p.email && p.email !== user.email)?.email ??
-      outroPelosDados(dados, user.email)
+    const outroEmail = parceiroDoCasal(
+      pessoasDoDrive.map((p) => p.email),
+      user.email,
+      dados,
+    )
 
     return outroEmail
       ? [eu, { email: outroEmail, nome: primeiroNome(nomeNoDrive(outroEmail), outroEmail) }]

@@ -19,7 +19,7 @@ function mockHook(overrides: Partial<ReturnType<typeof useAjustesPage>> = {}) {
     highlightInvite: false,
     accessList: [
       { key: 'a@x.com', label: 'Você', email: 'a@x.com', roleLabel: 'Dono' },
-      { key: 'b@x.com', label: 'Yasmin', email: 'b@x.com', roleLabel: 'Editora' },
+      { key: 'b@x.com', label: 'Yasmin', email: 'b@x.com', roleLabel: 'Pode editar' },
     ],
     driveUrl: 'https://docs.google.com/spreadsheets/d/sheet-1',
     appVersion: '1.2.3',
@@ -52,6 +52,9 @@ describe('AjustesPage', () => {
     expect(screen.getByText('L')).toBeInTheDocument()
     expect(screen.getByText('Y')).toBeInTheDocument()
     expect(screen.getByText('Lucas e Yasmin')).toBeInTheDocument()
+    // A segunda bolinha usa onda-2 (em outros temas onda-1 é igual a forte).
+    expect(screen.getByText('L')).toHaveClass('bg-forte')
+    expect(screen.getByText('Y')).toHaveClass('bg-onda-2')
   })
 
   it('com uma pessoa só mostra uma inicial e destaca Convidar', () => {
@@ -91,7 +94,7 @@ describe('AjustesPage', () => {
 
     expect(screen.getByText('Você')).toBeInTheDocument()
     expect(screen.queryByText('Dono')).not.toBeInTheDocument()
-    expect(screen.queryByText('Editora')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pode editar')).not.toBeInTheDocument()
     expect(screen.queryByText('undefined')).not.toBeInTheDocument()
   })
 

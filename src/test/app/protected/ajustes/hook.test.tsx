@@ -1,7 +1,9 @@
 import { act, renderHook } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAjustesPage } from '@/app/protected/ajustes/hook'
 import type { AppFile } from '@/shared/config/google/app-file'
+import { ContasContext, type ContasContextValue } from '@/shared/contexts/contas/context'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useInstalacaoPrompt } from '@/shared/hooks/use-instalacao-prompt'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
@@ -12,6 +14,8 @@ import {
   resetarInstalacaoParaTeste,
   type EventoAntesInstalar,
 } from '@/shared/service/pwa/instalacao-prompt'
+import type { DadosContas } from '@/shared/domain/contas/types'
+import { dadosVazios, umaConta } from '@/test/shared/domain/contas/dados-de-teste'
 
 const active: AppFile = { id: 'sheet-1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
 const user = { email: 'lucas@x.com', name: 'Lucas Viscaino' }
@@ -88,8 +92,15 @@ function dispatchBeforeInstallPrompt(promptFn: () => Promise<void>): void {
   window.dispatchEvent(evento)
 }
 
-async function renderAjustesHook() {
-  const view = renderHook(() => useAjustesPage())
+async function renderAjustesHook(dados?: DadosContas) {
+  const wrapper = dados
+    ? ({ children }: { children: ReactNode }) => (
+        <ContasContext.Provider value={{ dados } as unknown as ContasContextValue}>
+          {children}
+        </ContasContext.Provider>
+      )
+    : undefined
+  const view = renderHook(() => useAjustesPage(), { wrapper })
 
   await act(async () => {
     await Promise.resolve()
@@ -140,8 +151,47 @@ describe('useAjustesPage', () => {
     expect(result.current.highlightInvite).toBe(false)
     expect(result.current.accessList).toEqual([
       { key: 'lucas@x.com', label: 'Você', email: 'lucas@x.com', roleLabel: 'Dono' },
-      { key: 'yasmin@x.com', label: 'Yasmin', email: 'yasmin@x.com', roleLabel: 'Editora' },
+      { key: 'yasmin@x.com', label: 'Yasmin', email: 'yasmin@x.com', roleLabel: 'Pode editar' },
     ])
+  })
+
+  it('papel de quem só lê aparece como Só leitura', async () => {
+    vi.mocked(driveService.listPeople).mockResolvedValue([
+      { email: 'lucas@x.com', name: 'Lucas Viscaino', role: 'owner' },
+      { email: 'yasmin@x.com', name: 'Yasmin Legnani', role: 'reader' },
+    ])
+
+    const { result } = await renderAjustesHook()
+
+    expect(result.current.accessList[1]?.roleLabel).toBe('Só leitura')
+  })
+
+  it('sem nome no Google, usa o primeiro nome do e-mail (não "Yasmin.s")', async () => {
+    vi.mocked(driveService.listPeople).mockResolvedValue([
+      { email: 'lucas@x.com', name: 'Lucas Viscaino', role: 'owner' },
+      { email: 'yasmin.s@x.com', name: '', role: 'writer' },
+    ])
+
+    const { result } = await renderAjustesHook()
+
+    expect(result.current.otherInitial).toBe('Y')
+    expect(result.current.coupleName).toBe('Lucas e Yasmin')
+    expect(result.current.accessList[1]?.label).toBe('Yasmin')
+  })
+
+  it('com 3+ pessoas, o par do casal é quem mais aparece nos dados', async () => {
+    vi.mocked(driveService.listPeople).mockResolvedValue([
+      { email: 'lucas@x.com', name: 'Lucas Viscaino', role: 'owner' },
+      { email: 'carlos@x.com', name: 'Carlos Contador', role: 'reader' },
+      { email: 'yasmin@x.com', name: 'Yasmin Legnani', role: 'writer' },
+    ])
+    const dados = dadosVazios({ contas: [umaConta({ dono: 'yasmin@x.com' })] })
+
+    const { result } = await renderAjustesHook(dados)
+
+    expect(result.current.coupleName).toBe('Lucas e Yasmin')
+    expect(result.current.otherInitial).toBe('Y')
+    expect(result.current.accessList.map((p) => p.label)).toEqual(['Você', 'Carlos', 'Yasmin'])
   })
 
   it('com uma pessoa só mostra uma inicial e destaca Convidar', async () => {
@@ -171,7 +221,7 @@ describe('useAjustesPage', () => {
     expect(result.current.highlightInvite).toBe(true)
   })
 
-  it('lista de acesso indisponível e planilha não é sua mostra Editora, não Dono', async () => {
+  it('lista de acesso indisponível e planilha não é sua mostra Pode editar, não Dono', async () => {
     vi.mocked(useSpreadsheet).mockReturnValue({
       active: { ...active, ownedByMe: false },
     } as unknown as ReturnType<typeof useSpreadsheet>)
@@ -180,7 +230,7 @@ describe('useAjustesPage', () => {
     const { result } = await renderAjustesHook()
 
     expect(result.current.accessList).toEqual([
-      { key: 'lucas@x.com', label: 'Você', email: 'lucas@x.com', roleLabel: 'Editora' },
+      { key: 'lucas@x.com', label: 'Você', email: 'lucas@x.com', roleLabel: 'Pode editar' },
     ])
   })
 

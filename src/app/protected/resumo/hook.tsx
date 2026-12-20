@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { chaveDaDivida, ehDoCasal } from '@/app/protected/dividas/hook'
 import { mesDe } from '@/shared/domain/contas/datas'
 import { formatarReais as formatar } from '@/shared/domain/contas/dinheiro'
 import {
@@ -19,7 +20,11 @@ import {
 import type { Cartao, Centavos, DadosContas, Data, Mes } from '@/shared/domain/contas/types'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useContas } from '@/shared/hooks/use-contas'
-import { usePessoasDoCasal, type PessoaDoCasal } from '@/shared/hooks/use-pessoas-do-casal'
+import {
+  nomeDeQuem,
+  usePessoasDoCasal,
+  type PessoaDoCasal,
+} from '@/shared/hooks/use-pessoas-do-casal'
 import { hojeLocal } from '@/shared/utils/hoje-local'
 
 export type OpcaoVisao = { valor: Visao; rotulo: string }
@@ -40,6 +45,8 @@ export type LinhaAtencao = {
   valor?: Centavos
   /** Atrasado (vinho) ou só um lembrete (cor do tema). */
   atrasado: boolean
+  /** Tela que resolve o item (sem link: só aviso, ex.: conta acima da média). */
+  link?: string
 }
 
 export type FatiaQuemGastou = { chave: string; nome: string; valor: Centavos; cor: string }
@@ -104,16 +111,6 @@ function planilhaVazia(dados: DadosContas): boolean {
   ].some((lista) => lista.some(ativo))
 }
 
-function nomeDe(dados: DadosContas, pessoas: PessoaDoCasal[], id: string): string {
-  if (id === 'junto') return 'junto$'
-  const deFora = dados.pessoas.find((p) => p.id === id)
-  if (deFora) return deFora.nome
-  const doCasal = pessoas.find((p) => p.email === id)
-  if (doCasal) return doCasal.nome
-  const local = id.split('@')[0] ?? id
-  return local.charAt(0).toUpperCase() + local.slice(1)
-}
-
 function linhaDaAtencao(
   item: ItemAtencao,
   dados: DadosContas,
@@ -122,7 +119,7 @@ function linhaDaAtencao(
 ): LinhaAtencao {
   const chave = `${item.tipo}:${item.id}`
   const [primeiro, segundo] = item.id.split(':')
-  const nome = (id: string) => nomeDe(dados, pessoas, id)
+  const nome = (id: string) => nomeDeQuem(id, pessoas, dados)
 
   switch (item.tipo) {
     case 'conta-vencida': {
@@ -133,6 +130,7 @@ function linhaDaAtencao(
         detalhe: `venceu ${quando(item.desde, hoje)}`,
         valor: item.valor,
         atrasado: true,
+        link: `/contas/${primeiro}`,
       }
     }
     case 'fatura-vencida':
@@ -145,6 +143,7 @@ function linhaDaAtencao(
         detalhe: `${vencida ? 'venceu' : 'vence'} ${quando(item.desde, hoje)}`,
         valor: item.valor,
         atrasado: vencida,
+        link: `/cartoes/${primeiro}/${segundo}`,
       }
     }
     case 'recebimento-atrasado': {
@@ -155,6 +154,7 @@ function linhaDaAtencao(
         detalhe: `a receber desde ${quando(item.desde, hoje)}`,
         valor: item.valor,
         atrasado: true,
+        link: '/contas?aba=entradas',
       }
     }
     case 'devolucao-atrasada':
@@ -164,6 +164,7 @@ function linhaDaAtencao(
         detalhe: `devolução atrasada desde ${quando(item.desde, hoje)}`,
         valor: item.valor,
         atrasado: true,
+        link: `/dividas/${chaveDaDivida({ pessoaId: primeiro, sentido: 'devem', credor: segundo })}`,
       }
     case 'dasn-pendente': {
       const empresa = dados.empresas.find((e) => e.id === primeiro)
@@ -172,6 +173,7 @@ function linhaDaAtencao(
         titulo: `DASN-SIMEI ${segundo}: entregue?`,
         detalhe: empresa?.nome ?? '',
         atrasado: false,
+        link: '/ajustes/empresa',
       }
     }
   }
@@ -236,7 +238,7 @@ export function useResumoPage(): UseResumoPage {
         .filter((c) => ativo(c) && !c.arquivadoEm)
         .map((cartao) => ({
           cartao,
-          nome: `${cartao.apelido} de ${nomeDe(dados, pessoasDoCasal, cartao.dono)}`,
+          nome: `${cartao.apelido} de ${nomeDeQuem(cartao.dono, pessoasDoCasal, dados)}`,
           fatura: faturaDoMes(dados, cartao.id, mes, hoje),
           limite: limiteDoCartao(dados, cartao.id, hoje),
           link: `/cartoes/${cartao.id}/${mes}`,
@@ -245,9 +247,12 @@ export function useResumoPage(): UseResumoPage {
     [dados, pessoasDoCasal, mes, hoje, visao],
   )
 
+  // Na visão Casal as dívidas entre os dois não contam (igual ao topo da aba
+  // Dívidas): o casal não deve nem recebe de si mesmo. Na visão de cada um
+  // elas aparecem.
   const dividas = useMemo<DividasDoResumo>(() => {
-    const naVisao = contasPorPessoa(dados, mes, hoje).filter(
-      (c) => visao === 'casal' || c.credor === visao,
+    const naVisao = contasPorPessoa(dados, mes, hoje).filter((c) =>
+      visao === 'casal' ? !ehDoCasal(dados, c.pessoaId) : c.credor === visao,
     )
     return {
       vocesDevem: somarDividas(naVisao.filter((c) => c.sentido === 'devemos')),
@@ -273,7 +278,7 @@ export function useResumoPage(): UseResumoPage {
       const indice = pessoasDoCasal.findIndex((p) => p.email === dono)
       return {
         chave: dono,
-        nome: nomeDe(dados, pessoasDoCasal, dono),
+        nome: nomeDeQuem(dono, pessoasDoCasal, dados),
         valor,
         cor: dono === 'junto' ? COR_JUNTO : (CORES_DAS_PESSOAS[indice] ?? COR_OUTROS),
       }
@@ -296,7 +301,7 @@ export function useResumoPage(): UseResumoPage {
     }
   } else {
     cabecalho = {
-      rotulo: `Do que entrou para ${nomeDe(dados, pessoasDoCasal, visao)}, sobrou`,
+      rotulo: `Do que entrou para ${nomeDeQuem(visao, pessoasDoCasal, dados)}, sobrou`,
       valor: resumo.saldoMes,
       sinal: true,
       linhas: [`Entrou ${formatar(resumo.entrou)}`, `Gastou ${formatar(resumo.saiu)}`],

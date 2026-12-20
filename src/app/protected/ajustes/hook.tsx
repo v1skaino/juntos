@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { environment } from '@/shared/config/environment/environment'
 import type { AppFile } from '@/shared/config/google/app-file'
+import { ContasContext } from '@/shared/contexts/contas/context'
 import { useCena } from '@/shared/hooks/use-cena'
 import { useInstalacaoPrompt } from '@/shared/hooks/use-instalacao-prompt'
+import { parceiroDoCasal, primeiroNome } from '@/shared/hooks/use-pessoas-do-casal'
 import { useSession } from '@/shared/hooks/use-session'
 import { useSpreadsheet } from '@/shared/hooks/use-spreadsheet'
 import { driveService } from '@/shared/service/drive/service'
@@ -36,10 +38,11 @@ export type InstallInfo =
   | { kind: 'steps'; steps: string[] }
   | { kind: 'button'; install(): Promise<void> }
 
+// Rótulos neutros (servem para qualquer pessoa).
 const ROLE_LABELS: Record<DrivePersonRole, string> = {
   owner: 'Dono',
-  writer: 'Editora',
-  reader: 'Leitora',
+  writer: 'Pode editar',
+  reader: 'Só leitura',
 }
 
 export type AjustesAccessItem = {
@@ -74,14 +77,10 @@ type UseAjustesPage = {
   handleSignOut(): Promise<void>
 }
 
-// Primeiro nome: o que aparece nos círculos e em "Lucas e Yasmin" (o resto da
-// lista de acesso mostra o nome completo que o Drive devolve).
-function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? ''
-}
-
-function initial(name: string): string {
-  return firstName(name).charAt(0).toUpperCase()
+// Inicial do primeiro nome (o mesmo de `primeiroNome`, que usa o começo do
+// e-mail quando o Drive não devolve nome).
+function initial(name: string, email: string): string {
+  return primeiroNome(name, email).charAt(0).toUpperCase()
 }
 
 export function useAjustesPage(): UseAjustesPage {
@@ -90,6 +89,8 @@ export function useAjustesPage(): UseAjustesPage {
   const { active } = useSpreadsheet()
   const { user, signOut } = useSession()
   const { evento: promptInstalacao, appInstalado } = useInstalacaoPrompt()
+  // Os Ajustes ficam dentro das contas, mas funcionam sem elas (só pelo Drive).
+  const dados = useContext(ContasContext)?.dados ?? null
   const [people, setPeople] = useState<DrivePerson[] | null>(null)
   const [showInstallSteps, setShowInstallSteps] = useState(false)
 
@@ -137,14 +138,24 @@ export function useAjustesPage(): UseAjustesPage {
   const selfRoleLabel = selfPerson ? ROLE_LABELS[selfPerson.role] : resolveFallbackRoleLabel(active)
 
   const others = user ? (people ?? []).filter((person) => person.email !== user.email) : []
-  const other = others[0] ?? null
+  // Com 3+ pessoas na planilha (ex.: alguém só com leitura), o par do casal é
+  // quem mais aparece nos dados — o mesmo critério de `usePessoasDoCasal`.
+  const otherEmail = user
+    ? parceiroDoCasal(
+        others.map((person) => person.email),
+        user.email,
+        dados,
+      )
+    : undefined
+  const other = others.find((person) => person.email === otherEmail) ?? null
 
-  const selfInitial = selfName ? initial(selfName) : ''
-  const otherInitial = other ? initial(other.name) : null
-  const coupleName = selfName
+  const selfFirstName = selfName ? primeiroNome(selfName, selfEmail) : ''
+  const selfInitial = selfName ? initial(selfName, selfEmail) : ''
+  const otherInitial = other ? initial(other.name, other.email) : null
+  const coupleName = selfFirstName
     ? other
-      ? `${firstName(selfName)} e ${firstName(other.name)}`
-      : firstName(selfName)
+      ? `${selfFirstName} e ${primeiroNome(other.name, other.email)}`
+      : selfFirstName
     : ''
 
   const accessList: AjustesAccessItem[] = user
@@ -157,7 +168,7 @@ export function useAjustesPage(): UseAjustesPage {
         },
         ...others.map((person) => ({
           key: person.email,
-          label: firstName(person.name),
+          label: primeiroNome(person.name, person.email),
           email: person.email,
           roleLabel: ROLE_LABELS[person.role],
         })),

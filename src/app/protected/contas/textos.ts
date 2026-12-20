@@ -1,4 +1,5 @@
 import type { Data, Mes } from '@/shared/domain/contas/types'
+import { primeiroNome } from '@/shared/hooks/use-pessoas-do-casal'
 
 // Textos das telas de Contas (nomes das pessoas, datas curtas, meses).
 
@@ -19,22 +20,12 @@ const MESES = [
 
 type Usuario = { email: string; name: string } | null | undefined
 
-function primeiroNome(nome: string): string {
-  return nome.trim().split(/\s+/)[0] ?? ''
-}
-
-function capitalizar(texto: string): string {
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
-}
-
 // Primeiro nome de quem é do casal: o nome da sessão para quem está usando;
-// para o outro, o começo do e-mail ("yasmin.souza@…" → "Yasmin").
+// para o outro, o começo do e-mail ("yasmin.souza@…" → "Yasmin"). As duas
+// regras são as de `primeiroNome` (`usePessoasDoCasal`).
 export function nomeDaPessoa(email: string, usuario: Usuario): string {
-  if (usuario && usuario.email === email && usuario.name && usuario.name !== email) {
-    return primeiroNome(usuario.name)
-  }
-  const local = email.split('@')[0] ?? email
-  return capitalizar(local.split(/[._-]/)[0] ?? local)
+  const nome = usuario && usuario.email === email ? usuario.name : ''
+  return primeiroNome(nome, email)
 }
 
 // Etiqueta do dono de uma conta: "junto$" ou o primeiro nome.

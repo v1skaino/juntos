@@ -41,7 +41,7 @@ export const TEMAS: Record<Tema, DefinicaoTema> = {
     fundo: '#FAF6FB',
   },
   grafite: {
-    nome: 'Grafite',
+    nome: 'Grafite com lima',
     onda: ['#2B2D33', '#4A4E58', '#A9ADB6', '#E3E4E7'],
     forte: '#2B2D33',
     fundo: '#F7F7F8',
