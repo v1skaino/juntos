@@ -202,6 +202,18 @@ export function AjustesPage() {
 
         <li className="border-divisoria border-b">
           <Link
+            to="/ajustes/pessoas"
+            className="flex min-h-13 items-center px-4 py-3.5 text-sm font-medium"
+          >
+            <span className="flex-1">Pessoas</span>
+            <span aria-hidden="true" className="text-muted-foreground text-lg">
+              ›
+            </span>
+          </Link>
+        </li>
+
+        <li className="border-divisoria border-b">
+          <Link
             to="/ajustes/inicio"
             className="flex min-h-13 items-center px-4 py-3.5 text-sm font-medium"
           >

@@ -299,6 +299,24 @@ describe('ProtectedRoutes', () => {
     expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument()
   })
 
+  it('com planilha ativa, as telas de dívidas e de pessoas têm rota', () => {
+    const file: AppFile = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
+    vi.mocked(useSpreadsheet).mockReturnValue(
+      makeSpreadsheetValue({ status: 'ready', active: file, candidates: [file] }),
+    )
+
+    const { unmount } = renderProtectedRoutesAt('/lancar/divida')
+    expect(screen.getByRole('heading', { name: 'Nova dívida' })).toBeInTheDocument()
+    unmount()
+
+    const pessoas = renderProtectedRoutesAt('/ajustes/pessoas')
+    expect(screen.getByRole('heading', { name: 'Pessoas' })).toBeInTheDocument()
+    pessoas.unmount()
+
+    renderProtectedRoutesAt(`/dividas/${encodeURIComponent('p-1:devemos:a@x.com')}`)
+    expect(screen.getByText('Dívida não encontrada.')).toBeInTheDocument()
+  })
+
   it('só as rotas com dados das contas ficam dentro do ContasProvider', () => {
     const file: AppFile = { id: '1', name: 'Junto$', ownedByMe: true, modifiedTime: 't' }
     vi.mocked(useSpreadsheet).mockReturnValue(

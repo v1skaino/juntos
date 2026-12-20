@@ -4,11 +4,15 @@ import { CategoriasPage } from '@/app/protected/ajustes/categorias/page'
 import { EmpresaPage } from '@/app/protected/ajustes/empresa/page'
 import { InicioPage } from '@/app/protected/ajustes/inicio/page'
 import { AjustesPage } from '@/app/protected/ajustes/page'
+import { PessoasPage } from '@/app/protected/ajustes/pessoas/page'
 import { FaturaPage } from '@/app/protected/cartoes/fatura/page'
 import { CartoesPage } from '@/app/protected/cartoes/page'
 import { DetalheContaPage } from '@/app/protected/contas/detalhe/page'
 import { ContasPage } from '@/app/protected/contas/page'
 import { ConvitePage } from '@/app/protected/convite/page'
+import { AbaterPage } from '@/app/protected/dividas/abater'
+import { DividaPage } from '@/app/protected/dividas/page'
+import { NovaDividaPage } from '@/app/protected/lancar/divida/page'
 import { LancarCartaoPage } from '@/app/protected/lancar/cartao/page'
 import { LancarContaPage } from '@/app/protected/lancar/conta/page'
 import { PlanilhaPage } from '@/app/protected/planilha/page'
@@ -76,6 +80,10 @@ function ProtectedRoutesSwitch() {
               <Route path="/cartoes/:cartaoId/:mes" element={<FaturaPage />} />
               <Route path="/ajustes" element={<AjustesPage />} />
               <Route path="/ajustes/aparencia" element={<AparenciaPage />} />
+              <Route path="/dividas/:chave" element={<DividaPage />} />
+              <Route path="/dividas/:chave/abater" element={<AbaterPage />} />
+              <Route path="/lancar/divida" element={<NovaDividaPage />} />
+              <Route path="/ajustes/pessoas" element={<PessoasPage />} />
               <Route path="/ajustes/empresa" element={<EmpresaPage />} />
               <Route path="/ajustes/categorias" element={<CategoriasPage />} />
               <Route path="/ajustes/inicio" element={<InicioPage />} />
