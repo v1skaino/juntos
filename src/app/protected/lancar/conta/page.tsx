@@ -149,6 +149,7 @@ function FormularioConta() {
           mudancas={tela.mudancas}
           onEscolher={(escopo) => void tela.escolherEscopo(escopo)}
           onCancelar={tela.cancelarEscopo}
+          escopos={tela.escopos}
         />
       )}
     </main>

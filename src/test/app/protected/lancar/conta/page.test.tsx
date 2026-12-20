@@ -460,8 +460,11 @@ describe('LancarContaPage', () => {
 
       expect(screen.getByLabelText('Valor da parcela 3 de 10')).toHaveValue('300,00')
       expect(screen.getByLabelText('Total da compra')).toHaveValue('3.000,00')
-      expect(screen.getByLabelText('Vencimento da parcela')).toHaveValue('2027-03-10')
-      expect(screen.getByText('Fica na fatura de março (vence 10/mar).')).toBeInTheDocument()
+      // No cartão, a data é a da compra; a fatura da parcela 3 sai dela.
+      expect(screen.getByLabelText('Data da compra')).toHaveValue('2026-12-03')
+      expect(
+        screen.getByText('A parcela 3 fica na fatura de março (vence 10/mar).'),
+      ).toBeInTheDocument()
     })
 
     it('total para 3.200 em Só este mês grava só a parte desta parcela (R$ 320,00)', async () => {
@@ -489,9 +492,16 @@ describe('LancarContaPage', () => {
     it('mudar o vencimento em Este e os próximos não duplica janeiro nem encurta a série', async () => {
       const { planos } = abrirComDominio()
 
-      preencher('Vencimento da parcela', '2027-04-10')
-      expect(screen.getByText('Fica na fatura de abril (vence 10/abr).')).toBeInTheDocument()
-      escolher('Este e os próximos')
+      // Compra em 03/01 (dia do fechamento): 1ª em fevereiro, a 3ª em abril.
+      preencher('Data da compra', '2027-01-03')
+      expect(
+        screen.getByText('A parcela 3 fica na fatura de abril (vence 10/abr).'),
+      ).toBeInTheDocument()
+      tocar('Salvar conta')
+      expect(
+        screen.getByText('Fatura: março → abril (nos meses que você escolher)'),
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Este e os próximos' }))
 
       await screen.findByText('Tela de contas')
       expect(faturasDepois(planos[0])).toEqual([
@@ -552,7 +562,7 @@ describe('LancarContaPage', () => {
     it('vencimento em Todos os meses move a série inteira', async () => {
       const { planos } = abrirComDominio()
 
-      preencher('Vencimento da parcela', '2027-04-10')
+      preencher('Data da compra', '2027-01-03')
       escolher('Todos os meses')
 
       await screen.findByText('Tela de contas')
@@ -568,6 +578,46 @@ describe('LancarContaPage', () => {
         '2027-10',
         '2027-11',
       ])
+    })
+
+    it('mudar o dia da compra na mesma fatura é mudança de data, e grava em Todos', async () => {
+      const { planos } = abrirComDominio()
+
+      preencher('Data da compra', '2026-12-15')
+      tocar('Salvar conta')
+      expect(
+        screen.getByText('Data da compra: 03/dez → 15/dez (nos meses que você escolher)'),
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Todos os meses' }))
+
+      await screen.findByText('Tela de contas')
+      expect(planos[0].atualizar).toEqual([
+        { aba: 'contas', id: 'note', campos: { data: '2026-12-15' } },
+      ])
+    })
+
+    it('mudar parcelas ou cartão não oferece Só este mês', () => {
+      abrirComDominio()
+
+      preencher('Parcelas', '12')
+      tocar('Sem cartão')
+      tocar('Salvar conta')
+
+      const pergunta = screen.getByRole('dialog')
+      expect(
+        within(pergunta).queryByRole('button', { name: 'Só este mês' }),
+      ).not.toBeInTheDocument()
+      expect(
+        within(pergunta).getByRole('button', { name: 'Este e os próximos' }),
+      ).toBeInTheDocument()
+      expect(
+        within(pergunta).getByText('Parcelas: 10 → 12 (deste mês em diante ou em todos os meses)'),
+      ).toBeInTheDocument()
+      expect(
+        within(pergunta).getByText(
+          'Pagamento: Nubank do Lucas → Sem cartão (deste mês em diante ou em todos os meses)',
+        ),
+      ).toBeInTheDocument()
     })
 
     it('sem mudar nada, Salvar só volta (sem pergunta e sem gravar)', async () => {
@@ -618,5 +668,71 @@ describe('LancarContaPage', () => {
 
     await screen.findByText('Tela de contas')
     expect(salvarConta.mock.calls[0][0]).toMatchObject({ cartaoId: 'velho' })
+  })
+
+  it('Só este mês de volta ao valor da assinatura limpa a exceção da parcela', async () => {
+    const streaming = umaConta({
+      id: 'stream',
+      descricao: 'Streaming',
+      tipo: 'assinatura',
+      valorTotal: 4000,
+      categoriaId: 'cat-compras',
+    })
+    const excecao = {
+      id: 'exc-2',
+      criadoEm: '2026-12-05',
+      criadoPor: 'lucas@x.com',
+      contaId: 'stream',
+      indice: 2,
+      valor: 5000,
+    }
+    const dados = dadosVazios(dadosPadrao({ contas: [streaming], excecoes: [excecao] }))
+    const planos: PlanoDeEscrita[] = []
+    const salvarConta = vi.fn(async (conta: Conta, escopo?: EscopoEdicao, indice?: number) => {
+      const agora = { id: () => 'nova', hoje: '2026-12-11', quem: 'lucas@x.com' }
+      planos.push(comandoSalvarConta(dados, conta, escopo, indice, agora).plano)
+    })
+    abrir({ rota: '/lancar/conta?editar=stream&indice=2', dados, acoes: { salvarConta } })
+
+    expect(screen.getByLabelText('Valor deste mês')).toHaveValue('50,00')
+    preencher('Valor deste mês', '40,00')
+    tocar('Salvar conta')
+    fireEvent.click(screen.getByRole('button', { name: 'Só este mês' }))
+
+    await screen.findByText('Tela de contas')
+    expect(planos[0]).toEqual({
+      inserir: {},
+      atualizar: [{ aba: 'excecoes', id: 'exc-2', campos: { valor: undefined } }],
+    })
+    const depois = aplicarPlano(dados, planos[0])
+    const segunda = parcelasDaConta(streaming, depois, '2027-12').find((p) => p.indice === 2)
+    expect(segunda?.valor).toBe(4000)
+  })
+
+  it('renomear uma parcelada antiga de 1 parcela não trava', async () => {
+    const salvarConta = vi.fn().mockResolvedValue(undefined)
+    const antiga = umaConta({
+      id: 'antiga',
+      descricao: 'Sofá',
+      tipo: 'parcelada',
+      parcelas: 1,
+      categoriaId: 'cat-compras',
+    })
+    abrir({
+      rota: '/lancar/conta?editar=antiga',
+      dados: dadosPadrao({ contas: [antiga] }),
+      acoes: { salvarConta },
+    })
+
+    preencher('Descrição', 'Sofá da sala')
+    tocar('Salvar conta')
+    fireEvent.click(screen.getByRole('button', { name: 'Todos os meses' }))
+
+    await screen.findByText('Tela de contas')
+    expect(salvarConta).toHaveBeenCalledWith(
+      expect.objectContaining({ descricao: 'Sofá da sala', parcelas: 1 }),
+      'todos',
+      1,
+    )
   })
 })

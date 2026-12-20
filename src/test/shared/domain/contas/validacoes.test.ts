@@ -34,17 +34,31 @@ describe('validarConta', () => {
     expect(() => validarConta(umaConta({ tipo: 'parcelada', parcelas: 2 }))).not.toThrow()
   })
 
-  it('já pagas vai de 0 até uma a menos que as parcelas', () => {
-    const mensagem = 'As parcelas já pagas precisam ser de 0 até uma a menos que o total.'
+  it('já pagas vai de 0 até o número de parcelas (todas pagas vale)', () => {
+    const mensagem = 'As parcelas já pagas precisam ser de 0 até o número de parcelas.'
     const parcelada = { tipo: 'parcelada' as const, parcelas: 10 }
-    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 9 }))).not.toThrow()
-    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 10 }))).toThrow(mensagem)
+    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 10 }))).not.toThrow()
+    expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 11 }))).toThrow(mensagem)
     expect(() => validarConta(umaConta({ ...parcelada, jaPagas: -1 }))).toThrow(mensagem)
     expect(() => validarConta(umaConta({ ...parcelada, jaPagas: 1.5 }))).toThrow(mensagem)
     // Célula vazia na planilha conta como zero.
     expect(() =>
       validarConta(umaConta({ ...parcelada, jaPagas: undefined as unknown as number })),
     ).not.toThrow()
+  })
+
+  it('editar uma linha antiga sem mexer em tipo, parcelas ou já pagas não trava', () => {
+    const antiga = umaConta({ tipo: 'parcelada', parcelas: 1, jaPagas: 3 })
+    expect(() => validarConta({ ...antiga, descricao: 'Novo nome' }, antiga)).not.toThrow()
+    expect(() => validarConta({ ...antiga, parcelas: 1, tipo: 'parcelada' }, antiga)).not.toThrow()
+    // mexeu nas parcelas: aí vale a regra
+    expect(() => validarConta({ ...antiga, parcelas: 2 }, antiga)).toThrow(
+      'As parcelas já pagas precisam ser de 0 até o número de parcelas.',
+    )
+    const avista = umaConta()
+    expect(() => validarConta({ ...avista, tipo: 'parcelada' }, avista)).toThrow(
+      'Parcelada precisa de pelo menos 2 parcelas.',
+    )
   })
 
   it('recusa valor zero e valor negativo fora do cartão', () => {

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppFile } from '@/shared/config/google/app-file'
 import type { ContasStatus } from '@/shared/contexts/contas/context'
@@ -127,17 +127,33 @@ describe('ProtectedRoutes', () => {
     contasFalsas.montagens = 0
   })
 
-  it('ir para uma rota das contas que ainda não existe (/lancar/entrada) volta ao Resumo sem reler as contas', async () => {
+  it('ir pelo histórico para uma rota das contas que não existe volta ao Resumo sem reler as contas', async () => {
     comPlanilhaAtiva()
-    renderProtectedRoutesAt('/resumo')
+    let irPara: (caminho: string) => void = () => undefined
+    const caminhos: string[] = []
+    function GuardaNavegacao() {
+      const navigate = useNavigate()
+      const { pathname } = useLocation()
+      if (caminhos.at(-1) !== pathname) caminhos.push(pathname)
+      irPara = (caminho) => void navigate(caminho)
+      return null
+    }
+    render(
+      <SessionContext.Provider value={SESSION_VALUE}>
+        <MemoryRouter initialEntries={['/resumo']}>
+          <GuardaNavegacao />
+          <ProtectedRoutes />
+        </MemoryRouter>
+      </SessionContext.Provider>,
+    )
     expect(contasFalsas.montagens).toBe(1)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lançar' }))
-    fireEvent.click(screen.getByRole('link', { name: /Entrada/ }))
+    act(() => irPara('/lancar/rota-inexistente'))
 
     // saída da tela (0,2 s) + o redirecionamento + outra saída
     await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
 
+    expect(caminhos).toEqual(['/resumo', '/lancar/rota-inexistente', '/resumo'])
     expect(screen.getByRole('heading', { name: 'Resumo' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Resumo' })).toHaveAttribute('aria-current', 'page')
     expect(contasFalsas.montagens).toBe(1)

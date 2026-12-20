@@ -5,6 +5,8 @@ export type PerguntaEscopoProps = {
   mudancas: string[]
   onEscolher(e: EscopoEdicao): void
   onCancelar(): void
+  /** Quais escopos oferecer (padrão: os três), na ordem fixa dos botões. */
+  escopos?: EscopoEdicao[]
 }
 
 const OPCOES: { escopo: EscopoEdicao; rotulo: string }[] = [
@@ -15,7 +17,8 @@ const OPCOES: { escopo: EscopoEdicao; rotulo: string }[] = [
 
 // Pergunta mostrada depois do "Salvar" ao editar/apagar conta parcelada,
 // assinatura ou recebimento fixo: mostra o que mudou e pede o escopo.
-export function PerguntaEscopo({ mudancas, onEscolher, onCancelar }: PerguntaEscopoProps) {
+export function PerguntaEscopo({ mudancas, onEscolher, onCancelar, escopos }: PerguntaEscopoProps) {
+  const opcoes = escopos ? OPCOES.filter((o) => escopos.includes(o.escopo)) : OPCOES
   return (
     <Folha aberto titulo="O que você quer mudar?" onFechar={onCancelar}>
       {mudancas.length > 0 && (
@@ -26,7 +29,7 @@ export function PerguntaEscopo({ mudancas, onEscolher, onCancelar }: PerguntaEsc
         </ul>
       )}
       <div className="flex flex-col gap-2">
-        {OPCOES.map((opcao) => (
+        {opcoes.map((opcao) => (
           <button
             key={opcao.escopo}
             type="button"

@@ -353,8 +353,12 @@ assinatura ou recebimento fixo: mostra o que mudou e pede o escopo
 | `mudancas` | `string[]` | — |
 | `onEscolher` | `(e: EscopoEdicao) => void` | — |
 | `onCancelar` | `() => void` | — |
+| `escopos` | `EscopoEdicao[] \| undefined` | os três |
 
-`EscopoEdicao` é `'este' \| 'proximos' \| 'todos'`.
+`EscopoEdicao` é `'este' \| 'proximos' \| 'todos'`. `escopos` limita as
+opções (sempre na ordem fixa dos botões) — ex.: ao mudar tipo, parcelas ou
+cartão de uma conta, "Só este mês" não faz sentido e o formulário passa
+`['proximos', 'todos']`.
 
 **Comportamento importante**
 

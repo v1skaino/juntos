@@ -5,7 +5,7 @@ import type { OpcaoPilula } from '@/shared/components/contas/pilulas'
 import type { ParaSalvar } from '@/shared/domain/contas/comandos'
 import { diaAjustado, mesDe, somarMeses } from '@/shared/domain/contas/datas'
 import { dividirEmParcelas, formatarReais } from '@/shared/domain/contas/dinheiro'
-import type { EscopoEdicao } from '@/shared/domain/contas/editar-regra'
+import { parcelaBaseEAtual, type EscopoEdicao } from '@/shared/domain/contas/editar-regra'
 import {
   dataDeCompraDaFatura,
   datasDaFatura,
@@ -15,19 +15,10 @@ import {
 import {
   cartaoDaConta,
   diaDaSerie,
-  parcelasDaConta,
   posicaoDaParcela,
   valoresDaConta,
 } from '@/shared/domain/contas/ocorrencias'
-import type {
-  Cartao,
-  Centavos,
-  Conta,
-  DadosContas,
-  Data,
-  Dono,
-  Mes,
-} from '@/shared/domain/contas/types'
+import type { Cartao, Centavos, Conta, Data, Dono, Mes } from '@/shared/domain/contas/types'
 import { validarConta } from '@/shared/domain/contas/validacoes'
 import { useAcao } from '@/shared/hooks/use-acao'
 import { useCena } from '@/shared/hooks/use-cena'
@@ -39,6 +30,12 @@ import { hojeLocal } from '@/shared/utils/hoje-local'
 export type TipoConta = Conta['tipo']
 
 const SEM_CARTAO = ''
+
+const TIPOS_DE_CONTA: Record<TipoConta, string> = {
+  avista: 'À vista',
+  parcelada: 'Parcelada',
+  assinatura: 'Assinatura',
+}
 const MAIS = '__mais'
 const CATEGORIAS_VISIVEIS = 6
 
@@ -128,21 +125,6 @@ function ativo(item: { apagadoEm?: string }): boolean {
   return !item.apagadoEm
 }
 
-type ParcelaOriginal = { valor: Centavos; vencimento: Data }
-
-// Valor e vencimento da parcela `indice` como estão hoje (com as exceções),
-// sempre pelo domínio.
-function parcelaDaRegra(conta: Conta, dados: DadosContas, indice: number): ParcelaOriginal {
-  const posicao = posicaoDaParcela(conta, cartaoDaConta(conta, dados), indice)
-  const parcela = parcelasDaConta(conta, dados, somarMeses(posicao.mesCompetencia, 24)).find(
-    (p) => p.indice === indice,
-  )
-  if (parcela) return { valor: parcela.valor, vencimento: parcela.vencimento }
-  const valor =
-    conta.tipo === 'assinatura' ? conta.valorTotal : (valoresDaConta(conta)[indice - 1] ?? 0)
-  return { valor, vencimento: posicao.vencimento }
-}
-
 // Campo vazio na planilha e o valor "zero" que a tela mostra são a mesma
 // coisa: não vira mudança.
 const CAMPOS_NORMALIZADOS = [
@@ -198,8 +180,15 @@ export function useLancarContaPage() {
   // Editando uma parcela de parcelada ou assinatura: valor e data são os
   // daquela parcela (o total da compra aparece à parte).
   const modoParcela = existente !== undefined && existente.tipo !== 'avista'
-  const original: ParcelaOriginal | undefined =
-    existente && dados && modoParcela ? parcelaDaRegra(existente, dados, indice) : undefined
+  // A parcela como está hoje (com as exceções), pelo domínio.
+  const original =
+    existente && dados && modoParcela
+      ? parcelaBaseEAtual(dados, existente, indice).atual
+      : undefined
+  // No cartão o campo de data é a data da compra (a da regra); a fatura da
+  // parcela sai dela. Sem cartão, é o vencimento da própria parcela.
+  const cartaoOriginal = existente && dados ? cartaoDaConta(existente, dados) : undefined
+  const dataPelaCompra = modoParcela && cartaoOriginal !== undefined
   const comTotal = modoParcela && existente?.tipo === 'parcelada'
 
   const [valor, setValorBruto] = useState<Centavos | null>(
@@ -218,7 +207,7 @@ export function useLancarContaPage() {
   const [todasCategorias, setTodasCategorias] = useState(false)
   const [cartaoId, setCartaoId] = useState<string>(existente?.cartaoId ?? SEM_CARTAO)
   const [dataEscolhida, setDataEscolhida] = useState<Data | null>(
-    original ? original.vencimento : (existente?.data ?? null),
+    original && !dataPelaCompra ? original.vencimento : (existente?.data ?? null),
   )
   const [emprestadoPara, setEmprestadoPara] = useState<string | null>(
     existente?.emprestadoPara ?? null,
@@ -311,16 +300,32 @@ export function useLancarContaPage() {
   }`
 
   const parcelaMudou = original !== undefined && valor !== original.valor
-  const dataMudou = original !== undefined && data !== original.vencimento
+  const dataMudou =
+    original !== undefined && data !== (dataPelaCompra ? existente?.data : original.vencimento)
+  // Fatura da parcela editada (cartão): a da nova data da compra, contando
+  // `indice − 1` faturas depois; sem mexer na data, a que ela tem hoje.
+  const faturaDaParcela =
+    dataPelaCompra && cartao && original
+      ? dataMudou
+        ? faturaSeguinte(faturaDaCompra(data, cartao).mes, indice - 1)
+        : original.mesFatura
+      : undefined
+  const mudouAEstrutura =
+    existente !== undefined &&
+    (tipo !== existente.tipo ||
+      (cartaoId || undefined) !== existente.cartaoId ||
+      (tipo === 'parcelada' && parcelas !== existente.parcelas))
 
   // A data da parcela como o domínio espera: sem cartão é o vencimento; no
-  // cartão, uma data de compra que cai na fatura do mês escolhido.
+  // cartão, uma data de compra que cai na fatura da parcela.
   function dataDaParcelaParaODominio(): Data {
-    return cartao ? dataDeCompraDaFatura(mesDe(data), cartao) : data
+    if (cartao && faturaDaParcela) return dataDeCompraDaFatura(faturaDaParcela, cartao)
+    return data
   }
 
   // A data da regra (1ª parcela) que põe a parcela `indice` na data escolhida.
   function dataDaRegraPelaParcela(): Data {
+    if (dataPelaCompra) return data
     const mesDaPrimeira = somarMeses(mesDe(data), -(indice - 1))
     if (cartao) return dataDeCompraDaFatura(mesDaPrimeira, cartao)
     const [ano, mes] = mesDaPrimeira.split('-').map(Number)
@@ -368,8 +373,9 @@ export function useLancarContaPage() {
         conta.jaPagas = existente.jaPagas
         if (existente.cartaoId) conta.cartaoId = existente.cartaoId
         else delete conta.cartaoId
-        conta.valorTotal = parcelaMudou && valor !== null ? valor : existente.valorTotal
-        conta.data = dataMudou ? dataDaParcelaParaODominio() : existente.data
+        // O domínio compara com a parcela como está (exceções incluídas).
+        conta.valorTotal = valor ?? 0
+        conta.data = dataDaParcelaParaODominio()
       } else if (escopo === 'proximos') {
         conta.data = dataMudou ? dataDaParcelaParaODominio() : existente.data
         conta.valorTotal = existente.valorTotal
@@ -411,10 +417,9 @@ export function useLancarContaPage() {
     id: existente?.id ?? 'rascunho',
   } as Conta
   const explicacao = (() => {
-    if (modoParcela && cartao) {
-      const mes = mesDe(data)
-      const vence = datasDaFatura(mes, cartao).vencimento
-      return `Fica na fatura de ${nomeDoMes(mes, hoje)} (vence ${diaEMes(vence)}).`
+    if (modoParcela && cartao && faturaDaParcela) {
+      const vence = datasDaFatura(faturaDaParcela, cartao).vencimento
+      return `A parcela ${indice} fica na fatura de ${nomeDoMes(faturaDaParcela, hoje)} (vence ${diaEMes(vence)}).`
     }
     if (modoParcela) return null
     return explicar(rascunho, cartao, hoje)
@@ -422,7 +427,7 @@ export function useLancarContaPage() {
 
   const salvar = useAcao(
     async (conta: ParaSalvar<Conta>, escopo?: EscopoEdicao, indiceDaParcela?: number) => {
-      validarConta(conta)
+      validarConta(conta, existente)
       if (escopo) await acoes.salvarConta(conta, escopo, indiceDaParcela)
       else await acoes.salvarConta(conta)
     },
@@ -482,16 +487,33 @@ export function useLancarContaPage() {
         `Valor: ${formatarReais(existente.valorTotal)} → ${formatarReais(conta.valorTotal)}`,
       )
     }
-    if (dataMudou && original) {
-      lista.push(`Vencimento: ${diaEMes(original.vencimento)} → ${diaEMes(data)}${escolhidos}`)
+    if (dataMudou && original && existente) {
+      if (dataPelaCompra) {
+        if (faturaDaParcela !== original.mesFatura && original.mesFatura && faturaDaParcela) {
+          lista.push(
+            `Fatura: ${MESES[numeroDoMes(original.mesFatura) - 1]} → ${MESES[numeroDoMes(faturaDaParcela) - 1]}${escolhidos}`,
+          )
+        } else {
+          lista.push(`Data da compra: ${diaEMes(existente.data)} → ${diaEMes(data)}${escolhidos}`)
+        }
+      } else {
+        lista.push(`Vencimento: ${diaEMes(original.vencimento)} → ${diaEMes(data)}${escolhidos}`)
+      }
+    }
+    // Tipo, parcelas e cartão mudam a série: daqui em diante ou em todos.
+    const daquiOuTodos = ' (deste mês em diante ou em todos os meses)'
+    if (conta.tipo !== existente.tipo) {
+      lista.push(
+        `Tipo: ${TIPOS_DE_CONTA[existente.tipo]} → ${TIPOS_DE_CONTA[conta.tipo]}${daquiOuTodos}`,
+      )
     }
     if (conta.parcelas !== existente.parcelas && tipo === 'parcelada') {
-      lista.push(`Parcelas: ${existente.parcelas} → ${conta.parcelas}${escolhidos}`)
+      lista.push(`Parcelas: ${existente.parcelas} → ${conta.parcelas}${daquiOuTodos}`)
     }
     if (conta.cartaoId !== existente.cartaoId) {
       const nome = (id?: string) =>
         id ? (dados?.cartoes.find((c) => c.id === id)?.apelido ?? '—') : 'Sem cartão'
-      lista.push(`Pagamento: ${nome(existente.cartaoId)} → ${nome(conta.cartaoId)}${escolhidos}`)
+      lista.push(`Pagamento: ${nome(existente.cartaoId)} → ${nome(conta.cartaoId)}${daquiOuTodos}`)
     }
     if (conta.descricao !== existente.descricao) {
       lista.push(`Descrição: ${existente.descricao} → ${conta.descricao}${todos}`)
@@ -516,8 +538,8 @@ export function useLancarContaPage() {
       ? 'Valor deste mês'
       : `Valor da parcela ${indice} de ${existente?.parcelas ?? ''}`
   const rotuloDaData = modoParcela
-    ? cartao
-      ? 'Vencimento da parcela'
+    ? dataPelaCompra
+      ? 'Data da compra'
       : 'Vencimento'
     : comCartao
       ? 'Data da compra'
@@ -566,6 +588,10 @@ export function useLancarContaPage() {
     tocarSalvar,
     perguntando,
     mudancas: perguntando ? mudancas() : [],
+    // Mudou tipo, parcelas ou cartão: "Só este mês" não faz sentido.
+    escopos: (mudouAEstrutura
+      ? ['proximos', 'todos']
+      : ['este', 'proximos', 'todos']) as EscopoEdicao[],
     escolherEscopo,
     cancelarEscopo: () => setPerguntando(false),
   }
