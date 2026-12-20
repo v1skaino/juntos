@@ -5,14 +5,15 @@ só aparece com edição manual da planilha ou é decisão de tela.
 
 ## Telas e ações
 
-- Apagar direto a compra "(pago com cartão)" deixa o pagamento original apontando para ela:
+- ~~Apagar direto a compra "(pago com cartão)" deixa o pagamento original apontando para ela:
   a parcela original fica "paga via cartão" valendo 0 e o gasto some. Bloquear esse apagar
-  ou apagar junto o pagamento de origem.
-- `validarMovimento` não confere `parcelas` (inteiro ≥ 1) nem `primeiroVencimento` no
-  empréstimo parcelado.
-- `validarConta` exige `parcelas`; uma linha de assinatura editada à mão com a célula vazia
-  não pode mais ser editada até preencher. *(Resolvido nas telas, Task 5: a assinatura aceita `parcelas`
-  ausente.)*
+  ou apagar junto o pagamento de origem.~~ (resolvido: `apagarConta` recusa e pede para
+  desmarcar o pagamento, que apaga a compra junto)
+- ~~`validarMovimento` não confere `parcelas` (inteiro ≥ 1) nem `primeiroVencimento` no
+  empréstimo parcelado.~~ (resolvido em `validacoes.ts`)
+- ~~`validarConta` exige `parcelas`; uma linha de assinatura editada à mão com a célula vazia
+  não pode mais ser editada até preencher.~~ (resolvido nas telas, Task 5: a assinatura
+  aceita `parcelas` ausente)
 - ~~`FaturaDoMes.porDono` deixa de fora o emprestado entre o casal, enquanto o resumo atribui
   a quem pegou emprestado: a tela da fatura deve usar a mesma regra do resumo.~~ (resolvido
   na tela de Cartões)
@@ -21,8 +22,9 @@ só aparece com edição manual da planilha ou é decisão de tela.
 - Estorno grande deixa "saiu" e categoria negativos numa visão: decidir como mostrar.
 - `Pagamento` com alvo `recebimento` não é usado ("Recebi" cria `Entrada`).
 - Ajuste do tipo juros usa a categoria fixa "Outros" (não existe categoria fixa "Juros").
-- Empréstimo `sentido: 'devem'` fora de cartão sai do caixa; a spec diz que esse cadastro
-  "não entra agora" — a tela decide se oferece.
+- ~~Empréstimo `sentido: 'devem'` fora de cartão sai do caixa; a spec diz que esse cadastro
+  "não entra agora" — a tela decide se oferece.~~ (decidido: a tela "Nova dívida" oferece
+  os dois sentidos)
 
 ## Planilha
 
@@ -32,13 +34,17 @@ só aparece com edição manual da planilha ou é decisão de tela.
 - Cabeçalho duplicado, coluna sem cabeçalho ou aba com nome em outra caixa (só com edição
   manual).
 - Centavos não são conferidos como inteiro na leitura.
-- `select` de planilha sem controle de pedido: troca rápida A→B pode terminar com A ativa
-  (corrigir junto com a tela de troca de planilha).
+- ~~`select` de planilha sem controle de pedido: troca rápida A→B pode terminar com A ativa
+  (corrigir junto com a tela de troca de planilha).~~ (resolvido: `select` usa o mesmo id de
+  pedido do `load`)
 - `create` reaproveita a primeira planilha própria encontrada, não a lembrada.
 - Ordenar a planilha à mão no instante de uma gravação pode levar a atualização para a
   linha errada; `sheetId` velho (aba recriada) dá um erro antes de se acertar.
 
 ## Testes
 
-- `dividirEmParcelas` com n = 1, n > total e n ≤ 0; `formatarReais(0)` e valores grandes.
+- ~~`dividirEmParcelas` com n = 1 e n > total; `formatarReais(0)` e valores grandes.~~
+  (testes adicionados no acabamento das telas)
+- `dividirEmParcelas` com n ≤ 0 (hoje devolve lista vazia ou lança; quem chama já valida
+  parcelas ≥ 1).
 - Helper de teste com `diaFechamento = 1` geraria dia "00" (fora das configurações testadas).

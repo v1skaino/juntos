@@ -9,8 +9,10 @@ usuário como banco de dados (via login do Google e a conta dele no Drive).
 
 ## Manual de marca
 
-Identidade visual do junto$: paleta, tipografia, logo, ícone, ondas, cores de
-situação e tom de voz. Vale para toda a base do app.
+Identidade visual do junto$: paleta, tipografia, logo, ícone, ondas, temas de
+cor, barra de navegação, transições, cores de situação e tom de voz. Vale para
+toda a base do app. A paleta abaixo é a do tema Coral (o padrão); os outros
+temas estão em "Temas de cor".
 
 ### Paleta
 
@@ -68,6 +70,58 @@ app) e também o componente `Ondas`
 (`src/shared/components/brand/ondas.tsx`), usado como faixa decorativa no
 topo das telas.
 
+### Temas de cor
+
+São 7 temas, com **Coral como padrão**. Cada pessoa escolhe o seu em **Ajustes →
+Aparência** (prévia das ondas de cada um; trocar anima as ondas para as cores
+novas). A escolha é por pessoa e fica salva na planilha: acompanha a pessoa em
+qualquer aparelho, e o tema de um não muda o do outro. Fora das telas das
+contas (login, primeiro acesso, convite) vale sempre o Coral.
+
+| Tema             | Onda 1 (topo) | Onda 2    | Onda 3    | Onda 4    | Botão / texto forte | Fundo     |
+| ---------------- | ------------- | --------- | --------- | --------- | ------------------- | --------- |
+| Coral (padrão)   | `#E5604D`     | `#EE8463` | `#F6B394` | `#FCE3DA` | `#2E3A59`           | `#FBF7F5` |
+| Petróleo         | `#0F4C5C`     | `#2A7F8F` | `#7FB3BB` | `#D3E6E8` | `#0F4C5C`           | `#F5F9FA` |
+| Verde floresta   | `#2F5D3A`     | `#5E8C5A` | `#9BBE92` | `#DCE8D6` | `#2F5D3A`           | `#F6F9F4` |
+| Ameixa           | `#4B2E5C`     | `#8A5A9E` | `#C3A3D1` | `#ECE0F1` | `#4B2E5C`           | `#FAF6FB` |
+| Grafite com lima | `#2B2D33`     | `#4A4E58` | `#A9ADB6` | `#E3E4E7` | `#2B2D33`           | `#F7F7F8` |
+| Índigo           | `#2B2F7A`     | `#4E55C2` | `#A7ACE6` | `#DFE1F6` | `#2B2F7A`           | `#F6F6FC` |
+| Verde-água       | `#2F8E82`     | `#5BAFA3` | `#9FD3CB` | `#CFE8E4` | `#2F8E82`           | `#F4FAF9` |
+
+- As cores de situação **não mudam com o tema**: vencida `#A63446` e paga
+  `#3B8C6E` em todos. "Paga" vem sempre com o ✓ e o texto "paga", para não
+  depender só da cor (nos temas verdes ela ficaria parecida com a marca).
+- No código, as cores são variáveis CSS por tema (`data-tema` na raiz, em
+  `src/index.css`; os mesmos valores em `src/shared/config/brand/temas.ts`).
+  Telas e componentes só usam os tokens `onda-1` a `onda-4`, `forte`, `fundo`,
+  `vencida`, `paga`, `texto-secundario` e `divisoria` — nunca um hex direto.
+
+### Barra de navegação
+
+Fica no pé das telas das contas: branca, com o topo reto de cantos
+arredondados e um **recorte curvo no centro**, onde se encaixa o botão **"+"**
+redondo na cor da Onda 1 do tema. Resumo e Contas ficam à esquerda; Cartões e
+Ajustes à direita (a aba ativa em `forte`, as outras em texto secundário).
+
+Tocar no "+" escurece a tela e sobe uma folha de topo curvo, "O que você quer
+lançar?": Conta ou compra, Entrada, Recebimento fixo, Dívida sem data e
+Cartão. O "+" gira 45° e vira o "fechar".
+
+### Transições
+
+Toda troca de tela é animada, sempre respeitando o "reduzir movimento" do
+sistema (com ele ligado, a tela só troca, sem animação):
+
+- A cena das ondas muda de pose quando a tela nova pede outra (ex.: login →
+  topo das contas → Ajustes).
+- O conteúdo que sai some em ~0,2 s; o novo entra em sequência, bloco a
+  bloco (fade + subida curta, 80 ms entre um bloco e o próximo).
+- Telas com a mesma pose (ex.: lista de cartões → fatura) trocam só o
+  conteúdo.
+- Redirecionamento e navegação que substitui a tela atual (ex.: voltar para a
+  lista depois de salvar) não têm a fase de saída: a tela nova entra direto.
+- Toda troca volta a página para o topo.
+
 ### Tom de voz
 
 Direto e tranquilo. Diz o que acontece, sem alarme, sem exclamação e sem
@@ -82,7 +136,7 @@ gracinha — conta vencida é informada com clareza, nunca com susto:
 - Mascote.
 - Fundo creme com título serifado e terracota.
 - Tela feita de cartõezinhos iguais.
-- Botão com borda preta (botões são sempre preenchidos; primário em marinho).
+- Botão com borda preta (botões são sempre preenchidos; primário na cor forte do tema, marinho no Coral).
 - Minimalismo seco.
 - Vermelho de alarme para atraso (usar `#A63446`, a cor de situação "Vencida").
 - Negrito forte (peso 700 ou mais) em qualquer lugar.
@@ -99,6 +153,45 @@ ou arraste para uma aba):
   — primeiro acesso, logo depois do login.
 - [`docs/prototipos/convite.html`](docs/prototipos/convite.html) — convite
   para dividir as contas.
+- [`docs/prototipos/resumo.html`](docs/prototipos/resumo.html) — Resumo do
+  mês e a barra de navegação.
+- [`docs/prototipos/contas.html`](docs/prototipos/contas.html) — Contas (A
+  pagar, Entradas, Dívidas) e o detalhe de uma conta.
+- [`docs/prototipos/cartoes.html`](docs/prototipos/cartoes.html) — cartões,
+  fatura, ajustar valor e pagar fatura.
+- [`docs/prototipos/cadastro.html`](docs/prototipos/cadastro.html) — o menu
+  do "+", nova conta e novo cartão.
+- [`docs/prototipos/dividas.html`](docs/prototipos/dividas.html) — aba
+  Dívidas, dívida por dentro e abater.
+- [`docs/prototipos/empresa.html`](docs/prototipos/empresa.html) — empresa,
+  notas e impostos, e a entrada com nota.
+- [`docs/prototipos/ajustes.html`](docs/prototipos/ajustes.html) — abertura
+  dos Ajustes.
+
+## Regras das contas
+
+As regras completas estão na spec
+(`docs/superpowers/specs/2026-12-11-contas-design.md`) e em
+[`docs/referencia/comandos.md`](docs/referencia/comandos.md). Estas foram
+revistas durante a implementação das telas:
+
+- **Compra numa fatura já paga é recusada**, a não ser que caiba no "Outros
+  (não lançado)" do ajuste daquela fatura (aí o "Outros" diminui e o total
+  continua o mesmo). Fora isso o app pede para desmarcar o pagamento da
+  fatura primeiro. Vale também para editar, apagar ou mover uma compra, mudar
+  os dias do cartão, ajustar a fatura ou pagar algo com cartão numa fatura
+  paga — aceitar deixaria o total da fatura diferente do que foi pago.
+- **Ordem da devolução**: o que a pessoa devolve abate primeiro as parcelas
+  atrasadas, depois as do mês, depois as futuras e por último a parte sem
+  data.
+- **Notas**: toda entrada ligada a uma empresa conta como nota fiscal, com ou
+  sem número da nota.
+- **Dívidas entre o casal** ("Lucas deve pra Yasmin") aparecem dentro de
+  "Devem pra vocês", mas **não entram no total** do topo da aba Dívidas nem no
+  Resumo da visão Casal (o casal não deve a si mesmo). Na visão de cada um,
+  elas contam.
+- **Fatura mostrada na lista de cartões**: a vencida e não paga mais antiga;
+  sem nenhuma, a próxima a vencer.
 
 ## Desenvolvimento
 
@@ -109,6 +202,13 @@ npm run dev
 
 Outros comandos úteis: `npm run lint`, `npm run format:check`, `npm run typecheck`,
 `npm test`, `npm run build`.
+
+O seletor de planilha do Google (Picker) **não funciona em `localhost`**: para
+testar abrir uma planilha compartilhada (o caminho da pessoa convidada), use o
+endereço publicado.
+
+As regras do projeto (estrutura das telas, testes, tokens de cor, commits)
+estão em [`CLAUDE.md`](CLAUDE.md).
 
 ## Como publicar uma versão
 
