@@ -51,6 +51,9 @@ jobs:
 
   gitleaks:
     name: gitleaks
+    # A action do gitleaks não aceita o evento `release`. A release sai de um
+    # commit da main, que já passou pelo gitleaks no push.
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: read
