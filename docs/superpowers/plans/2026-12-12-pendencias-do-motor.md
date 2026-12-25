@@ -48,3 +48,17 @@ só aparece com edição manual da planilha ou é decisão de tela.
 - `dividirEmParcelas` com n ≤ 0 (hoje devolve lista vazia ou lança; quem chama já valida
   parcelas ≥ 1).
 - Helper de teste com `diaFechamento = 1` geraria dia "00" (fora das configurações testadas).
+
+## Telas (deixado para depois na v0.1.0)
+
+- Visual nos 7 temas a 360 px e 1280 px só conferido por testes e busca no código: falta
+  olhar no aparelho.
+- Uma pessoa não vê o próprio cartão na visão dela quando a parte dela na fatura é zero
+  (todas as compras emprestadas).
+- Na pergunta do escopo de um recebimento num mês que "não vem", a linha "Valor: R$ 0,00 →
+  R$ X" aparece também para "Todos"/"Próximos", que não trazem o mês de volta.
+- Editar conta: digitar de novo a data de compra da regra não desfaz uma exceção de fatura;
+  "Só este mês" com valor igual ao total da série é ignorado.
+- Cabeçalho da tela de dívidas e funções `ordem()` ainda repetidos entre telas.
+- `ParaSalvar` com `escopo`/`indice` opcionais antes de `agora` nos comandos de conta.
+- Tema escolhido (`escolhido`) nunca volta a acompanhar a planilha depois de salvo.
