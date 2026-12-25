@@ -385,7 +385,9 @@ nova.
     `recebimentosDoMes` usa o último de cada mês). O valor novo é comparado
     com o que o mês já vale (`valorDoRecebimento`): igual = nada a gravar;
     igual ao da regra = tira o ajuste do mês (a coluna fica vazia sem
-    nenhum). A tela de edição já abre com o valor do mês. Mudar outro campo em "só
+    nenhum). A tela de edição já abre com o valor do mês (no mês que "não
+    vem", com o valor da regra e o aviso "Este mês está marcado como não
+    vem." — salvar esse valor em "Só este mês" traz o mês de volta). Mudar outro campo em "só
     este mês" é recusado. `mes` antes do começo da regra é recusado.
     **Apagar** = o mês "não vem": um ajuste `{ mes, valor: 0 }` em
     `valoresPorMes` (troca o ajuste que o mês já tinha), e não uma pausa —
@@ -399,15 +401,21 @@ nova.
   - **`proximos`** — a regra que vale em `mes` termina antes dele
     (`encerradoDesde = mes`, ou o fim que já tinha, se mais cedo) e uma
     regra nova, com a mudança e `origemId` = a antiga, começa em `mes` (os
-    ajustes do mês de `mes` em diante vão junto, ou caem se o valor mudou).
+    ajustes do mês de `mes` em diante vão junto, ou caem se o valor mudou —
+    menos os "não vem", que vão junto sempre; os de antes de `mes` ficam na
+    regra antiga).
     As regras da cadeia que começam depois de `mes` recebem a mesma
     mudança. Com `mes` ≤ o começo da regra, muda a regra no lugar (não cria
     regra antes dela). **Apagar** = encerrar a regra em `mes` e apagar as
     que vêm depois: nada de `mes` em diante.
   - **`todos`** — descrição, categoria, dono e empresa mudam todas as regras
     da cadeia; valor e dia, só a regra editada (sem os ajustes do mês dela,
-    se o valor mudou), como `CAMPOS_DA_SERIE` nas contas. **Apagar** =
+    se o valor mudou — menos os "não vem", que ficam), como
+    `CAMPOS_DA_SERIE` nas contas. **Apagar** =
     `apagadoEm` na cadeia inteira.
+  - Mudar o valor nunca desfaz um "não vem": o mês apagado em "Só este mês"
+    continua de fora (sem voltar como atrasado); para trazer de volta, é o
+    "Voltar a receber" ou salvar o valor em "Só este mês" naquele mês.
 - Mensagens: `'Esse recebimento ainda não valia nesse mês.'` ·
   `'Só este mês muda só o valor. Para mudar o resto, escolha "Este e os próximos" ou "Todos os meses".'`
 - Grava: aba `recebimentos` (insere a regra nova e encerra a antiga, ou

@@ -38,6 +38,9 @@ function FormularioDeRecebimento() {
 
       <div className="entra mt-[18px]" style={ordem(1)}>
         <CampoValor valor={tela.valor} onChange={tela.setValor} rotulo="Valor" grande />
+        {tela.naoVem && (
+          <p className="text-texto-secundario mt-2 text-xs">Este mês está marcado como não vem.</p>
+        )}
       </div>
 
       <div className="entra mt-[60px]" style={ordem(2)}>

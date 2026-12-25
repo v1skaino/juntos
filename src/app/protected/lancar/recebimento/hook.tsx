@@ -6,7 +6,7 @@ import type { ParaSalvar } from '@/shared/domain/contas/comandos'
 import { mesDe } from '@/shared/domain/contas/datas'
 import { formatarReais } from '@/shared/domain/contas/dinheiro'
 import type { EscopoEdicao } from '@/shared/domain/contas/editar-regra'
-import { pausadoNoMes, valorDoRecebimento } from '@/shared/domain/contas/ocorrencias'
+import { naoVemNoMes, pausadoNoMes, valorDoRecebimento } from '@/shared/domain/contas/ocorrencias'
 import type { Centavos, DadosContas, Mes, Recebimento } from '@/shared/domain/contas/types'
 import { useAcao, type ResultadoAcao } from '@/shared/hooks/use-acao'
 import { useCena } from '@/shared/hooks/use-cena'
@@ -70,6 +70,8 @@ type UseLancarRecebimento = {
   /** Mês aberto na tela (`?mes=`, padrão o de hoje): onde o novo começa e de onde a edição vale. */
   mes: Mes
   pausado: boolean
+  /** O mês aberto "não vem" ("Só este mês" apagado): o valor abre com o da regra. */
+  naoVem: boolean
   opcoes: OpcoesDaEntrada
   valor: Centavos | null
   setValor(v: Centavos | null): void
@@ -121,8 +123,13 @@ export function useLancarRecebimento(): UseLancarRecebimento {
 
   const opcoes = useOpcoesDaEntrada(dados, original ?? {})
   // A edição parte do valor do mês aberto (o ajuste "Só este mês", se houver).
+  // No mês que "não vem" (ajuste de R$ 0), abre com o valor da regra: salvar
+  // em "Só este mês" traz o mês de volta.
   const valorDoMes = original ? valorDoRecebimento(original, mes) : null
-  const [valor, setValor] = useState<Centavos | null>(valorDoMes)
+  const naoVem = original ? naoVemNoMes(original, mes) : false
+  const [valor, setValor] = useState<Centavos | null>(
+    naoVem && original ? original.valor : valorDoMes,
+  )
   const [descricao, setDescricao] = useState(original?.descricao ?? '')
   const [diaTexto, setDiaTexto] = useState(original ? String(original.dia) : '')
   const [dono, setDono] = useState(original?.dono ?? opcoes.eu)
@@ -236,6 +243,7 @@ export function useLancarRecebimento(): UseLancarRecebimento {
     original,
     mes,
     pausado,
+    naoVem,
     opcoes,
     valor,
     setValor,

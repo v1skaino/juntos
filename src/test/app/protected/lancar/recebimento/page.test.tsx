@@ -162,6 +162,31 @@ describe('LancarRecebimentoPage', () => {
     )
   })
 
+  it('mês que não vem: abre com o valor da regra, avisa e "Só este mês" traz o mês de volta', async () => {
+    const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
+    const naoVem = { ...cliente, valor: 7000, valoresPorMes: [{ mes: '2027-01', valor: 0 }] }
+    renderRecebimento(
+      '/lancar/recebimento?editar=rec-1&mes=2027-01',
+      { recebimentos: [naoVem] },
+      { salvarRecebimento },
+    )
+
+    expect(screen.getByLabelText('Valor')).toHaveValue('70,00')
+    expect(screen.getByText('Este mês está marcado como não vem.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar recebimento' }))
+    expect(screen.getByText('Valor: R$ 0,00 → R$ 70,00')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Só este mês' }))
+
+    await vi.waitFor(() =>
+      expect(salvarRecebimento).toHaveBeenCalledWith({ ...naoVem, valor: 7000 }, 'este', '2027-01'),
+    )
+  })
+
+  it('mês que vem normal não mostra o aviso de não vem', () => {
+    renderRecebimento('/lancar/recebimento?editar=rec-1&mes=2027-01', { recebimentos: [cliente] })
+    expect(screen.queryByText('Este mês está marcado como não vem.')).not.toBeInTheDocument()
+  })
+
   it('mudar só o nome num mês com ajuste mantém o valor da regra em "Todos os meses"', async () => {
     const salvarRecebimento = vi.fn().mockResolvedValue(undefined)
     const comAjuste = { ...cliente, valor: 7000, valoresPorMes: [{ mes: '2027-01', valor: 100 }] }

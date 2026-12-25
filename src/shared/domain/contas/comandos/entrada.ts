@@ -106,11 +106,24 @@ function repontarEntradas(
     .map((e) => ({ aba: 'entradas' as const, id: e.id, campos: { recebimentoId: novoId } }))
 }
 
-// Ajustes "Só este mês" de antes de `mes` (os de `mes` em diante caem quando o
-// valor muda dali para frente).
-function ajustesAntesDe(r: Recebimento, mes: Mes): Recebimento['valoresPorMes'] {
+type AjustesDoMes = Recebimento['valoresPorMes']
+
+function ouNada(lista: NonNullable<AjustesDoMes>): AjustesDoMes {
+  return lista.length > 0 ? lista : undefined
+}
+
+// Os meses que "não vêm" (ajuste de R$ 0 do "Só este mês" apagado), de
+// `desde` em diante: ficam mesmo quando o valor muda e os outros ajustes caem.
+function naoVemDesde(r: Recebimento, desde = ''): NonNullable<AjustesDoMes> {
+  return (r.valoresPorMes ?? []).filter((v) => v.valor === 0 && v.mes >= desde)
+}
+
+// Ajustes "Só este mês" de antes de `mes` mais os "não vem" de `mes` em
+// diante (os outros ajustes de `mes` em diante caem quando o valor muda dali
+// para frente).
+function ajustesAntesDe(r: Recebimento, mes: Mes): AjustesDoMes {
   const antes = (r.valoresPorMes ?? []).filter((v) => v.mes < mes)
-  return antes.length > 0 ? antes : undefined
+  return ouNada([...antes, ...naoVemDesde(r, mes)])
 }
 
 function resultado(
@@ -138,7 +151,7 @@ function editarTodos(
   }
   const daEditada = { ...campos }
   if ('valor' in campos && !('valoresPorMes' in campos) && existente.valoresPorMes) {
-    daEditada.valoresPorMes = undefined
+    daEditada.valoresPorMes = ouNada(naoVemDesde(existente))
   }
   const daCadeia: Record<string, unknown> = {}
   for (const campo of CAMPOS_DA_CADEIA) if (campo in campos) daCadeia[campo] = campos[campo]
@@ -200,7 +213,7 @@ function editarProximos(
   const seguintes = cadeiaDe(dados, alvo).filter((r) => r.id !== alvo.id && r.desdeMes > mes)
   const mudaValor = 'valor' in campos
   const naSeguinte = (r: Recebimento) =>
-    mudaValor && r.valoresPorMes ? { ...campos, valoresPorMes: undefined } : campos
+    mudaValor && r.valoresPorMes ? { ...campos, valoresPorMes: ouNada(naoVemDesde(r)) } : campos
 
   if (campos.apagadoEm) {
     const plano = {
@@ -235,7 +248,9 @@ function editarProximos(
     origemId: alvo.id,
     desdeMes: mes,
   }
-  const ajustes = mudaValor ? [] : (alvo.valoresPorMes ?? []).filter((v) => v.mes >= mes)
+  const ajustes = mudaValor
+    ? naoVemDesde(alvo, mes)
+    : (alvo.valoresPorMes ?? []).filter((v) => v.mes >= mes)
   if (ajustes.length > 0) nova.valoresPorMes = ajustes
   else delete nova.valoresPorMes
   for (const [campo, valor] of Object.entries(nova)) {
@@ -256,7 +271,8 @@ function editarProximos(
 // mudança vale, a partir de `mes` — ver "Recebimento fixo" em
 // docs/referencia/comandos.md:
 // - `todos` (ou sem escopo): descrição, categoria, dono e empresa mudam a
-//   cadeia inteira; valor e dia, só a regra editada (sem os ajustes do mês);
+//   cadeia inteira; valor e dia, só a regra editada (sem os ajustes do mês,
+//   menos os "não vem");
 //   apagar = apagar a cadeia.
 // - `proximos`: a regra que vale em `mes` termina antes dele e uma nova (com
 //   a mudança e `origemId` = a antiga) começa em `mes`; as regras da cadeia

@@ -8,6 +8,7 @@ import {
 } from '@/shared/domain/contas/comandos'
 import { aplicarPlano } from '@/shared/domain/contas/editar-regra'
 import { recebimentosDoMes } from '@/shared/domain/contas/ocorrencias'
+import { resumoDoMes } from '@/shared/domain/contas/resumo'
 import type { Centavos, DadosContas, Recebimento } from '@/shared/domain/contas/types'
 import { dadosVazios, umaEntrada, umRecebimento } from '@/test/shared/domain/contas/dados-de-teste'
 import { agora, EMAIL, HOJE } from './base'
@@ -368,6 +369,56 @@ describe('salvarRecebimento com escopo', () => {
       agora(),
     )
     expect(novo.plano.inserir.recebimentos).toHaveLength(1)
+  })
+})
+
+describe('salvarRecebimento: mudar o valor mantém os meses que não vêm', () => {
+  const base = umRecebimento({ desdeMes: '2027-01' })
+  const HOJE_MARCO = '2027-03-20'
+  const doMes = (d: DadosContas, m: string) => recebimentosDoMes(d, m).map((o) => o.valor)
+  function apagarSo(d: DadosContas, id: string, mes: string): DadosContas {
+    const r = d.recebimentos.find((x) => x.id === id) as Recebimento
+    return aplicarPlano(
+      d,
+      salvarRecebimento(d, { ...r, apagadoEm: HOJE }, 'este', mes, agora()).plano,
+    )
+  }
+
+  it('"todos" com R$ 2.000 a partir de março: fevereiro continua não vem, sem atraso', () => {
+    const d = apagarSo(dadosVazios({ recebimentos: [base] }), 'rec-1', '2027-02')
+    const r = salvarRecebimento(d, { ...base, valor: 200000 }, 'todos', '2027-03', agora())
+    const depois = aplicarPlano(d, r.plano)
+    expect(doMes(depois, '2027-02')).toEqual([])
+    expect(doMes(depois, '2027-03')).toEqual([200000])
+    const atrasados = resumoDoMes(depois, '2027-03', 'casal', HOJE_MARCO)
+      .atencao.filter((a) => a.tipo === 'recebimento-atrasado')
+      .map((a) => a.id)
+    expect(atrasados).not.toContain('rec-1:2027-02')
+  })
+
+  it('"proximos" a partir de março com um não vem em maio: maio continua de fora', () => {
+    const d = apagarSo(dadosVazios({ recebimentos: [base] }), 'rec-1', '2027-05')
+    const r = salvarRecebimento(d, { ...base, valor: 200000 }, 'proximos', '2027-03', agora())
+    const depois = aplicarPlano(d, r.plano)
+    expect(doMes(depois, '2027-02')).toEqual([150000])
+    expect(doMes(depois, '2027-04')).toEqual([200000])
+    expect(doMes(depois, '2027-05')).toEqual([])
+  })
+
+  it('"proximos" mantém o não vem de antes na regra antiga', () => {
+    const d = apagarSo(dadosVazios({ recebimentos: [base] }), 'rec-1', '2027-02')
+    const r = salvarRecebimento(d, { ...base, valor: 200000 }, 'proximos', '2027-03', agora())
+    const depois = aplicarPlano(d, r.plano)
+    expect(doMes(depois, '2027-02')).toEqual([])
+    expect(doMes(depois, '2027-03')).toEqual([200000])
+  })
+
+  it('"proximos" no primeiro mês da regra (muda no lugar) mantém o não vem', () => {
+    const d = apagarSo(dadosVazios({ recebimentos: [base] }), 'rec-1', '2027-02')
+    const r = salvarRecebimento(d, { ...base, valor: 200000 }, 'proximos', '2027-01', agora())
+    const depois = aplicarPlano(d, r.plano)
+    expect(doMes(depois, '2027-01')).toEqual([200000])
+    expect(doMes(depois, '2027-02')).toEqual([])
   })
 })
 
