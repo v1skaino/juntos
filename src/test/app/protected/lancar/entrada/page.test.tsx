@@ -208,7 +208,7 @@ describe('LancarEntradaPage', () => {
       expect(salvarEntrada).toHaveBeenCalledWith({ ...entrada, apagadoEm: '2026-12-11' }),
     )
     expect(await screen.findByText(/Entrada apagada/)).toBeInTheDocument()
-    expect(screen.getByTestId('local')).toHaveTextContent('/contas?aba=entradas&mes=2026-12')
+    expect(await screen.findByTestId('local')).toHaveTextContent('/contas?aba=entradas&mes=2026-12')
   })
 
   it('entrada que não existe mais mostra o aviso', () => {
